@@ -107,6 +107,11 @@ impl DeviceKeys {
         Ok(Self::from_parts(sign_seed, kem_seed, p))
     }
 
+    /// Names this key among the ones a machine may have had: the first 8 hex digits of its kid.
+    pub fn tag(&self) -> String {
+        data_encoding::HEXLOWER.encode(&kid_of(self.sign.public_key())[..4])
+    }
+
     /// `<slug>#<base64url(SHA3-256(signing pk))>`: the `device` the sign-in assertion binds.
     pub fn device_label(&self, slug: &str) -> String {
         format!(

@@ -14,7 +14,7 @@ use crate::ipc::Request;
 impl SwServer {
     #[tool(
         name = "scratchpad_post",
-        description = "Leave a note on the project's developer scratchpad for some members (or all), e.g. when the user says \"tell the others they can merge my PR\". Signed by this device and sealed to the recipients; returns the note_id."
+        description = "Leave a note: without `project`, for your user's own other devices (all, or the names in `to`; see device_list); with one, for some of its members or all, e.g. when the user says \"tell the others they can merge my PR\". Signed by this device and sealed to the recipients; returns the note_id."
     )]
     async fn scratchpad_post(
         &self,
@@ -31,7 +31,7 @@ impl SwServer {
 
     #[tool(
         name = "scratchpad_members",
-        description = "The project's members (id_fp, the display name the node reports, verified device count, fingerprint words) for choosing recipients."
+        description = "The project's members (id_fp, the display name the node reports, their devices, fingerprint words) for choosing recipients."
     )]
     async fn scratchpad_members(
         &self,
@@ -86,6 +86,7 @@ impl SwServer {
             Request::PadWait {
                 after: i.after,
                 max_wait_s: wait,
+                agent: Some(self.agent_id.clone()),
             },
             wait,
         )

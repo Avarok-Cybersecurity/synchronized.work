@@ -11,7 +11,7 @@ use sw_protocol::invite::token_hash;
 use sw_protocol::payload::invite::invite_limits::{LIVE_PER_PROJECT, MAX_LIFETIME_MS};
 use sw_protocol::payload::{Invite, JoinRequest, TaskFields};
 
-use super::pad::ledger::hex;
+use super::pad::ledger::{hex, project_of, unhex};
 use super::{Effect, NodeCore, NodeRefusal};
 
 /// Live invites: project → token hash → `exp`.
@@ -22,13 +22,6 @@ pub struct Invites {
 
 pub fn invite_key(project: &str, hash: &[u8; 32]) -> String {
     format!("invite/{}/{}", hex(project.as_bytes()), hex(hash))
-}
-
-fn unhex(text: &str) -> Option<Vec<u8>> {
-    (0..text.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
-        .collect()
 }
 
 impl NodeCore {
@@ -154,9 +147,7 @@ impl NodeCore {
             return Ok(false);
         };
         let (project, hash) = rest.split_once('/').ok_or("bad invite key")?;
-        let project = unhex(project)
-            .and_then(|b| String::from_utf8(b).ok())
-            .ok_or("bad invite project")?;
+        let project = project_of(project)?;
         let hash: [u8; 32] = unhex(hash)
             .and_then(|b| b.try_into().ok())
             .ok_or("bad invite hash")?;

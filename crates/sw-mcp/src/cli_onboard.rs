@@ -19,6 +19,37 @@ pub enum ProjectCmd {
     Create { name: String },
     /// The projects this device created or asked to join.
     List,
+    /// Decide who is in a project you own, in a list you sign. Joining through an invite does
+    /// this for you; use it to remove someone, or to confirm members from before 0.3.0.
+    Members {
+        project: String,
+        /// The id of a person to confirm, as `sw-mcp pad members` shows it.
+        #[arg(long)]
+        confirm: Vec<String>,
+        /// The id of a person to remove: nothing written later is readable to them.
+        #[arg(long)]
+        remove: Vec<String>,
+    },
+    /// Say who owns a project, after comparing their fingerprint with them. Only needed when
+    /// the device that joined it was signed out.
+    Owner {
+        project: String,
+        /// The owner's id.
+        owner: String,
+    },
+    /// Show the project's members what your agents do in this checkout (repository, branch,
+    /// files, summary). Without a link, only your own devices see it.
+    Link {
+        project: String,
+        #[arg(long, default_value = ".")]
+        path: std::path::PathBuf,
+    },
+    /// Stop showing them.
+    Unlink {
+        project: String,
+        #[arg(long, default_value = ".")]
+        path: std::path::PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -71,6 +102,27 @@ pub fn project(home: &Home, cmd: ProjectCmd) -> Result<(), String> {
         match cmd {
             ProjectCmd::Create { name } => Request::ProjectCreate { name },
             ProjectCmd::List => Request::ProjectList,
+            ProjectCmd::Members {
+                project,
+                confirm,
+                remove,
+            } => {
+                if confirm.is_empty() && remove.is_empty() {
+                    return Err("name someone with --confirm or --remove".into());
+                }
+                Request::ProjectMembers {
+                    project,
+                    confirm,
+                    remove,
+                }
+            }
+            ProjectCmd::Owner { project, owner } => Request::ProjectOwner { project, owner },
+            ProjectCmd::Link { project, path } => {
+                return crate::cli_work::link(home, project, path, true);
+            }
+            ProjectCmd::Unlink { project, path } => {
+                return crate::cli_work::link(home, project, path, false);
+            }
         },
     )
 }
@@ -113,7 +165,10 @@ pub async fn sign_in(home: Home, config: Config) -> Result<(), String> {
     let mut entropy = OsEntropy;
     let (pending, link) =
         crate::signin::start(entropy.array(), entropy.array(), &config.sign_in_issuer);
-    println!("Open this link in your browser:\n\n  {}\n", link.url);
+    println!(
+        "Open this link in the browser of the computer where you created your Citadel identity\n(it need not be this one; that identity's key never leaves it):\n\n  {}\n",
+        link.url
+    );
     println!(
         "Check that the page shows these three words: {}",
         link.match_words.join(" ")

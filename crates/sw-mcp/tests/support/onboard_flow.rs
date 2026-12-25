@@ -15,6 +15,7 @@ fn wait(after: u64, secs: u64) -> Request {
     Request::PadWait {
         after,
         max_wait_s: secs,
+        agent: None,
     }
 }
 
@@ -111,11 +112,13 @@ pub async fn run(tag: &str, port: u16) {
     let request = request_of(&ha, &project, bob.as_str()).await;
     let by_bob = ask(&hb, answer(&request, true), 30).await;
     assert!(
-        by_bob.as_ref().is_err_and(|e| e.contains("NotAuthorized")),
+        by_bob
+            .as_ref()
+            .is_err_and(|e| e.contains("list the requests first")),
         "{by_bob:?}"
     );
     let ms = Request::PadMembers {
-        project: project.clone(),
+        project: Some(project.clone()),
     };
     assert_eq!(
         ask(&ha, ms.clone(), 30).await.map(|v| members(&v).len()),
@@ -128,7 +131,11 @@ pub async fn run(tag: &str, port: u16) {
     for h in [&ha, &hb] {
         let v = until(h, 60, ms.clone(), |v| {
             v["members"].as_array().is_some_and(|m| {
-                m.len() == 2 && m.iter().all(|x| x["verified_devices"] == json!(1))
+                m.len() == 2
+                    && m.iter().all(|x| {
+                        x["verified_devices"] == json!(1)
+                            && x["confirmed_by_the_owner"] == json!(true)
+                    })
             })
         })
         .await;
@@ -137,7 +144,7 @@ pub async fn run(tag: &str, port: u16) {
 
     // A note and its ack, both ways of waking.
     let post = Request::PadPost {
-        project: project.clone(),
+        project: Some(project.clone()),
         to: None,
         body: "welcome aboard".into(),
         refs: vec![],

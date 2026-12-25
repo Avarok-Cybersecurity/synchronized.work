@@ -8,11 +8,13 @@ config.toml the settings for synchronized.work; copy it to ~/.synchronized/confi
               macOS, Linux:  curl -fsSL https://synchronized.work/install.sh | sh
               Windows:       irm https://synchronized.work/install.ps1 | iex   (PowerShell)
 
-Then:
-  sw-mcp daemon &              keep this running (it is your Device's connection; on Windows,
-                               run `sw-mcp daemon` in a PowerShell window you leave open)
-  sw-mcp sign-in               sign in with your work.avarok.net account
-  sw-mcp invite redeem <code>  join a project you were invited to
-  claude mcp add synchronized-work -- sw-mcp serve --channel
+Then, on every machine you use:
+  sw-mcp sign-in               open the link in the browser of the computer where you created your
+                               Citadel identity, then type the code it shows here
+  sw-mcp service install       optional: run the daemon now and at every login (otherwise keep
+                               `sw-mcp daemon` running yourself)
+  claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
+And if you were invited to someone's project:
+  sw-mcp invite redeem <code>
 
 Getting started, step by step: https://github.com/Avarok-Cybersecurity/synchronized.work#getting-started

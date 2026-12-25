@@ -3,12 +3,61 @@
 //! allowed and what the new record is.
 
 use sw_crypto::kid_of;
-use sw_model::{Endpoint, PersonPolicy, PersonRecord};
+use sw_model::{Endpoint, EndpointKind, PersonPolicy, PersonRecord};
 use sw_protocol::gate::Verified;
 use sw_protocol::payload::{Enrol, EnrolOp};
 
-use super::NodeRefusal;
 use super::directory::Directory;
+use super::dispatch::person_key;
+use super::pad::ledger::proof_key;
+use super::{Effect, NodeCore, NodeRefusal};
+
+impl NodeCore {
+    pub(super) fn enrol(
+        &mut self,
+        v: &Verified,
+        e: &Enrol,
+        bytes: &[u8],
+    ) -> Result<Vec<Effect>, NodeRefusal> {
+        // The key that signs, and the one it enrols, which an identity key may do for a Device.
+        let enrolled = e.pubkeys.as_ref().map(|k| kid_of(&k.sign.0));
+        if [Some(v.kid), enrolled]
+            .iter()
+            .flatten()
+            .any(|kid| self.tree.signed_out.contains(kid))
+        {
+            return Err(NodeRefusal::SignedOut);
+        }
+        let added = self.directory.endpoint(v.body.from).is_none();
+        if added {
+            self.room_to_sign_out(&v.body.iss)?;
+        }
+        let policy = self.rules.new_person_policy;
+        let max = self.rules.limits.max_persons;
+        let record = apply(&self.directory, v, e, policy, max)?;
+        let mut effects = vec![Effect::Put {
+            key: person_key(&record.id_fp),
+            value: sw_protocol::record::record_to_bytes(&record)?,
+        }];
+        self.directory.put(record);
+        if v.sign_in.is_some() && e.kind == Some(EndpointKind::Device) {
+            self.pad.proofs.insert(v.body.from, bytes.to_vec());
+            effects.push(Effect::Put {
+                key: proof_key(v.body.from),
+                value: bytes.to_vec(),
+            });
+            if added {
+                effects.extend(self.sign_outs_for(v.body.from));
+                effects.extend(self.device_added(&v.body.iss)?);
+            }
+        }
+        Ok(effects)
+    }
+}
+
+/// Devices, and Controllers, one Person may have. The directory lists no more Devices of a
+/// member than this, and the Person's record stays far below the store's value limit.
+const ENDPOINTS_PER_KIND: usize = sw_protocol::payload::pad::pad_limits::PROOFS_PER_MEMBER;
 
 /// The record after `enrol`, or why it is refused. A Person the node has never seen can only
 /// arrive by assertion: a root-signed envelope names its key by `kid` alone, so the node has
@@ -62,7 +111,13 @@ fn add_endpoint(
     {
         return Err(NodeRefusal::TakenByAnotherPerson);
     }
+    if dir.key_at_another_cid(&kid_of(&keys.sign.0), cid) {
+        return Err(NodeRefusal::KeyInUse);
+    }
     record.endpoints.retain(|e| e.cid != cid);
+    if record.endpoints.iter().filter(|e| e.kind == kind).count() >= ENDPOINTS_PER_KIND {
+        return Err(NodeRefusal::CapReached("devices"));
+    }
     record.endpoints.push(Endpoint {
         cid,
         kind,

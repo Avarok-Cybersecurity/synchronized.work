@@ -13,13 +13,11 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use support::mcp::{Mcp, sw};
 use support::pad_sender::{alice, note};
 use support::pad_world::{home_for, issuer, person};
 use sw_mcp::daemon::Daemon;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{Child, ChildStdout, Command};
 
-const BIN: &str = env!("CARGO_BIN_EXE_sw-mcp");
 const CONFIG: &str = r#"
 server = "wss://synchronized.work/citadel"
 device_slug = "wake-test"
@@ -37,64 +35,6 @@ per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
 "#;
-
-fn sw(home: &std::path::Path, args: &[&str]) -> Command {
-    let mut c = Command::new(BIN);
-    c.arg("--home").arg(home).args(args).kill_on_drop(true);
-    c
-}
-
-struct Mcp {
-    child: Child,
-    lines: Lines<BufReader<ChildStdout>>,
-}
-
-impl Mcp {
-    async fn start(home: &std::path::Path, channel: bool) -> (Self, Value) {
-        let args: &[&str] = if channel {
-            &["serve", "--channel"]
-        } else {
-            &["serve"]
-        };
-        let mut child = sw(home, args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let lines = BufReader::new(child.stdout.take().unwrap()).lines();
-        let mut mcp = Self { child, lines };
-        mcp.send(
-            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "capabilities": {},
-            "clientInfo": {"name": "wake-test", "version": "0"}}}),
-        )
-        .await;
-        let init = mcp.until(30, |m| m["id"] == json!(1)).await;
-        mcp.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
-            .await;
-        (mcp, init)
-    }
-
-    async fn send(&mut self, v: Value) {
-        let stdin = self.child.stdin.as_mut().unwrap();
-        stdin.write_all(format!("{v}\n").as_bytes()).await.unwrap();
-        stdin.flush().await.unwrap();
-    }
-
-    async fn until(&mut self, secs: u64, want: impl Fn(&Value) -> bool) -> Value {
-        tokio::time::timeout(Duration::from_secs(secs), async {
-            loop {
-                let line = self.lines.next_line().await.unwrap().expect("serve exited");
-                let v: Value = serde_json::from_str(&line).unwrap();
-                if want(&v) {
-                    return v;
-                }
-            }
-        })
-        .await
-        .expect("no such MCP message in time")
-    }
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_note_wakes_both_the_cli_waiter_and_the_channel() {
@@ -117,13 +57,13 @@ async fn a_note_wakes_both_the_cli_waiter_and_the_channel() {
     let v: Value = serde_json::from_slice(&idle.stdout).unwrap();
     assert_eq!(v["timeout"], json!(true));
 
-    let (_plain, plain_init) = Mcp::start(&dir, false).await;
+    let (_plain, plain_init) = Mcp::start(&dir, &dir, false).await;
     let caps = &plain_init["result"]["capabilities"];
     assert!(
         caps["experimental"]["claude/channel"].is_null(),
         "control: no channel without --channel: {caps}"
     );
-    let (mut mcp, init) = Mcp::start(&dir, true).await;
+    let (mut mcp, init) = Mcp::start(&dir, &dir, true).await;
     assert_eq!(
         init["result"]["capabilities"]["experimental"]["claude/channel"],
         json!({})

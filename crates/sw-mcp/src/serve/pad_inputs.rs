@@ -5,9 +5,10 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct PadPostInput {
-    /// The synchronized.work project id.
-    pub project: String,
-    /// The members to notify, by id_fp or display name; omit to notify every other member.
+    /// The synchronized.work project id; omit it to write to your user's own other devices.
+    pub project: Option<String>,
+    /// The members to notify, by id_fp or the label your user gave them, or your user's own devices by name;
+    /// omit to notify every one of them.
     pub to: Option<Vec<String>>,
     /// The note (at most 4096 bytes), e.g. "free to merge my PR when you're ready".
     pub body: String,
@@ -17,7 +18,8 @@ pub struct PadPostInput {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct PadProjectInput {
-    pub project: String,
+    /// Omit it for your user's own devices.
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

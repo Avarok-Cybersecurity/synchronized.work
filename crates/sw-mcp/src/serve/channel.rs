@@ -53,12 +53,13 @@ pub fn params(event: &Value) -> Value {
 
 /// Streams events to the client until the transport closes. Starts at cursor 0, so every
 /// note still waiting for an ack is pushed again when a session starts.
-pub async fn push_loop(peer: Peer<RoleServer>, socket: crate::ipc::Endpoint) {
+pub async fn push_loop(peer: Peer<RoleServer>, socket: crate::ipc::Endpoint, agent: String) {
     let mut after = 0u64;
     loop {
         let request = Request::PadWait {
             after,
             max_wait_s: PUSH_WAIT_S,
+            agent: Some(agent.clone()),
         };
         match call_async(socket.clone(), request, PUSH_WAIT_S).await {
             Ok(v) if v.get("timeout").and_then(Value::as_bool) == Some(true) => {}

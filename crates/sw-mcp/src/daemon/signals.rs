@@ -202,6 +202,9 @@ impl Daemon {
         if self.pad.prune(now) {
             self.save_pad();
         }
+        self.check_enrolment(now);
+        self.repeat_decided(now);
+        self.work_tick(now);
         self.wake_pad();
         self.expire_onboard();
     }

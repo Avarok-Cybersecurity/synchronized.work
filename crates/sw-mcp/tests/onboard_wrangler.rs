@@ -7,12 +7,23 @@
 
 mod support;
 
+fn port() -> u16 {
+    std::env::var("SW_E2E_WRANGLER_PORT")
+        .expect("SW_E2E_WRANGLER_PORT: run this through tools/onboard-e2e.sh")
+        .parse()
+        .unwrap()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs wrangler dev: run tools/onboard-e2e.sh"]
 async fn against_wrangler_dev_an_owner_invites_a_friend_who_joins_and_they_exchange_notes() {
-    let port: u16 = std::env::var("SW_E2E_WRANGLER_PORT")
-        .expect("SW_E2E_WRANGLER_PORT: run this through tools/onboard-e2e.sh")
-        .parse()
-        .unwrap();
-    support::onboard_flow::run("wrangler", port).await;
+    support::onboard_flow::run("wrangler", port()).await;
+}
+
+/// The same Worker with one person's two machines. What it stores is checked where the test
+/// can read it (`own_devices.rs`); here nothing is listed.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs wrangler dev: run tools/onboard-e2e.sh"]
+async fn against_wrangler_dev_one_persons_machines_share_their_work_and_one_is_signed_out() {
+    support::own_flow::run("wr-own", port(), Vec::new).await;
 }

@@ -2,15 +2,18 @@
 //! through `sw_model::tier::apply`, the one tier machine; this module only maps wire fields to
 //! its events and keeps the tree's own invariants (parents exist, ids unique, caps).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use sw_model::tier::{Actor, Coop, Tier, TierEvent, TierName, apply};
 use sw_model::{IdFp, Role, Status};
 use sw_protocol::payload::{TaskFields, TaskOp, TaskWrite};
 
 use super::NodeRefusal;
+use super::members::Lists;
+use super::signed_out::SignedOut;
 use super::significant::{Significant, from_effects};
 use super::task::TaskState;
+use crate::limits::Limits;
 
 /// What a change did: the Task ids to store again (or delete) and the events it made.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -23,7 +26,14 @@ pub struct Change {
 #[derive(Debug, Default)]
 pub struct Tree {
     pub(super) tasks: BTreeMap<String, TaskState>,
+    /// The owner's signed member lists of each project that has any.
+    pub(super) lists: BTreeMap<String, Lists>,
+    /// The Devices whose word on members no longer counts.
+    pub(super) signed_out: SignedOut,
 }
+
+/// The longest Task id; those `sw-mcp` makes have 32 bytes.
+const TASK_ID_BYTES: usize = 128;
 
 impl Tree {
     pub fn get(&self, id: &str) -> Option<&TaskState> {
@@ -43,20 +53,6 @@ impl Tree {
         self.tasks
             .get(&task.project)
             .map_or_else(|| task.coop.owner.clone(), |root| root.coop.owner.clone())
-    }
-
-    /// A project's members: its owner and every co-worker admitted to one of its Tasks
-    /// (admission is the owner's decision). `None` if `project` is not a root Task.
-    pub fn members(&self, project: &str) -> Option<BTreeSet<IdFp>> {
-        let root = self.tasks.get(project)?;
-        if root.parent.is_some() {
-            return None;
-        }
-        let mut out = BTreeSet::from([self.project_owner(root)]);
-        for task in self.tasks.values().filter(|t| t.project == project) {
-            out.extend(task.coworkers());
-        }
-        Some(out)
     }
 
     /// A field update signed by `iss` that names no new owner.
@@ -87,11 +83,11 @@ impl Tree {
         iss: &IdFp,
         write: &TaskWrite,
         now_ms: u64,
-        max_tasks: usize,
+        limits: &Limits,
         is_person: &dyn Fn(&IdFp) -> bool,
     ) -> Result<Change, NodeRefusal> {
         match write.op {
-            TaskOp::Create => self.create(iss, &write.task_id, &write.fields, now_ms, max_tasks),
+            TaskOp::Create => self.create(iss, &write.task_id, &write.fields, now_ms, limits),
             TaskOp::Update => self.update(iss, &write.task_id, &write.fields, now_ms, is_person),
             TaskOp::Delete => self.delete(iss, &write.task_id),
         }
@@ -103,12 +99,22 @@ impl Tree {
         id: &str,
         f: &TaskFields,
         now_ms: u64,
-        max_tasks: usize,
+        limits: &Limits,
     ) -> Result<Change, NodeRefusal> {
+        if sw_model::space::is_reserved(id) {
+            return Err(NodeRefusal::ReservedId);
+        }
+        if id.is_empty() || id.len() > TASK_ID_BYTES {
+            return Err(NodeRefusal::Malformed);
+        }
+        let mine = self.tasks.values().filter(|t| t.coop.owner == *iss);
+        if mine.count() >= limits.tasks_per_person {
+            return Err(NodeRefusal::CapReached("tasks of one person"));
+        }
         if self.tasks.contains_key(id) {
             return Err(NodeRefusal::AlreadyExists);
         }
-        if self.tasks.len() >= max_tasks {
+        if self.tasks.len() >= limits.max_tasks {
             return Err(NodeRefusal::CapReached("tasks"));
         }
         if f.embedding.is_some() {
@@ -187,6 +193,11 @@ impl Tree {
             events.push(TierEvent::Finish { status });
         }
         if let Some(new_owner) = &f.owner {
+            // Members check the owner's signature on who is in the project, so another owner
+            // would be nobody's to them, and a stolen Device could give the project away.
+            if before.parent.is_none() {
+                return Err(NodeRefusal::Tier(sw_model::tier::Refusal::NotAuthorized));
+            }
             events.push(TierEvent::ChangeOwner {
                 new_owner: new_owner.clone(),
                 new_owner_is_member: is_person(new_owner),
@@ -222,11 +233,13 @@ impl Tree {
     /// Only the owner deletes, and only a leaf: a Task with children would orphan them.
     fn delete(&mut self, iss: &IdFp, id: &str) -> Result<Change, NodeRefusal> {
         let task = self.tasks.get(id).ok_or(NodeRefusal::NoSuchTask)?;
-        if task.coop.owner != *iss {
-            return Err(NodeRefusal::Tier(sw_model::tier::Refusal::NotAuthorized));
-        }
-        if self.tasks.values().any(|t| t.parent.as_deref() == Some(id)) {
+        let mine = task.coop.owner == *iss;
+        if mine && self.tasks.values().any(|t| t.parent.as_deref() == Some(id)) {
             return Err(NodeRefusal::HasChildren);
+        }
+        // A project stays: whoever made its id again would own the one its members know.
+        if !mine || task.parent.is_none() {
+            return Err(NodeRefusal::Tier(sw_model::tier::Refusal::NotAuthorized));
         }
         self.tasks.remove(id);
         Ok(Change {

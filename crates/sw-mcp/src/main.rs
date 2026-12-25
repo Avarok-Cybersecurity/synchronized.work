@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use sw_mcp::cli::{GateCmd, TrustCmd};
 use sw_mcp::cli_onboard::{InviteCmd, JoinCmd, ProjectCmd};
+use sw_mcp::cli_work::{DeviceCmd, WorkCmd};
 use sw_mcp::config::{CONFIG_EXIT, Config, KeyStoreKind};
 use sw_mcp::home::Home;
 use sw_mcp::hook::HookKind;
@@ -56,6 +57,21 @@ enum Command {
     Revoke { kid_prefix: String },
     /// Sign this machine in with your Citadel identity (work.avarok.net), in the browser.
     SignIn,
+    /// What you and everyone else is working on.
+    Work {
+        #[command(subcommand)]
+        cmd: WorkCmd,
+    },
+    /// Start the daemon at login (or stop doing so).
+    Service {
+        #[command(subcommand)]
+        cmd: sw_mcp::service::ServiceCmd,
+    },
+    /// Your own devices; sign one out.
+    Device {
+        #[command(subcommand)]
+        cmd: DeviceCmd,
+    },
     /// Create a project, or list the ones this device knows.
     Project {
         #[command(subcommand)]
@@ -126,6 +142,9 @@ fn main() -> ExitCode {
         Command::Trust { cmd } => sw_mcp::cli::trust(&home, &config, cmd),
         Command::Revoke { kid_prefix } => sw_mcp::cli::revoke(&home, &kid_prefix),
         Command::SignIn => run_async(sw_mcp::cli_onboard::sign_in(home, config)),
+        Command::Service { cmd } => sw_mcp::service::run(home.root(), &cmd),
+        Command::Work { cmd } => sw_mcp::cli_work::work(&home, cmd),
+        Command::Device { cmd } => sw_mcp::cli_work::device(&home, cmd),
         Command::Project { cmd } => sw_mcp::cli_onboard::project(&home, cmd),
         Command::Invite { cmd } => sw_mcp::cli_onboard::invite(&home, cmd),
         Command::Join { cmd } => sw_mcp::cli_onboard::join(&home, cmd),

@@ -229,8 +229,16 @@ impl Daemon {
             r @ (Request::PadInbox { .. }
             | Request::PadAck { .. }
             | Request::PadPolicy { .. }
-            | Request::PadTrust { .. }) => self.pad_answer(r),
+            | Request::PadTrust { .. }
+            | Request::PadTrustOwn { .. }) => self.pad_answer(r),
+            r @ (Request::WorkAnnounce { .. }
+            | Request::WorkCheck { .. }
+            | Request::WorkList
+            | Request::WorkRelease { .. }
+            | Request::ProjectLink { .. }) => self.work_answer(r),
+            Request::Devices => Ok(self.device_list()),
             Request::ProjectList => Ok(self.project_list()),
+            Request::ProjectOwner { project, owner } => self.name_owner(&project, &owner),
             r
             @ (Request::PadWait { .. } | Request::PadPost { .. } | Request::PadMembers { .. }) => {
                 Err(format!("answered by handle: {r:?}"))

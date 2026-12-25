@@ -22,13 +22,55 @@ pub struct Entry {
     pub created: u64,
     pub exp: u64,
     pub bytes: Vec<u8>,
-    /// Each target's ack, as the signed bytes it sent.
-    pub acks: BTreeMap<IdFp, Vec<u8>>,
+    /// Each ack, by who owes it ([`Acker`]), as the signed bytes it sent.
+    pub acks: BTreeMap<Acker, Vec<u8>>,
+}
+
+/// Who owes a note's ack: one Device of another Person speaks for all of theirs, but a note
+/// to one's own Devices is read, and acknowledged, on each of them.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Acker {
+    Person(IdFp),
+    Device(IdFp, Cid),
+}
+
+impl std::fmt::Display for Acker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Person(p) => write!(f, "{p}"),
+            Self::Device(p, cid) => write!(f, "{p}.{cid:020}"),
+        }
+    }
+}
+
+impl Acker {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.split_once('.') {
+            None => IdFp::parse(text).ok().map(Self::Person),
+            Some((p, cid)) => Some(Self::Device(IdFp::parse(p).ok()?, cid.parse().ok()?)),
+        }
+    }
 }
 
 impl Entry {
-    pub fn pending_for(&self, person: &IdFp) -> bool {
-        self.targets.contains(person) && !self.acks.contains_key(person)
+    /// What it takes to keep, acks included.
+    pub fn size(&self) -> usize {
+        self.bytes.len() + self.acks.values().map(Vec::len).sum::<usize>()
+    }
+
+    pub fn acker(&self, person: &IdFp, cid: Cid) -> Acker {
+        if *person == self.from_person {
+            Acker::Device(person.clone(), cid)
+        } else {
+            Acker::Person(person.clone())
+        }
+    }
+
+    /// Whether this note still waits for `person`'s Device `cid`.
+    pub fn pending_for(&self, person: &IdFp, cid: Cid) -> bool {
+        self.targets.contains(person)
+            && self.devices.contains(&cid)
+            && !self.acks.contains_key(&self.acker(person, cid))
     }
 }
 
@@ -43,13 +85,31 @@ pub struct Ledger {
     pub projects: BTreeMap<String, PadProject>,
     /// Each Device's ENROL-by-assertion bytes, by CID.
     pub proofs: BTreeMap<Cid, Vec<u8>>,
-    /// When each Person's recent notes and acks were accepted (in memory: a restart forgets
-    /// at most one minute of rate).
-    pub recent: BTreeMap<IdFp, VecDeque<u64>>,
+    pub rate: Rate,
 }
+
+/// When each Person's recent messages were accepted (in memory: a restart forgets at most one
+/// minute of rate).
+#[derive(Debug, Default)]
+pub struct Rate(BTreeMap<IdFp, VecDeque<u64>>);
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn project_of(hex: &str) -> Result<String, String> {
+    let bytes = unhex(hex).ok_or("bad project hex")?;
+    String::from_utf8(bytes).map_err(|_| "project is not UTF-8".to_owned())
+}
+
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 pub fn policy_key(project: &str) -> String {
@@ -61,8 +121,8 @@ pub fn note_key(project: &str, id: &[u8; 32]) -> String {
 }
 
 /// Sorts after its note's key, so a sorted load meets the note first.
-pub fn ack_key(project: &str, id: &[u8; 32], by: &IdFp) -> String {
-    format!("{}/ack/{}", note_key(project, id), by.as_str())
+pub fn ack_key(project: &str, id: &[u8; 32], by: &Acker) -> String {
+    format!("{}/ack/{by}", note_key(project, id))
 }
 
 pub fn proof_key(cid: Cid) -> String {
@@ -123,10 +183,10 @@ pub fn policy_from(stored: &[u8]) -> Option<u64> {
     stored.try_into().ok().map(u64::from_be_bytes)
 }
 
-impl Ledger {
-    /// Whether `person` may send one more scratchpad message at `now_ms`; records it if so.
-    pub fn take_rate(&mut self, person: &IdFp, now_ms: u64, per_min: usize) -> bool {
-        let q = self.recent.entry(person.clone()).or_default();
+impl Rate {
+    /// Whether `person` may send one more message at `now_ms`; records it if so.
+    pub fn take(&mut self, person: &IdFp, now_ms: u64, per_min: usize) -> bool {
+        let q = self.0.entry(person.clone()).or_default();
         while q
             .front()
             .is_some_and(|t| now_ms.saturating_sub(*t) >= 60_000)

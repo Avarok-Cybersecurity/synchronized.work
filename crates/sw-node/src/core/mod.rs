@@ -3,18 +3,24 @@
 //! signed message passes `sw_protocol::gate::verify` — the one gate every party shares —
 //! before anything below looks at it.
 
+mod board;
 mod codec;
 mod coop;
+mod device;
 mod directory;
 mod dispatch;
 mod enrol;
 mod inbox;
 mod invite;
+mod joined;
 pub mod load;
+mod member_room;
+mod members;
 mod notify;
 mod pad;
 mod receipt;
 mod refusal;
+mod signed_out;
 mod significant;
 mod task;
 mod tree;
@@ -76,6 +82,9 @@ pub struct NodeCore {
     notifier: Notifier,
     pad: pad::ledger::Ledger,
     invites: invite::Invites,
+    boards: board::Boards,
+    work_rate: pad::ledger::Rate,
+    joined: members::JoinedNotes,
     online: BTreeSet<Cid>,
     /// Sessions that sent `HELLO`, the first message of every session.
     greeted: BTreeSet<Cid>,
@@ -92,6 +101,9 @@ impl NodeCore {
             notifier: Notifier::default(),
             pad: pad::ledger::Ledger::default(),
             invites: invite::Invites::default(),
+            boards: board::Boards::default(),
+            work_rate: pad::ledger::Rate::default(),
+            joined: members::JoinedNotes::default(),
             online: BTreeSet::new(),
             greeted: BTreeSet::new(),
         }
@@ -124,7 +136,10 @@ impl NodeCore {
         effects.extend(gone.iter().map(|id| Effect::Delete {
             key: inbox::key(cid, id),
         }));
+        effects.extend(self.sign_outs_for(cid));
+        effects.extend(self.directories_for(cid));
         effects.extend(self.pad_connected(cid, now_ms));
+        effects.extend(self.boards_for(cid, now_ms));
         effects
     }
 

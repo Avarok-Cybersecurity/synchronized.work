@@ -1,8 +1,10 @@
 //! What the onboarding path tells its writers: a `PAD_RECEIPT` for every write it applies or
-//! refuses (types 8, 9, 10, 20, 23), and the `JOIN_PENDING` answer an owner reads requests from.
+//! refuses (types 8, 9, 10, 20, 23, 26, 27), and the `JOIN_PENDING` answer an owner reads requests from.
 
-use sw_model::Cid;
+use sw_model::space::own_space;
+use sw_model::{Cid, IdFp};
 use sw_protocol::body::Body;
+use sw_protocol::gate::Verified;
 use sw_protocol::payload::invite::invite_limits::PENDING_LISTED;
 use sw_protocol::payload::{JoinPending, PadReceipt, Payload, PendingJoin};
 use sw_protocol::signed::SwMessage;
@@ -10,7 +12,7 @@ use sw_protocol::signed::SwMessage;
 use super::{Effect, NodeCore, NodeRefusal};
 
 /// The writes whose writer is told whether they were stored.
-pub const RECEIPTED: [u8; 5] = [8, 9, 10, 20, 23];
+pub const RECEIPTED: [u8; 7] = [8, 9, 10, 20, 23, 26, 27];
 
 fn receipt(
     to: Cid,
@@ -24,7 +26,10 @@ fn receipt(
         id,
         typ,
         stored: refused.is_none(),
-        reason: refused.map(|r| format!("{r:?}")),
+        reason: refused.map(|r| match r {
+            NodeRefusal::Pad(r) => r.reason(),
+            r => format!("{r:?}"),
+        }),
     };
     let bytes = SwMessage::Unsigned(Payload::PadReceipt(receipt)).to_bytes()?;
     Ok(Effect::Send { to, bytes })
@@ -33,7 +38,7 @@ fn receipt(
 impl NodeCore {
     /// The project a receipted write names, read before it is applied: a new root Task is
     /// its own project; a request is named by the Task it waits on.
-    pub(super) fn receipt_project(&self, payload: &Payload) -> Option<String> {
+    pub(super) fn receipt_project(&self, iss: &IdFp, payload: &Payload) -> Option<String> {
         let of_task = |id: &str| self.tree.get(id).map(|t| t.project.clone());
         Some(match payload {
             Payload::TaskWrite(w) => of_task(&w.task_id)
@@ -49,6 +54,8 @@ impl NodeCore {
                 .unwrap_or_default(),
             Payload::PadPolicy(p) => p.project.clone(),
             Payload::Invite(i) => i.project.clone(),
+            Payload::SignOut(_) => own_space(iss),
+            Payload::Members(m) => m.project.clone(),
             _ => return None,
         })
     }
@@ -63,6 +70,21 @@ impl NodeCore {
         receipt(cid, project, id, typ, None)
     }
 
+    /// A scratchpad refusal is answered to its writer; nothing was stored or burnt.
+    pub(super) fn pad_refused(
+        &self,
+        v: &Verified,
+        r: super::PadRefusal,
+    ) -> Result<Vec<Effect>, NodeRefusal> {
+        let project = match &v.body.payload {
+            Payload::PadNote(n) => &n.project,
+            Payload::PadAck(a) => &a.project,
+            Payload::WorkBoard(b) => &b.project,
+            _ => return Err(NodeRefusal::Pad(r)),
+        };
+        Ok(vec![Self::pad_receipt(v.body.from, project, v, Some(r))?])
+    }
+
     /// What the adapter sends after `received` refused `bytes` from session `cid`: a receipt
     /// naming the reason, if the bytes are a signed write of a receipted type. Nothing changed.
     pub fn refusal_receipt(&self, cid: Cid, bytes: &[u8], refusal: &NodeRefusal) -> Vec<Effect> {
@@ -75,7 +97,9 @@ impl NodeCore {
         if !RECEIPTED.contains(&typ) {
             return Vec::new();
         }
-        let project = self.receipt_project(&body.payload).unwrap_or_default();
+        let project = self
+            .receipt_project(&body.iss, &body.payload)
+            .unwrap_or_default();
         receipt(cid, project, id, typ, Some(refusal))
             .map(|e| vec![e])
             .unwrap_or_default()

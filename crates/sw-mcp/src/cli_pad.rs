@@ -23,9 +23,25 @@ pub enum PadCmd {
         /// Give up after this many seconds (exit 3); keep it under the Monitor's deadline.
         #[arg(long)]
         timeout_s: u64,
+        /// Also wake for what is meant for this agent alone (the agent_id work_announce gave).
+        #[arg(long)]
+        agent: Option<String>,
+    },
+    /// Leave a note for your own other devices (or, with --project, for its members).
+    Post {
+        body: String,
+        #[arg(long)]
+        project: Option<String>,
+        /// A device name, or a member; repeat it for several. Omit it for everyone.
+        #[arg(long)]
+        to: Vec<String>,
     },
     /// The project's members, with their fingerprint words and verified Devices.
-    Members { project: String },
+    Members { project: Option<String> },
+    /// Let notes from your own other devices count as hand-offs on this one.
+    TrustOwnDevices,
+    /// Treat them as information only again (the default).
+    UntrustOwnDevices,
     /// Notes waiting for an ack, and notes sent with their acks.
     Inbox {
         #[arg(long)]
@@ -55,12 +71,17 @@ fn print(v: &Value) -> Result<(), String> {
 pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
     let socket = home.ipc();
     match cmd {
-        PadCmd::Wait { after, timeout_s } => {
+        PadCmd::Wait {
+            after,
+            timeout_s,
+            agent,
+        } => {
             let v = call(
                 socket,
                 &Request::PadWait {
                     after,
                     max_wait_s: timeout_s,
+                    agent,
                 },
                 timeout_s,
             )?;
@@ -69,6 +90,17 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
                 return Ok(ExitCode::from(WAIT_TIMEOUT_EXIT));
             }
         }
+        PadCmd::Post { body, project, to } => {
+            let request = Request::PadPost {
+                project,
+                to: (!to.is_empty()).then_some(to),
+                body,
+                refs: Vec::new(),
+            };
+            print(&call(socket, &request, crate::daemon::pad_ask_timeout_s())?)?
+        }
+        PadCmd::TrustOwnDevices => print(&call(socket, &Request::PadTrustOwn { on: true }, 0)?)?,
+        PadCmd::UntrustOwnDevices => print(&call(socket, &Request::PadTrustOwn { on: false }, 0)?)?,
         PadCmd::Members { project } => print(&call(
             socket,
             &Request::PadMembers { project },

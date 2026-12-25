@@ -8,6 +8,10 @@ use serde::Deserialize;
 use citadel_identity::{CanonicalDomain, canonical_domain, make_username};
 use sw_model::IdFp;
 
+/// How much of the slug an account name carries, so that the 16-character id and the key tag
+/// always fit beside it in a handle.
+const ACCOUNT_SLUG_MAX: usize = citadel_identity::MAX_HANDLE_BYTES - 26;
+
 /// The exit status for a configuration that cannot be used.
 pub const CONFIG_EXIT: u8 = 2;
 
@@ -193,9 +197,24 @@ impl Config {
         })
     }
 
-    /// The Device's Citadel username on the node: `<id_fp>.<slug>@<node>` (contract §6).
-    pub fn device_username(&self, id_fp: &IdFp) -> Result<String, ConfigError> {
-        let handle = format!("{}.{}", id_fp.as_str(), self.device_slug);
+    /// The Device's Citadel username on the node: `<id_fp>.<slug>-<key tag>@<node>` (contract
+    /// §6). The node never lets go of a name, so each key has its own: a reinstalled machine,
+    /// or a second one with the same slug, is a new account rather than a locked-out one.
+    pub fn device_username(&self, id_fp: &IdFp, key_tag: &str) -> Result<String, ConfigError> {
+        let slug: String = self.device_slug.chars().take(ACCOUNT_SLUG_MAX).collect();
+        self.username(format!(
+            "{}.{}-{key_tag}",
+            id_fp.as_str(),
+            slug.trim_end_matches('-')
+        ))
+    }
+
+    /// The name 0.2.0 registered, which its homes keep.
+    pub fn legacy_username(&self, id_fp: &IdFp) -> Result<String, ConfigError> {
+        self.username(format!("{}.{}", id_fp.as_str(), self.device_slug))
+    }
+
+    fn username(&self, handle: String) -> Result<String, ConfigError> {
         make_username(&handle, &self.node_domain()?)
             .map_err(|e| invalid("device_slug", format!("username {handle:?}: {e}")))
     }

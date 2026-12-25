@@ -14,6 +14,7 @@ case "$(uname -s)/$(uname -m)" in
   Darwin/arm64) asset=sw-mcp-macos-arm64.tar.gz ;;
   Darwin/x86_64) asset=sw-mcp-macos-x64.tar.gz ;;
   Linux/x86_64) asset=sw-mcp-linux-x64.tar.gz ;;
+  Linux/aarch64 | Linux/arm64) asset=sw-mcp-linux-arm64.tar.gz ;;
   MINGW*|MSYS*|CYGWIN*)
     echo "On Windows, install the native build from PowerShell: irm https://synchronized.work/install.ps1 | iex" >&2
     exit 1
@@ -36,10 +37,10 @@ else
   (cd "$tmp" && sha256sum -c "$asset.sha256")
 fi
 
-if command -v gh >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   gh attestation verify "$tmp/$asset" --repo "$repo"
 else
-  echo "note: the checksum matches; install the GitHub CLI (gh) to also verify where it was built."
+  echo "note: the checksum matches; install the GitHub CLI (gh) and sign in to it to also verify where it was built."
 fi
 
 mkdir -p "$tmp/x"
@@ -55,7 +56,8 @@ home="$HOME/.synchronized"
 if [ -f "$home/config.toml" ]; then
   echo "Kept your existing $home/config.toml"
 else
-  slug="$(hostname | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/^-*//' | cut -c1-64)"
+  # The host name without its domain; `uname -n` because minimal Linux images lack `hostname`.
+  slug="$(uname -n | cut -d. -f1 | tr '[:upper:]' '[:lower:]' | cut -c1-64 | sed 's/[^a-z0-9-]/-/g; s/^-*//; s/-*$//')"
   [ -n "$slug" ] || slug=device
   mkdir -p "$home"
   chmod 0700 "$home"
@@ -68,4 +70,7 @@ case ":$PATH:" in
   *":$dest:"*) ;;
   *) echo "Add $dest to your PATH, e.g.: echo 'export PATH=\"$dest:\$PATH\"' >> ~/.profile" ;;
 esac
-echo "Next: run 'sw-mcp daemon' in a terminal you keep open, then 'sw-mcp sign-in'."
+echo "Next, on every machine you use:"
+echo "  sw-mcp sign-in           open the link where you made your identity; type the code here"
+echo "  sw-mcp service install   keep it running, now and at every login"
+echo "  claude mcp add --scope user synchronized-work -- sw-mcp serve --channel"

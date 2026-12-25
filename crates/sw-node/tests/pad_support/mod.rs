@@ -2,6 +2,8 @@
 //! and Carol joined it; each has one Device enrolled by assertion from the testkit issuer.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+mod sent;
+
 use std::collections::BTreeMap;
 
 use sw_model::Cid;
@@ -14,6 +16,8 @@ use sw_protocol::wire::Bytes;
 use sw_testkit::LabelledEntropy;
 use sw_testkit::pad::{PadDevice, issuer};
 
+pub use sent::*;
+
 pub const NOW: u64 = 1_795_000_000_000;
 pub const HOUR: u64 = 3_600_000;
 
@@ -24,6 +28,9 @@ pub struct Pad {
     pub c: PadDevice,
     /// Enrolled, never joined `p`.
     pub d: PadDevice,
+    /// Alice's second and third machines, not enrolled until a test does it.
+    pub e: PadDevice,
+    pub f: PadDevice,
     pub stored: BTreeMap<String, Vec<u8>>,
     nonce: u8,
 }
@@ -54,6 +61,8 @@ impl Pad {
             b: PadDevice::new(2, 12, 102, NOW),
             c: PadDevice::new(3, 13, 103, NOW),
             d: PadDevice::new(4, 14, 104, NOW),
+            e: PadDevice::new(1, 15, 105, NOW),
+            f: PadDevice::new(1, 16, 106, NOW),
             stored: BTreeMap::new(),
             nonce: 0,
         };
@@ -114,7 +123,9 @@ impl Pad {
             1 => &self.a,
             2 => &self.b,
             3 => &self.c,
-            _ => &self.d,
+            4 => &self.d,
+            5 => &self.e,
+            _ => &self.f,
         }
     }
 
@@ -162,27 +173,55 @@ impl Pad {
         self.raw(cid, &bytes)
     }
 
-    /// A note from `who` sealed to `to`'s Devices.
-    pub fn note(&mut self, who: u8, to: &[u8], scope: PadScope) -> Vec<u8> {
-        let recipients: Vec<Recipient<'_>> = to
-            .iter()
+    /// Opens a session for `who`'s Device and enrols it.
+    pub fn enrol(&mut self, who: u8) -> Vec<(Cid, Vec<u8>)> {
+        let (cid, proof) = (self.dev(who).cid, self.dev(who).proof.clone());
+        self.online(cid);
+        self.raw(cid, &proof).unwrap()
+    }
+
+    pub fn recipients(&self, to: &[u8]) -> Vec<Recipient<'_>> {
+        to.iter()
             .map(|t| Recipient {
                 cid: self.dev(*t).cid,
                 seal_pk: self.dev(*t).kem.encapsulation_key(),
             })
-            .collect();
+            .collect()
+    }
+
+    /// A note from `who` sealed to `to`'s Devices.
+    pub fn note(&mut self, who: u8, to: &[u8], scope: PadScope) -> Vec<u8> {
+        self.note_in("p", who, to, scope)
+    }
+
+    pub fn note_in(&mut self, project: &str, who: u8, to: &[u8], scope: PadScope) -> Vec<u8> {
+        let targets: &[u8] = if scope == PadScope::All { &[] } else { to };
+        self.note_with(project, who, to, scope, targets)
+    }
+
+    /// A note sealed to the Devices `sealed`, naming the Persons of `to`.
+    pub fn note_for(&mut self, who: u8, sealed: &[u8], to: &[u8]) -> Vec<u8> {
+        self.note_with("p", who, sealed, PadScope::Members, to)
+    }
+
+    fn note_with(
+        &mut self,
+        project: &str,
+        who: u8,
+        to: &[u8],
+        scope: PadScope,
+        targets: &[u8],
+    ) -> Vec<u8> {
+        let recipients = self.recipients(to);
         let text = PadText {
             body: "free to merge".into(),
             refs: vec![],
         };
         let body = seal_text(&text, &recipients, &mut LabelledEntropy::new("n")).unwrap();
-        let targets = match scope {
-            PadScope::All => vec![],
-            PadScope::Members => to.iter().map(|t| self.dev(*t).id_fp()).collect(),
-        };
+        let targets = targets.iter().map(|t| self.dev(*t).id_fp()).collect();
         let proof = Bytes(self.dev(who).proof.clone());
         let payload = Payload::PadNote(PadNote {
-            project: "p".into(),
+            project: project.into(),
             scope,
             to: targets,
             body,
@@ -192,39 +231,17 @@ impl Pad {
     }
 
     pub fn ack(&mut self, who: u8, note_id: [u8; 32]) -> Vec<u8> {
+        self.ack_in("p", who, note_id)
+    }
+
+    pub fn ack_in(&mut self, project: &str, who: u8, note_id: [u8; 32]) -> Vec<u8> {
         let proof = Bytes(self.dev(who).proof.clone());
         let payload = Payload::PadAck(PadAck {
-            project: "p".into(),
+            project: project.into(),
             note_id,
             reply: None,
             proof,
         });
         self.signed(who, payload, HOUR)
     }
-}
-
-pub fn sw_node_cid(proof: &[u8]) -> Cid {
-    let SwMessage::Signed { signed, .. } = SwMessage::from_bytes(proof).unwrap() else {
-        unreachable!()
-    };
-    sw_protocol::body::Body::from_bytes(&signed.body.0)
-        .unwrap()
-        .from
-}
-
-pub fn id_of(bytes: &[u8]) -> [u8; 32] {
-    let SwMessage::Signed { signed, .. } = SwMessage::from_bytes(bytes).unwrap() else {
-        unreachable!()
-    };
-    signed.signal_id().unwrap()
-}
-
-/// The `PAD_RECEIPT`s among what was sent: (to, stored, reason).
-pub fn receipts(sent: &[(Cid, Vec<u8>)]) -> Vec<(Cid, bool, Option<String>)> {
-    sent.iter()
-        .filter_map(|(to, b)| match SwMessage::from_bytes(b).ok()? {
-            SwMessage::Unsigned(Payload::PadReceipt(r)) => Some((*to, r.stored, r.reason)),
-            _ => None,
-        })
-        .collect()
 }

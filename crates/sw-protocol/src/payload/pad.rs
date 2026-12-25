@@ -8,6 +8,9 @@ use crate::WireError;
 use crate::sealed::Sealed;
 use crate::wire::{Bytes, wire_str, wire_text};
 
+/// The reason in a [`PadReceipt`] for a write the node has no room for.
+pub const STORAGE_FULL: &str = "StorageFull";
+
 /// Size limits of the scratchpad (SSOT for every party).
 pub mod pad_limits {
     /// A note's body or an ack's reply, in bytes, before sealing.
@@ -19,6 +22,9 @@ pub mod pad_limits {
     /// Recipient Devices one note may be sealed to: 48 ML-KEM-1024 wraps keep the largest note
     /// under 120 KiB, so its stored entry fits one 128 KiB Durable Object value.
     pub const KEYS: usize = 48;
+    /// A [`PadSealed`]'s ciphertext: the largest text (body and refs, or a work board) and its
+    /// encoding. The node cannot read it, so its length is all that bounds it there.
+    pub const SEALED_BYTES: usize = 16 * 1024;
     /// Verified Devices listed for one member in a `PAD_DIRECTORY` answer.
     pub const PROOFS_PER_MEMBER: usize = 16;
     /// The longest `exp - iat` of a note or ack; a project's retention may only shorten it.
@@ -57,10 +63,11 @@ wire_text! {
 impl PadSealed {
     fn check(&self) -> Result<(), WireError> {
         let shapes = self.keys.iter().all(|k| k.wrap.check_shape().is_ok());
-        if !self.keys.is_empty() && self.keys.len() <= pad_limits::KEYS && shapes {
+        let short = self.enc.0.len() <= pad_limits::SEALED_BYTES;
+        if !self.keys.is_empty() && self.keys.len() <= pad_limits::KEYS && shapes && short {
             Ok(())
         } else {
-            Err(WireError::Shape("PadSealed keys"))
+            Err(WireError::Shape("PadSealed"))
         }
     }
 }

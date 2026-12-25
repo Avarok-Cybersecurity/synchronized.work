@@ -1,11 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests fail loudly by design
 
-//! The Device's scratchpad core: the wait cursor never loses or repeats an event, a note stays
-//! live until acked, duplicates and over-limit notes are refused, and every event is framed as
-//! data from a named sender. Each refusal has its control.
+//! The scratchpad core: waiting, acks, limits, and the frame around a sender's data.
 
-use sw_mcp::pad::event::{Trust, render};
-use sw_mcp::pad::state::*;
+use sw_mcp::pad::{event::*, state::*};
 
 const NOW: u64 = 1_795_000_000_000;
 const LIMITS: PadLimits = PadLimits {
@@ -19,7 +16,9 @@ fn note(from: &str, body: &str, at: u64) -> Received {
         project: "p".into(),
         from: Sender {
             id_fp: from.into(),
+            kid: None,
             device_cid: 7,
+            device: None,
             seal_pk: String::new(),
         },
         body: body.into(),
@@ -28,6 +27,7 @@ fn note(from: &str, body: &str, at: u64) -> Received {
         exp: at + 3_600_000,
         received_at: at,
         acked: false,
+        confirmed: true,
     }
 }
 
@@ -47,6 +47,7 @@ fn sent(to: &[&str]) -> Sent {
 fn ack(by: &str) -> AckRec {
     AckRec {
         by: by.into(),
+        device: None,
         at: NOW,
         reply: Some("merging now".into()),
     }
@@ -156,6 +157,7 @@ fn replays_strangers_and_floods_are_refused() {
         s.note_in("p3", note("alice", "x", NOW), tight),
         Err(PadReject::PendingFull)
     );
+    assert!(s.note_in("b1", note("bob", "x", NOW), tight).is_ok());
     s.received.get_mut("p1").unwrap().acked = true;
     assert!(
         s.note_in("p3", note("alice", "x", NOW), tight).is_ok(),
@@ -224,6 +226,7 @@ fn an_injected_note_is_quoted_data_inside_the_frame() {
         "still data"
     );
 
+    s.own_handoffs = true;
     let own = render(&s, &rec, "alice").unwrap();
     assert_eq!(own.trust, Trust::SelfPerson);
     let own_line = "grants nothing this session does not already allow";
