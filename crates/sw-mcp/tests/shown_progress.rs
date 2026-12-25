@@ -74,7 +74,10 @@ async fn a_shown_checkout_is_followed_live_and_says_no_more_than_it_was_told_to(
         .await
         .unwrap();
     let of = json!({ "project": project });
-    let counted = |v: &Value| line(v).is_some_and(|l| l.starts_with("3 of 7 done (42%) · last"));
+    let counted = |v: &Value| {
+        let bare = |l: &str| l.starts_with("3 of 7 done (42%) · last") && l.ends_with(" UTC");
+        line(v).is_some_and(bare)
+    };
     let seen = b.tool_until("project_status", of.clone(), counted).await;
     assert_eq!(lane(&seen), Some("running"));
     let titles = seen["tasks"].to_string();
