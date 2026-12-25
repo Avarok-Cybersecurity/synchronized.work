@@ -151,8 +151,10 @@ async fn c_copies_the_link_and_enter_shows_it_again() {
 
 #[tokio::test]
 async fn a_pipe_sees_plain_text_and_no_keys() {
-    let mut t = Typed::default();
-    t.lines = ["K7QM-2XRA"].into();
+    let mut t = Typed {
+        person: false,
+        ..Typed::person(&["K7QM-2XRA"])
+    };
     let mut a = Scripted::new([Ok(())]);
     run(&mut t, &mut a).await.unwrap();
     assert!(!t.said.contains('\u{1b}') && !t.said.contains("Type c"));
