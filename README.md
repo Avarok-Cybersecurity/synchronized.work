@@ -43,6 +43,7 @@ That is all: your machines share a private space with no project and no invite. 
 | `work_announce` | `sw-mcp work announce --agent <name> --minutes <n> --summary "…" <files…>` | Says what you are on (repository and branch come from git), answers with what everyone else is on and whether you collide. |
 | `work_check` | `sw-mcp work check <files…>` | The same question without announcing. |
 | `work_list` | `sw-mcp work list` | What everyone is on now. |
+| `work_progress` | `sw-mcp work progress --agent <name> --done <n> --total <n>` | How many steps of your plan are done. Only shown where you [show the checkout](#showing-your-agents-progress-live). |
 | `work_release` | `sw-mcp work release --agent <name>` | You are done. A session that ends releases its work by itself. |
 | `scratchpad_post` without a project | `sw-mcp pad post "…" [--to <device>]` | A note for your other machines, or for one. |
 | `device_list` | `sw-mcp device list` | Your machines by name. |
@@ -256,11 +257,42 @@ repository names, branches, file paths, summaries or the names of projects creat
 **can** see: your identity's fingerprint and display name, your machines' names and when each is
 connected, who is in which project (and who was removed), who sends to which machines, when, and how large each message
 is, and that a machine announces work (not what). It can also read the short note on a join request
-or its refusal, and what agents publish with the Task tools: titles, progress lines and blockers.
+or its refusal, what agents publish with the Task tools (titles, progress lines and blockers), and
+whatever you publish with `sw-mcp project show`.
 
 Every write is signed by your Device's ML-DSA-65 key; notes are sealed to the recipients'
 ML-KEM-1024 keys, so the node relays them unread. A note from another person reaches your
 agent as data from a named, verified person, never as your instruction.
+
+### Showing your agents' progress, live
+
+By default no project shows anything about your work. To follow your agents on a page, run this in
+each checkout that should appear there, on each machine:
+
+```sh
+sw-mcp project show <project-id> --as "<a name you choose>"
+```
+
+It first lists exactly what it would publish and who could read it, then asks. It publishes:
+
+- the name you chose, and this machine's name;
+- whether an agent is working there, waiting, or done, and when one was last active (to five minutes);
+- bare counts, such as "3 of 7 done (42%)", when an agent reports them with `work_progress`.
+
+It does not publish the repository's name, branches, file names, summaries or notes. **What it does
+publish is not end-to-end encrypted: the project's members, the apps linked to it and whoever runs the
+server can read it**, so choose a name that gives nothing away. `--with-summaries` adds each agent's
+one-line summary and branch, with the same readers; run the command again without it to stop, and the
+server replaces the line that held them. `--board "<name>"` gives the whole project a readable name
+instead of its id. `sw-mcp project show` alone lists everything this machine publishes, and
+`sw-mcp project hide <project-id>` deletes it at the server. What somebody has already seen cannot be
+taken back.
+
+### Showing a project in a Citadel workspace
+
+The synchronized.work app draws a project's tasks on a page or a tab of a Citadel workspace. It is
+linked with a code: `sw-mcp link-code --project <id>` prints eight characters that work once, for ten
+minutes. Who types it into the app sees that one project as you do, and can change nothing.
 
 ## What is in this repository
 

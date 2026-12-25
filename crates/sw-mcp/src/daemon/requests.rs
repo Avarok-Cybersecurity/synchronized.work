@@ -179,7 +179,6 @@ impl Daemon {
                     json!({ "frame": frame(&items).map_err(|e| e.to_string())?, "next_since": next }),
                 )
             }
-            Request::AwaitSignal { .. } => Err("await_signal is answered by handle".into()),
             Request::AckSignal {
                 agent_id,
                 signal_id,
@@ -235,16 +234,14 @@ impl Daemon {
             | Request::WorkCheck { .. }
             | Request::WorkList
             | Request::WorkRelease { .. }
+            | Request::WorkProgress { .. }
+            | Request::ShowPreview(_)
+            | Request::ShowList
             | Request::ProjectLink { .. }) => self.work_answer(r),
             Request::Devices => Ok(self.device_list()),
             Request::ProjectList => Ok(self.project_list()),
             Request::ProjectOwner { project, owner } => self.name_owner(&project, &owner),
-            r
-            @ (Request::PadWait { .. } | Request::PadPost { .. } | Request::PadMembers { .. }) => {
-                Err(format!("answered by handle: {r:?}"))
-            }
-            r if r.waits_for_the_node() => Err("answered by handle".into()),
-            r => Err(format!("not a daemon request: {r:?}")),
+            r => Err(format!("answered by handle: {r:?}")),
         }
     }
 }

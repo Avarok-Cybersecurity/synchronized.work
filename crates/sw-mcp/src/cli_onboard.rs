@@ -50,6 +50,11 @@ pub enum ProjectCmd {
         #[arg(long, default_value = ".")]
         path: std::path::PathBuf,
     },
+    /// Show live progress of this checkout in the project's tab: a name you choose, whether an
+    /// agent works there, when it last did, and bare counts. Lists all of it and asks first.
+    Show(crate::cli_show::ShowArgs),
+    /// Stop, and delete it at the server.
+    Hide(crate::cli_show::HideArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -117,6 +122,8 @@ pub fn project(home: &Home, cmd: ProjectCmd) -> Result<(), String> {
                 }
             }
             ProjectCmd::Owner { project, owner } => Request::ProjectOwner { project, owner },
+            ProjectCmd::Show(a) => return crate::cli_show::show(home, a),
+            ProjectCmd::Hide(a) => return crate::cli_show::hide(home, a),
             ProjectCmd::Link { project, path } => {
                 return crate::cli_work::link(home, project, path, true);
             }
@@ -158,6 +165,11 @@ pub fn join(home: &Home, cmd: JoinCmd) -> Result<(), String> {
         },
     };
     ask(home, request)
+}
+
+/// A link code for the synchronized.work Citadel App, bound to `project`.
+pub fn link_code(home: &Home, project: String) -> Result<(), String> {
+    ask(home, Request::LinkCode { project })
 }
 
 /// Prints the link and match words, reads the one-time code from this terminal, and finishes.
