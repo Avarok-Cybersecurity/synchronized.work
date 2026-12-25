@@ -13,6 +13,8 @@ struct Bench {
     account: Option<String>,
     service: bool,
     service_fails: bool,
+    /// Installing the service also starts it.
+    starts_now: bool,
     lingers: Option<bool>,
     claude: ClaudeCode,
     /// What the daemon answers, look by look; the last one stays.
@@ -31,6 +33,7 @@ fn fresh() -> Bench {
         account: None,
         service: false,
         service_fails: false,
+        starts_now: true,
         lingers: Some(false),
         claude: ClaudeCode::NotAdded,
         looks: vec![
@@ -54,13 +57,13 @@ impl Host for Bench {
     fn service_installed(&mut self) -> Result<bool, String> {
         Ok(self.service)
     }
-    fn install_service(&mut self) -> Result<(), String> {
+    fn install_service(&mut self) -> Result<bool, String> {
         if self.service_fails {
             return Err("systemctl: not found".into());
         }
         self.did.push("service");
         self.service = true;
-        Ok(())
+        Ok(self.starts_now)
     }
     fn lingers(&mut self) -> Option<bool> {
         self.lingers
@@ -97,15 +100,28 @@ async fn it_does_everything_once_and_lists_the_machines() {
     run(&mut t, &mut host, false).await.unwrap();
     assert_eq!(host.did, ["sign in", "service", "linger", "claude"]);
     assert!(t.said.contains("  build-box  (this one)\n  laptop\n"));
+    assert!(t.said.contains("Service: installed and running."));
     assert!(t.said.contains("This machine is ready"));
 
     host.did.clear();
     let mut again = Typed::person(&[]);
     run(&mut again, &mut host, false).await.unwrap();
     assert!(host.did.is_empty(), "nothing is done twice");
-    for done in ["done, account 3for", "already running", "already added"] {
+    for done in ["done, account 3for", "already set up", "already added"] {
         assert!(again.said.contains(done), "{done}: {}", again.said);
     }
+}
+
+#[tokio::test]
+async fn a_service_that_starts_at_the_next_login_is_not_called_running() {
+    let mut host = Bench {
+        starts_now: false,
+        ..fresh()
+    };
+    let mut t = Typed::person(&["", "", ""]);
+    run(&mut t, &mut host, false).await.unwrap();
+    assert!(t.said.contains("starts at your next login"), "{}", t.said);
+    assert!(!t.said.contains("installed and running"));
 }
 
 #[tokio::test]

@@ -29,7 +29,8 @@ pub trait Host {
     /// Signs in through the terminal; answers with the account.
     fn sign_in(&mut self, t: &mut impl Terminal) -> impl Future<Output = Result<String, String>>;
     fn service_installed(&mut self) -> Result<bool, String>;
-    fn install_service(&mut self) -> Result<(), String>;
+    /// Answers whether it runs now, or only from the next login on.
+    fn install_service(&mut self) -> Result<bool, String>;
     /// Whether this user's services outlive their login; `None` where that is not a question.
     fn lingers(&mut self) -> Option<bool>;
     fn linger(&mut self) -> Result<(), String>;
@@ -107,14 +108,13 @@ pub async fn run(
 
 fn service(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Result<(), String> {
     if host.service_installed()? {
-        t.say("Service: already running, now and at every login.");
-    } else if yes(
-        t,
-        assume_yes,
-        "Service: keep sw-mcp running, now and at every login?",
-    )? {
-        host.install_service()?;
-        t.say("Service: installed and running.");
+        t.say("Service: already set up, at every login.");
+    } else if yes(t, assume_yes, "Service: run sw-mcp at every login?")? {
+        t.say(if host.install_service()? {
+            "Service: installed and running."
+        } else {
+            "Service: starts at your next login. Until then, run `sw-mcp daemon` in another window."
+        });
     } else {
         t.say("Service: not installed. Keep `sw-mcp daemon` running yourself.");
         return Ok(());

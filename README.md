@@ -26,7 +26,7 @@ curl -fsSL https://synchronized.work/install.sh | sh   # Windows: irm https://sy
 sw-mcp setup
 ```
 
-`setup` signs the machine in, offers to keep `sw-mcp` running now and at every login, offers to add
+`setup` signs the machine in, offers to run `sw-mcp` at every login, offers to add
 it to Claude Code, and ends by listing your machines. Run it again whenever you like: it does only
 what is missing.
 

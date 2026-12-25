@@ -71,7 +71,7 @@ impl Host for ThisMachine {
         crate::service::installed(self.home.root())
     }
 
-    fn install_service(&mut self) -> Result<(), String> {
+    fn install_service(&mut self) -> Result<bool, String> {
         crate::service::install(self.home.root())
     }
 

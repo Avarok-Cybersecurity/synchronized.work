@@ -39,6 +39,8 @@ pub struct Plan {
     pub install: Vec<Step>,
     pub uninstall: Vec<Step>,
     pub status: Step,
+    /// Whether installing also starts it, rather than only the next login.
+    pub starts_now: bool,
     /// What the user has to know after installing.
     pub note: &'static str,
 }
@@ -112,8 +114,8 @@ pub fn installed(home: &Path) -> Result<bool, String> {
     Ok(out.status.success())
 }
 
-/// Registers the service and starts it.
-pub fn install(home: &Path) -> Result<(), String> {
+/// Registers the service; answers whether it is running now, or only from the next login on.
+pub fn install(home: &Path) -> Result<bool, String> {
     let plan = plan(home)?;
     if let Some((path, text)) = &plan.file {
         if let Some(dir) = path.parent() {
@@ -121,7 +123,8 @@ pub fn install(home: &Path) -> Result<(), String> {
         }
         std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     }
-    apply(&plan.install)
+    apply(&plan.install)?;
+    Ok(plan.starts_now)
 }
 
 pub fn run(home: &Path, cmd: &ServiceCmd) -> Result<(), String> {

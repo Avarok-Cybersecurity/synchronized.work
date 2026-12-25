@@ -71,6 +71,7 @@ pub fn launchd(exe: &Path, home: &Path, dir: &Path, uid: &str) -> Plan {
         ],
         uninstall: vec![optional("launchctl", &["bootout", &target])],
         status: step("launchctl", &["print", &target]),
+        starts_now: true,
         note: "sw-mcp is running and starts at every login.",
     }
 }
@@ -100,6 +101,7 @@ pub fn systemd(exe: &Path, home: &Path, dir: &Path) -> Plan {
             &["--user", "disable", "--now", &unit],
         )],
         status: step("systemctl", &["--user", "--no-pager", "status", &unit]),
+        starts_now: true,
         note: "sw-mcp is running and starts at every login. On a machine nobody logs in to, also run: loginctl enable-linger",
     }
 }
@@ -122,6 +124,7 @@ pub fn windows(exe: &Path, home: &Path) -> Plan {
         )],
         uninstall: vec![optional("reg", &["delete", RUN_KEY, "/v", LABEL, "/f"])],
         status: step("reg", &["query", RUN_KEY, "/v", LABEL]),
+        starts_now: false,
         note: "sw-mcp starts at every sign-in to Windows. To start it now: sw-mcp daemon",
     }
 }
