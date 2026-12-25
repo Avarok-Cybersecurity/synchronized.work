@@ -24,6 +24,19 @@ fn lane(v: &Value) -> Option<&str> {
     shown["lane"].as_str()
 }
 
+/// Runs it, again while the daemon has only just started and is not connected yet.
+async fn cli(machine: &Machine, args: Vec<String>) -> (Option<i32>, Value) {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    for _ in 0..60 {
+        let (code, said) = machine.cli(&args).await;
+        if code == Some(0) || !said.to_string().contains("try again shortly") {
+            return (code, said);
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+    panic!("the daemon never connected");
+}
+
 async fn follow(agent: &mut Mcp, project: &str) {
     let attach = json!({ "project": project, "task": project });
     agent.tool_until("attach", attach, |_| true).await;
@@ -40,7 +53,7 @@ async fn a_shown_checkout_is_followed_live_and_says_no_more_than_it_was_told_to(
     };
     let (me, _) = person(0xA5);
     let (other, _) = person(0xB6);
-    let mac = Machine::start("shown", "mac", &me, port, "feat/hidden").await;
+    let mut mac = Machine::start("shown", "mac", &me, port, "feat/hidden").await;
     let linux = Machine::start("shown", "linux", &me, port, "main").await;
     let stranger = Machine::start("shown", "stranger", &other, port, "main").await;
     let mut a = mac.agent().await;
@@ -53,7 +66,7 @@ async fn a_shown_checkout_is_followed_live_and_says_no_more_than_it_was_told_to(
     follow(&mut s, &project).await;
 
     let work = json!({"summary": "hidden summary", "files": ["src/hidden.rs"]});
-    a.tool("work_announce", work).await.unwrap();
+    a.tool("work_announce", work.clone()).await.unwrap();
     let checkout = mac.checkout.to_str().unwrap().to_owned();
     let show = |more: &[&'static str]| {
         let mut args = vec!["project", "show", &project, "--as", "Sample board item"];
@@ -61,11 +74,7 @@ async fn a_shown_checkout_is_followed_live_and_says_no_more_than_it_was_told_to(
         args.extend(more);
         args.into_iter().map(str::to_owned).collect::<Vec<_>>()
     };
-    let cli = async |args: Vec<String>| {
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        mac.cli(&args).await
-    };
-    let (code, said) = cli(show(&[])).await;
+    let (code, said) = cli(&mac, show(&[])).await;
     assert_eq!(code, Some(0), "{said}");
     assert!(said["publishes"].to_string().contains("Sample board item"));
     assert!(!said["publishes"].to_string().contains("summary"));
@@ -94,15 +103,19 @@ async fn a_shown_checkout_is_followed_live_and_says_no_more_than_it_was_told_to(
     );
 
     // Summaries: only when asked for, and gone from the node when no longer.
-    let (code, said) = cli(show(&["--with-summaries"])).await;
+    let (code, said) = cli(&mac, show(&["--with-summaries"])).await;
     assert_eq!(code, Some(0), "{said}");
     let told = |v: &Value| line(v).is_some_and(|l| l.contains("hidden summary [feat/hidden]"));
     b.tool_until("project_status", of.clone(), told).await;
-    let (code, said) = cli(show(&[])).await;
+    // Also by a daemon that has just started and heard of no work yet.
+    mac.restart().await;
+    let (code, said) = cli(&mac, show(&[])).await;
     assert_eq!(code, Some(0), "{said}");
-    b.tool_until("project_status", of.clone(), counted).await;
-    assert!(!readable("hidden summary"));
+    let bare = |v: &Value| line(v) == Some("no activity yet") && lane(v) == Some("waiting");
+    b.tool_until("project_status", of.clone(), bare).await;
+    assert!(!readable("hidden"));
 
+    a.tool("work_announce", work).await.unwrap();
     a.tool("work_progress", json!({"done": 7, "total": 7}))
         .await
         .unwrap();
