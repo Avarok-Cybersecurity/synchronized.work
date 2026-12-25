@@ -15,10 +15,10 @@ use sw_mcp::signin::{self, AcceptError};
 fn the_published_assertion_is_accepted_and_a_wrong_verifier_is_refused() {
     let j = kat();
     let (blob, pk, exp_s) = published(&j);
-    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     let ok = signin::accept_blob(&pending, blob.clone(), &pk, &device(&j), exp_s - 1).unwrap();
     assert_eq!(ok.device, device(&j));
-    let (wrong, _) = signin::start(wrong_verifier(&j), state(&j), "work.avarok.net");
+    let (wrong, _) = signin::start(wrong_verifier(&j), "work.avarok.net", "macbook-pro");
     let refused = signin::accept_blob(&wrong, blob, &pk, &device(&j), exp_s - 1);
     assert_eq!(
         refused,
@@ -30,7 +30,7 @@ fn the_published_assertion_is_accepted_and_a_wrong_verifier_is_refused() {
 fn an_expired_assertion_another_device_or_another_issuer_is_refused() {
     let j = kat();
     let (blob, pk, exp_s) = published(&j);
-    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     assert!(signin::accept_blob(&pending, blob.clone(), &pk, &device(&j), exp_s - 1).is_ok());
     let expired = signin::accept_blob(&pending, blob.clone(), &pk, &device(&j), exp_s);
     assert!(matches!(
@@ -57,7 +57,7 @@ fn an_expired_assertion_another_device_or_another_issuer_is_refused() {
 fn an_assertion_for_another_audience_is_refused() {
     let j = kat();
     let (published_blob, pk, exp_s) = published(&j);
-    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     let identity =
         MlDsa65Pk::from_base64url(j["assertion"]["identity_pk_b64url"].as_str().unwrap()).unwrap();
     let mint = |aud: &str| {
@@ -92,7 +92,7 @@ fn an_assertion_for_another_audience_is_refused() {
 fn the_response_must_be_exactly_the_schemas_from_this_issuer() {
     let j = kat();
     let (blob, pk, exp_s) = published(&j);
-    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     let body = |v: Json| serde_json::to_vec(&v).unwrap();
     let assertion = BASE64URL_NOPAD.encode(&blob);
     let good = body(json!({ "v": 1, "issuer": "work.avarok.net", "assertion": assertion }));

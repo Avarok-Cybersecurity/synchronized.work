@@ -14,9 +14,18 @@ use sw_mcp::signin::{self, CodeError, normalize_code};
 #[test]
 fn the_verifier_hashes_to_the_published_challenge_link_and_match_words() {
     let j = kat();
-    let (pending, link) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, link) =
+        signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     assert_eq!(pending.challenge, hex32(&j, "challenge_hex"));
-    assert_eq!(link.url, j["link"].as_str().unwrap());
+    // The short spelling (contract §9) of the published link's challenge, and this machine's name.
+    let challenge = j["challenge_b64url"].as_str().unwrap();
+    assert!(j["link"].as_str().unwrap().contains(challenge));
+    assert_eq!(
+        link.url,
+        format!("https://work.avarok.net/s#{challenge}.macbook-pro")
+    );
+    let (_, short) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "nine-char");
+    assert!(short.url.len() < 80, "fits a line of 80 columns");
     let words: Vec<&str> = j["match_phrase"]["words"]
         .as_array()
         .unwrap()
@@ -24,7 +33,7 @@ fn the_verifier_hashes_to_the_published_challenge_link_and_match_words() {
         .map(|w| w.as_str().unwrap())
         .collect();
     assert_eq!(link.match_words.to_vec(), words);
-    let (other, other_link) = signin::start(wrong_verifier(&j), state(&j), "work.avarok.net");
+    let (other, other_link) = signin::start(wrong_verifier(&j), "work.avarok.net", "macbook-pro");
     assert_ne!(
         other.challenge, pending.challenge,
         "a wrong verifier is another challenge"
@@ -40,7 +49,16 @@ fn the_code_is_eight_symbols_of_the_alphabet_shown_with_a_dash() {
     let j = kat();
     let example = j["code"]["example"].as_str().unwrap();
     assert_eq!(j["code"]["alphabet"], signin::CODE_ALPHABET);
-    for typed in [example, "ztbn-pg9a", "ZTBNPG9A", "  ZTBN-PG9A\n"] {
+    for typed in [
+        example,
+        "ztbn-pg9a",
+        "ZTBNPG9A",
+        "  ZTBN-PG9A\n",
+        "ztbn pg9a",
+        "z t b n - p g 9 a",
+        "\u{1b}[200~ZTBN-PG9A\u{1b}[201~\n",
+        "ZTBN\u{2013}PG9A",
+    ] {
         assert_eq!(normalize_code(typed), Ok(example.to_owned()), "{typed:?}");
     }
     for (typed, why) in [
@@ -48,7 +66,7 @@ fn the_code_is_eight_symbols_of_the_alphabet_shown_with_a_dash() {
         ("ZTBL-PG9A", CodeError::Symbol('L')),
         ("ZTBO-PG9A", CodeError::Symbol('O')),
         ("ZTBU-PG9A", CodeError::Symbol('U')),
-        ("ZTB-NPG9A", CodeError::Symbol('-')),
+        ("ZTBN-PG9*", CodeError::Symbol('*')),
         ("ZTBN-PG9", CodeError::Length),
         ("ZTBN-PG9AA", CodeError::Length),
     ] {
@@ -77,7 +95,7 @@ fn the_device_label_binds_this_devices_signing_key() {
 #[test]
 fn the_complete_request_is_the_schemas_five_members() {
     let j = kat();
-    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), state(&j), "work.avarok.net");
+    let (pending, _) = signin::start(hex32(&j, "verifier_hex"), "work.avarok.net", "macbook-pro");
     let request = signin::complete_request(&pending, "ztbnpg9a", &device(&j)).unwrap();
     assert_eq!(
         serde_json::to_value(&request).unwrap(),

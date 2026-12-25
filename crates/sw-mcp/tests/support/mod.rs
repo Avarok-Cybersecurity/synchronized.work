@@ -12,6 +12,9 @@ pub mod pad_sender;
 pub mod pad_world;
 pub mod says;
 pub mod sign_in;
+#[cfg(target_os = "linux")]
+pub mod tmux;
+pub mod typed;
 pub mod world;
 
 use serde_json::Value as Json;

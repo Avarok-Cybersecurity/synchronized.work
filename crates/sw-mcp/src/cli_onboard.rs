@@ -1,14 +1,9 @@
-//! The onboarding commands for a terminal: sign in, create a project, invite a person, spend
-//! an invite, and answer the people who spent one. Each is one request to the running daemon,
-//! except `sign-in`, whose verifier lives in this process until the code comes back.
-
-use std::io::{BufRead as _, Write as _};
+//! The onboarding commands for a terminal: create a project, invite a person, spend an invite,
+//! and answer the people who spent one. Each is one request to the running daemon.
 
 use clap::Subcommand;
 use serde_json::Value;
 
-use crate::adapters::OsEntropy;
-use crate::config::Config;
 use crate::daemon::pad_ask_timeout_s;
 use crate::home::Home;
 use crate::ipc::{Request, call};
@@ -158,32 +153,4 @@ pub fn join(home: &Home, cmd: JoinCmd) -> Result<(), String> {
         },
     };
     ask(home, request)
-}
-
-/// Prints the link and match words, reads the one-time code from this terminal, and finishes.
-pub async fn sign_in(home: Home, config: Config) -> Result<(), String> {
-    let mut entropy = OsEntropy;
-    let (pending, link) =
-        crate::signin::start(entropy.array(), entropy.array(), &config.sign_in_issuer);
-    println!(
-        "Open this link in the browser of the computer where you created your Citadel identity\n(it need not be this one; that identity's key never leaves it):\n\n  {}\n",
-        link.url
-    );
-    println!(
-        "Check that the page shows these three words: {}",
-        link.match_words.join(" ")
-    );
-    print!("Sign in there, then type the one-time code it shows (XXXX-XXXX): ");
-    std::io::stdout().flush().map_err(|e| e.to_string())?;
-    let mut code = String::new();
-    std::io::stdin()
-        .lock()
-        .read_line(&mut code)
-        .map_err(|e| e.to_string())?;
-    let done = crate::signin::complete_here(&home, &config, &pending, code.trim()).await?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&done).map_err(|e| e.to_string())?
-    );
-    Ok(())
 }

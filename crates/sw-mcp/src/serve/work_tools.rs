@@ -100,7 +100,7 @@ impl SwServer {
         *held = Some(work);
         answer["agent_id"] = json!(self.agent_id);
         answer["wake_with"] = json!(format!(
-            "sw-mcp pad wait --agent {} --after 0 --timeout-s 600",
+            "sw-mcp pad follow --agent {} --after 0",
             self.agent_id
         ));
         Ok(answer)

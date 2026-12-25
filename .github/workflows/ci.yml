@@ -38,6 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
+      # Signing in and setting up as over SSH on a machine with no screen: the shipped binary in a
+      # real tmux, with slips, an expired code, narrow panes and a lost connection.
+      - run: sudo apt-get update && sudo apt-get install -y tmux
+      - run: cargo test --locked -p sw-mcp --test tmux_sign_in -- --ignored --nocapture
       - run: cargo test --workspace --locked
 
   wasm:

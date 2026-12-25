@@ -17,6 +17,7 @@ use support::mcp::{Mcp, sw};
 use support::pad_sender::{alice, note};
 use support::pad_world::{home_for, issuer, person};
 use sw_mcp::daemon::Daemon;
+use tokio::io::{AsyncBufReadExt as _, BufReader, Lines};
 
 const CONFIG: &str = r#"
 server = "wss://synchronized.work/citadel"
@@ -35,6 +36,11 @@ per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
 "#;
+
+async fn next_event(lines: &mut Lines<BufReader<tokio::process::ChildStdout>>) -> Value {
+    let line = tokio::time::timeout(Duration::from_secs(30), lines.next_line());
+    serde_json::from_str(&line.await.expect("in time").unwrap().unwrap()).unwrap()
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_note_wakes_both_the_cli_waiter_and_the_channel() {
@@ -77,6 +83,19 @@ async fn a_note_wakes_both_the_cli_waiter_and_the_channel() {
     let a = alice(&issuer());
     let ek = keys.kem.encapsulation_key().to_vec();
     node.to_device.send(note(&a, &bob, cid, &ek, 1)).unwrap();
+
+    // `follow` gives the same note, keeps running, and gives the next one after it.
+    let mut follower = sw(&dir, &["pad", "follow", "--after", "0"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut events = BufReader::new(follower.stdout.take().unwrap()).lines();
+    let first = next_event(&mut events).await;
+    node.to_device.send(note(&a, &bob, cid, &ek, 2)).unwrap();
+    let second = next_event(&mut events).await;
+    assert_eq!(first["kind"], json!("note"));
+    assert_ne!(first["note_id"], second["note_id"]);
+    assert!(first["cursor"].as_u64() < second["cursor"].as_u64());
 
     let out = waiter.wait_with_output().await.unwrap();
     assert_eq!(out.status.code(), Some(0));
