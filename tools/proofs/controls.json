@@ -79,7 +79,7 @@
 {"id": "c78", "file": "crates/sw-mcp/src/daemon/lists.rs", "from": "known.new_in.retain(|p| !same(p));", "to": "known.new_in.retain(|p| !same(p) && !statement.people.contains_key(p));", "package": "sw-mcp", "test": "dishonest_room"},
 {"id": "c79", "file": "crates/sw-mcp/src/daemon/lists.rs", "from": "known.new_in.retain(|p| !same(p));", "to": "known.new_in.retain(|p| !same(p) && !statement.people.contains_key(p));", "package": "sw-mcp", "test": "room_e2e"},
 {"id": "c80", "file": "crates/sw-node/src/core/receipt.rs", "from": "NodeRefusal::Pad(r) => r.reason(),", "to": "", "package": "sw-mcp", "test": "room_e2e"},
-{"id": "c81", "file": "crates/sw-mcp/src/daemon/lists.rs", "from": "known.decisions.trim(&signer, MEMBERS_MAX);", "to": "if known.decisions.by[&signer].people.len() > MEMBERS_MAX { return Err(String::new()); }", "package": "sw-mcp", "test": "dishonest_room"},
+{"id": "c81", "file": "crates/sw-mcp/src/daemon/lists.rs", "from": "known.decisions.trim(&signer, MEMBERS_MAX);", "to": "", "package": "sw-mcp", "test": "dishonest_room"},
 {"id": "c82", "file": "crates/sw-model/src/membership.rs", "from": ".retain(|p, s| s.read.is_some() || let_in.contains(p));", "to": ".retain(|_, s| s.read.is_some());", "package": "sw-model", "test": "membership"},
 {"id": "c83", "file": "crates/sw-model/src/membership.rs", "from": "        if equal {", "to": "        if false && equal {", "package": "sw-model", "test": "membership"},
 {"id": "c84", "file": "crates/sw-mcp/src/daemon/devices.rs", "from": "if id != self.own_kid() && !self.known", "to": "if self.pad.devices.is_some() && id != self.own_kid() && !self.known", "package": "sw-mcp", "test": "dishonest_room"},

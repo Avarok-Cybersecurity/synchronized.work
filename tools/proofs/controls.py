@@ -60,6 +60,8 @@ def main():
     shard, shards = int(sys.argv[1]), int(sys.argv[2])
     controls = json.loads((ROOT / "tools/proofs/controls.json").read_text())
     mine = [c for i, c in enumerate(controls) if i % shards == shard]
+    only = os.environ.get("CONTROLS")
+    mine = [c for c in mine if not only or c["id"] in only.split()]
     for package in sorted({c["package"] for c in mine}):
         tests = sorted({c["test"] for c in mine if c["package"] == package})
         code, out = cargo_test(package, tests)
