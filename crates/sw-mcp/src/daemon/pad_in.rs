@@ -3,14 +3,20 @@
 //! receipts. Anything that fails a check is logged and dropped: nobody is woken by it.
 
 use data_encoding::{BASE64URL_NOPAD, HEXLOWER};
+use sw_model::space::owner_of;
 use sw_protocol::gate::verify_pad;
-use sw_protocol::pad::open_text;
+use sw_protocol::pad::{Place, open_text};
+use sw_protocol::payload::pad::STORAGE_FULL;
 use sw_protocol::payload::{PadReceipt, PadScope, Payload};
 use sw_protocol::signed::SwMessage;
 
 use super::{Daemon, now_ms};
 use crate::adapters::CitadelIdentity;
-use crate::pad::state::{AckRec, Received, Sender};
+use crate::pad::state::{AckRec, Received, Sender, device_party};
+use crate::projects::Known;
+
+/// Another's text, signed by who sent it as their own, or moved here from elsewhere.
+const COPIED: &str = "its text was written by somebody else, or for another place";
 
 pub(crate) fn signal_hex(bytes: &[u8]) -> Result<String, String> {
     match SwMessage::from_bytes(bytes).map_err(|e| format!("{e:?}"))? {
@@ -23,7 +29,17 @@ pub(crate) fn signal_hex(bytes: &[u8]) -> Result<String, String> {
 
 impl Daemon {
     pub(super) fn on_pad_receipt(&mut self, r: PadReceipt) {
-        if self.onboard_receipt(&r) {
+        if !r.stored && r.typ == 27 && r.reason.as_deref() == Some(STORAGE_FULL) {
+            self.no_room(&r.project);
+        }
+        if r.stored
+            && r.typ == 27
+            && let Some(known) = self.projects.projects.get_mut(&r.project)
+        {
+            known.at_node = true;
+            self.save_projects();
+        }
+        if self.onboard_receipt(&r) || self.work_receipt(&r) {
             return;
         }
         let id = HEXLOWER.encode(&r.id);
@@ -42,8 +58,10 @@ impl Daemon {
     /// A relayed 18 or 19: verified end to end, then recorded and woken, or dropped.
     pub(super) fn on_pad_signed(&mut self, bytes: &[u8]) {
         match self.pad_in(bytes) {
-            Ok(cursor) => {
-                log::info!("scratchpad: event {cursor}");
+            Ok(event) => {
+                if let Some(cursor) = event {
+                    log::info!("scratchpad: event {cursor}");
+                }
                 self.save_pad();
                 self.wake_pad();
             }
@@ -51,7 +69,8 @@ impl Daemon {
         }
     }
 
-    fn pad_in(&mut self, bytes: &[u8]) -> Result<u64, String> {
+    /// The event a relayed message makes, if it makes one.
+    fn pad_in(&mut self, bytes: &[u8]) -> Result<Option<u64>, String> {
         let (Some(signed_in), Some(own_cid)) = (self.signed_in.clone(), self.cid) else {
             return Err("not signed in".into());
         };
@@ -61,17 +80,36 @@ impl Daemon {
             .map_err(|e| format!("{e:?}"))?;
         let id = HEXLOWER.encode(&v.signal_id);
         let me = signed_in.id_fp;
+        if self.is_signed_out(&device) {
+            return Err("a signed-out device".into());
+        }
         match v.body.payload {
             Payload::PadNote(n) => {
                 if n.scope == PadScope::Members && !n.to.contains(&me) {
                     return Err("a note for other members".into());
                 }
+                if owner_of(&n.project).is_some_and(|p| p != me || device.id_fp != me) {
+                    return Err("another person in a private space".into());
+                }
+                let known = self.projects.projects.get(&n.project);
+                let confirmed = self.trusted(&n.project).contains(device.id_fp.as_str());
+                if !confirmed && known.is_some_and(Known::is_listed) {
+                    return Err("from somebody the owner did not let into the project".into());
+                }
                 let text =
                     open_text(&n.body, own_cid, &self.keys.kem).map_err(|e| format!("{e:?}"))?;
+                let place = Place {
+                    project: &n.project,
+                    writer: &v.kid,
+                    about: None,
+                };
+                let text = text.unbound(place).ok_or(COPIED)?;
                 let from = Sender {
                     id_fp: device.id_fp.as_str().to_owned(),
                     device_cid: device.cid,
+                    device: Some(device.name),
                     seal_pk: BASE64URL_NOPAD.encode(&device.seal_pk),
+                    kid: Some(HEXLOWER.encode(&v.kid)),
                 };
                 let r = Received {
                     project: n.project,
@@ -82,34 +120,54 @@ impl Daemon {
                     exp: v.body.exp,
                     received_at: now,
                     acked: false,
+                    confirmed,
                 };
                 self.pad
                     .note_in(&id, r, self.pad_limits())
+                    .map(Some)
                     .map_err(|e| format!("{e:?}"))
             }
             Payload::PadAck(a) => {
                 let note_id = HEXLOWER.encode(&a.note_id);
-                let exp = self
-                    .pad
-                    .sent
-                    .get(&note_id)
-                    .map(|s| s.exp)
-                    .ok_or("an ack of a note this Device did not send")?;
+                if v.body.iss == me && !self.pad.sent.contains_key(&note_id) {
+                    // Another of this Person's Devices dealt with it.
+                    let note = self.pad.received.get_mut(&note_id);
+                    note.ok_or("an ack of an unknown note")?.acked = true;
+                    return Ok(None);
+                }
+                let sent = self.pad.sent.get(&note_id);
+                let sent = sent.ok_or("an ack of a note this Device did not send")?;
+                let (exp, place) = (
+                    sent.exp,
+                    Place {
+                        project: &sent.project,
+                        writer: &v.kid,
+                        about: Some(&a.note_id),
+                    },
+                );
                 let reply = match &a.reply {
                     Some(sealed) => Some(
                         open_text(sealed, own_cid, &self.keys.kem)
                             .map_err(|e| format!("{e:?}"))?
+                            .unbound(place)
+                            .ok_or(COPIED)?
                             .body,
                     ),
                     None => None,
                 };
                 let ack = AckRec {
-                    by: v.body.iss.as_str().to_owned(),
+                    by: if v.body.iss == me {
+                        device_party(me.as_str(), device.cid)
+                    } else {
+                        v.body.iss.as_str().to_owned()
+                    },
+                    device: Some(device.name),
                     at: v.body.iat,
                     reply,
                 };
                 self.pad
                     .ack_in(&id, &note_id, ack, exp)
+                    .map(Some)
                     .map_err(|e| format!("{e:?}"))
             }
             _ => Err("not a scratchpad message".into()),

@@ -43,6 +43,10 @@ impl Home {
     pub fn device_keys(&self) -> PathBuf {
         self.root.join("keys").join("device.cbor")
     }
+    /// The Citadel account name this Device registered, fixed for as long as its keys live.
+    pub fn account(&self) -> PathBuf {
+        self.root.join("keys").join("account")
+    }
     /// The sign-in assertion work.avarok.net issued (contract §1 step 5).
     pub fn assertion(&self) -> PathBuf {
         self.root.join("keys").join("assertion.bin")
@@ -83,6 +87,27 @@ impl Home {
     /// and `revoke` talk to it.
     pub fn ipc(&self) -> &Endpoint {
         &self.ipc
+    }
+
+    /// Erases what a signed-out Device must not keep: its keys, sign-in, notes, projects,
+    /// trusted controllers and queued prompts. The configuration stays.
+    pub fn erase_device(&self) -> io::Result<()> {
+        for file in [
+            self.device_keys(),
+            self.account(),
+            self.assertion(),
+            self.enrol_proof(),
+            self.pad_state(),
+            self.projects(),
+            self.trusted_controllers(),
+            self.replay_log(),
+        ] {
+            remove_if_present(&file)?;
+        }
+        match fs::remove_dir_all(self.inbox()) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
     }
 
     /// Creates every directory of the layout, owner-only.

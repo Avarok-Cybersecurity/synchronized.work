@@ -6,10 +6,13 @@
 
 pub mod embedding;
 mod ids;
+pub mod membership;
 pub mod readiness;
+pub mod space;
 pub mod tier;
 mod tree;
 pub mod visibility;
+pub mod work;
 
 pub use ids::{Cid, Id128, IdError, IdFp};
 pub use tree::{

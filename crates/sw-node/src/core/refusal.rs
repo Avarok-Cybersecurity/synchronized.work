@@ -16,7 +16,15 @@ pub enum NodeRefusal {
     /// Anything but `HELLO` before `HELLO`.
     NoHello,
     UnknownPerson,
+    /// The key was signed out; it can never enrol again.
+    SignedOut,
+    /// A Task id only a private space may have.
+    ReservedId,
     StaleEpoch,
+    /// A member list that lacks something its Device signed before.
+    StaleVersion,
+    /// The key is enrolled under another of the Person's Citadel accounts.
+    KeyInUse,
     NoSuchEndpoint,
     TakenByAnotherPerson,
     CapReached(&'static str),
@@ -38,6 +46,7 @@ pub enum NodeRefusal {
     /// The relayed signal's audience is not an enrolled Endpoint of the kind it must reach.
     NoSuchRecipient,
     InboxFull,
+    RateLimited,
     /// A scratchpad rule (sent back to the writer in a `PAD_RECEIPT`).
     Pad(super::PadRefusal),
     /// A `TASK_WRITE` carrying `embedding`: the wire's `uint ≤ 65535` form has no defined map

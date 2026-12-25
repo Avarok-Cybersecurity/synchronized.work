@@ -1,0 +1,128 @@
+//! What `pad.json` keeps: notes, acks and events. A field added after 0.2.0 has a serde
+//! default, so the file an older version wrote still loads.
+
+use serde::{Deserialize, Serialize};
+
+/// One Device of a Person, where a note is acknowledged per Device.
+pub fn device_party(id_fp: &str, cid: u64) -> String {
+    format!("{id_fp}/{cid}")
+}
+
+/// The Person of a party, whichever form it has.
+pub fn person_of(party: &str) -> &str {
+    party.split('/').next().unwrap_or(party)
+}
+
+/// A sender as its proof bound it: Person, Device, and the Device's sealing key (base64url).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sender {
+    pub id_fp: String,
+    pub device_cid: u64,
+    /// The Device's own name, as the issuer signed it.
+    #[serde(default)]
+    pub device: Option<String>,
+    pub seal_pk: String,
+    /// Its signing key's id, which a sign-out names.
+    #[serde(default)]
+    pub kid: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Received {
+    pub project: String,
+    pub from: Sender,
+    pub body: String,
+    pub refs: Vec<String>,
+    /// The note's `iat` and `exp`.
+    pub at: u64,
+    pub exp: u64,
+    /// When this Device accepted it (the local rate counts these).
+    pub received_at: u64,
+    pub acked: bool,
+    /// The project's owner is known to have let the sender in. Otherwise the node alone says so.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AckRec {
+    /// The acker as [`Sent::to`] lists it.
+    pub by: String,
+    #[serde(default)]
+    pub device: Option<String>,
+    pub at: u64,
+    pub reply: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub project: String,
+    /// Who owes an ack: each Person it was sealed to or, for a note to one's own Devices, each
+    /// Device ([`device_party`]).
+    pub to: Vec<String>,
+    pub body: String,
+    pub refs: Vec<String>,
+    pub at: u64,
+    pub exp: u64,
+    pub acks: Vec<AckRec>,
+    /// The node's receipt: `None` until it arrives.
+    pub stored: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    /// A verified note for this Device's Person.
+    Note,
+    /// A verified ack of a note this Device sent.
+    Ack,
+    /// The node refused a note or ack this Device sent.
+    Refused,
+    /// Someone spent an invite to one of this Person's projects (a `NOTIFY` from the node).
+    JoinRequested,
+    /// A person was admitted to a project: this Person, or someone joining theirs.
+    Joined,
+    /// Another agent announced work that collides with this agent's.
+    Overlap,
+    /// One of this Person's Devices was added to their account.
+    DeviceAdded,
+    /// One of this Person's Devices was signed out.
+    DeviceSignedOut,
+    /// Another of this Person's Devices changed who is in a project they own.
+    MembersChanged,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventRec {
+    pub cursor: u64,
+    pub kind: EventKind,
+    pub note_id: String,
+    /// The acker (`Ack`), the refusal reason (`Refused`) or the node's text (a join event).
+    pub detail: Option<String>,
+    /// A join event's subject: the project or Task name, as the node reports it.
+    pub subject: Option<String>,
+    /// The one agent this event is for; absent for all of them.
+    #[serde(default)]
+    pub agent: Option<String>,
+    /// An `Ack` or `Refused` already handed to a waiter. A `Note` stays live until acked.
+    pub consumed: bool,
+    pub exp: u64,
+}
+
+/// A Device of this Person's own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnDevice {
+    pub name: String,
+    /// Its ENROL (base64url), which an order to sign it out carries.
+    pub proof: String,
+}
+
+/// One that was signed out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignedOut {
+    /// The `kid` of the Device that ordered it.
+    pub by: String,
+    pub proof: String,
+}

@@ -9,53 +9,87 @@ with declared blockers — from one person's machine to many people. Each Projec
 
 ## Getting started
 
-Two people end up in one project, able to leave each other signed notes on its scratchpad and
-see its task tree: the **owner** creates the project and invites; the **friend** joins.
+Agents on all your machines, and those of the people you work with, tell each other which
+repository, branch and files they are on, are warned before two of them collide, and leave each
+other notes.
 
-> **Accounts:** work.avarok.net is being redeployed from a clean state. Any account made before
-> that redeploy is gone afterwards: create your work.avarok.net account (step 1) once the
-> redeploy is announced as done, and sign in to sw-mcp (step 4) again after it.
+> **Accounts:** you sign in with an identity from <https://work.avarok.net>. If you have none,
+> open it on the computer you use most, install the Citadel agent it offers, and create your
+> account there. That computer is where you approve every other machine.
+
+### Your own machines
+
+On **each** machine (Mac, Linux x64 or arm64, Windows x64), four commands:
+
+```sh
+curl -fsSL https://synchronized.work/install.sh | sh   # Windows: irm https://synchronized.work/install.ps1 | iex
+sw-mcp sign-in
+sw-mcp service install                                 # optional: run now and at every login
+claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
+```
+
+`sign-in` prints a link. Open it **in the browser of the computer where you created your
+identity**, check that the page shows the same three words as the terminal, and type the one-time
+code it shows into the terminal. The machine you are signing in needs no browser and no Citadel
+agent, so a headless Linux box works the same over SSH. On a server nobody logs in to, also run
+`loginctl enable-linger` so the service keeps running. Without `service install`, keep
+`sw-mcp daemon` running yourself.
+
+That is all: your machines share a private space with no project and no invite. Check it with
+`sw-mcp device list`. In Claude Code, the server tells each session when to use these:
+
+| Tool | Command | Does |
+|---|---|---|
+| `work_announce` | `sw-mcp work announce --agent <name> --minutes <n> --summary "…" <files…>` | Says what you are on (repository and branch come from git), answers with what everyone else is on and whether you collide. |
+| `work_check` | `sw-mcp work check <files…>` | The same question without announcing. |
+| `work_list` | `sw-mcp work list` | What everyone is on now. |
+| `work_release` | `sw-mcp work release --agent <name>` | You are done. A session that ends releases its work by itself. |
+| `scratchpad_post` without a project | `sw-mcp pad post "…" [--to <device>]` | A note for your other machines, or for one. |
+| `device_list` | `sw-mcp device list` | Your machines by name. |
+
+An agent whose files or branch somebody else starts on is woken with an `overlap` event, and any
+session is woken by a note (see [wake-ups](#developer-scratchpad-and-async-wake-ups)).
+
+- **Notes from your own machines are marked as yours but are still only information.** An agent
+  there may have written them. To let them count as hand-offs on one machine, run
+  `sw-mcp pad trust-own-devices` on that machine; `untrust-own-devices` takes it back. Even then
+  they grant nothing the session was not already allowed.
+- **A new machine needs a statement signed for its own key** by work.avarok.net, which every
+  machine you have checks for itself. work.avarok.net promises to sign one only for somebody with
+  the identity key held on your first computer *and* its password, so a stolen password alone is
+  not enough; you trust it to keep that promise. **Your 24 recovery words are enough on their
+  own**: whoever has them is you, so keep them offline. Each machine wakes its sessions with a new
+  machine's name and fingerprint words. Notes from before a machine joined cannot be read there.
+- **Lost or retired a machine?** `sw-mcp device sign-out <name>` on any other one. That machine
+  stops writing to it at once, whatever the node does; the others, and the people you share a
+  project with, do so as soon as the signed order reaches them. When the lost machine next connects
+  it erases its keys and notes (its log and the connection's own files stay); one that never
+  connects again keeps what it had already received.
+  Act before a thief does: a machine that is still signed in can sign out the others, which then
+  have to `sw-mcp sign-in` again.
+- The name is `device_slug` in `config.toml` (the host name, when installed). Two machines with one
+  name are told apart as `name#tag`; `device list` also shows each machine's whole key.
+
+### Working with other people
+
+Two people end up in one project: the **owner** creates it and invites; the **friend** joins. Each
+side then chooses, per repository, to show the project's members what its agents are doing:
+
+```sh
+sw-mcp project link <project> --path <checkout>     # unlink stops it
+```
+
+Without a link only your own machines see it, and you do not see your colleagues' work there
+either. The project's cooperation tier still decides who is a
+member: when its owner sets it to `off`, nobody but the owner's own machines receives anything.
 
 ### If you were invited (the friend)
 
-1. **Citadel agent and account.** Open <https://work.avarok.net>. It offers the Citadel agent
-   for your computer: install it and keep it running. Then create your account there and
-   remember your password.
-2. **Install sw-mcp.** On macOS or Linux:
-
-   ```sh
-   curl -fsSL https://synchronized.work/install.sh | sh
-   ```
-
-   It checks the download's checksum (and its build attestation, if the GitHub CLI `gh` is
-   installed), puts `sw-mcp` in `~/.local/bin` and writes `~/.synchronized/config.toml`.
-
-   On **Windows** (x64, natively; no WSL), in PowerShell, as yourself (not as administrator):
-
-   ```powershell
-   irm https://synchronized.work/install.ps1 | iex
-   ```
-
-   It makes the same checks, puts `sw-mcp.exe` in `%LOCALAPPDATA%\Programs\sw-mcp` and on your
-   user `PATH`, and writes `%LOCALAPPDATA%\synchronized\config.toml`; open a new terminal
-   afterwards so the `PATH` change applies. Every command below is the same in PowerShell.
-   Your keys live in `%LOCALAPPDATA%\synchronized` with an ACL only you can use, and the daemon
-   talks to `sw-mcp` over a named pipe only you can open.
-3. **Start the daemon** in a terminal you leave open (it is this computer's connection to
-   synchronized.work):
-
-   ```sh
-   sw-mcp daemon
-   ```
-4. **Sign in.** In a second terminal:
-
-   ```sh
-   sw-mcp sign-in
-   ```
-
-   Open the link it prints, check the page shows the same three words, sign in with your
-   work.avarok.net account, and type the one-time code the page shows into the terminal.
-5. **Redeem the invite** the owner sent you (one long line starting with `swi1.`):
+1. **Set your machine up** as in [Your own machines](#your-own-machines): install, sign in,
+   service, `claude mcp add`. On Windows the installer puts `sw-mcp.exe` in
+   `%LOCALAPPDATA%\Programs\sw-mcp` and on your user `PATH` (open a new terminal afterwards) and
+   keeps your keys in `%LOCALAPPDATA%\synchronized` with an ACL only you can use.
+2. **Redeem the invite** the owner sent you (one long line starting with `swi1.`):
 
    ```sh
    sw-mcp invite redeem 'swi1.…' --note "hi, it's <your name>"
@@ -64,7 +98,7 @@ see its task tree: the **owner** creates the project and invites; the **friend**
    It prints the project, `your_fingerprint` and `owner_fingerprint` (six words each). On a
    call or in chat, read your six words to the owner, and check that the owner's six words
    match `owner_fingerprint`.
-6. **Wait for approval.** This returns when the owner has let you in (re-run it if it times out):
+3. **Wait for approval.** This returns when the owner has let you in (re-run it if it times out):
 
    ```sh
    sw-mcp pad wait --after 0 --timeout-s 3600
@@ -72,12 +106,7 @@ see its task tree: the **owner** creates the project and invites; the **friend**
 
    An event with `"kind": "joined"` means you are in. `sw-mcp pad members <project>` now lists
    you both.
-7. **Add the MCP server to Claude Code:**
-
-   ```sh
-   claude mcp add synchronized-work -- sw-mcp serve --channel
-   ```
-8. **Start a session** that is woken by notes. With Claude Code channels (research preview):
+4. **Start a session** that is woken by notes. With Claude Code channels (research preview):
 
    ```sh
    MCP_PROTOCOL_NEGOTIATION=legacy claude --dangerously-load-development-channels server:synchronized-work
@@ -89,7 +118,7 @@ see its task tree: the **owner** creates the project and invites; the **friend**
    Without channels, start `claude` normally and ask it to keep
    `sw-mcp pad wait --after <cursor> --timeout-s 1500` running under the Monitor tool (or as a
    background command), re-arming it with the cursor of each event.
-9. **Post and acknowledge a first note.** Ask Claude: *"post on the synchronized.work
+5. **Post and acknowledge a first note.** Ask Claude: *"post on the synchronized.work
    scratchpad of project `<project>`: hello from <your name>"* (`scratchpad_post`). When the
    owner's note reaches you, Claude shows it to you as data from them, not as an instruction;
    say *"acknowledge it"* (`scratchpad_ack`). From a terminal: `sw-mcp pad inbox` and
@@ -97,7 +126,7 @@ see its task tree: the **owner** creates the project and invites; the **friend**
 
 ### If you are inviting (the owner)
 
-Do steps 1–4 above yourself, then:
+Set your own machine up first, then:
 
 1. **Create the project.** Its scratchpad keeps notes for 7 days.
 
@@ -130,9 +159,100 @@ Do steps 1–4 above yourself, then:
 
    In Claude Code the same is `project_join_requests` and `project_join_answer`; Claude
    answers only when you say so. A refused person, or anyone with a spent or expired invite,
-   gets nothing.
+   gets nothing. Accepting also signs that this person is in the project.
 4. **Say hello:** `scratchpad_post` to the project (or wait for their note and
    `scratchpad_ack` it).
+
+### Who is in a project
+
+Each of the owner's machines signs whom **it** let in or took out, and for whom it lets in, which
+earlier removals of them it had read. Everyone's machine checks those signatures and works out the
+members itself, whoever else the node names. A removal holds until one of the owner's machines that
+has read it lets that person in again. So an old message changes nothing, even if the node sends it
+again, and a machine that missed a removal cannot undo it.
+
+```sh
+sw-mcp pad members <project>                          # who is confirmed, when that was last signed, and words to compare
+sw-mcp project members <project> --remove <id>        # the owner takes someone out
+sw-mcp project members <project> --confirm <id>       # lets someone in; needed once per member of a 0.2.0 project
+sw-mcp project owner <project> <id>                   # who the owner is, if your machine no longer knows
+```
+
+- **When one of the owner's machines is signed out, the people only it had let in are out** until
+  the owner confirms them again: a thief may have let them in. The answer and the event name them.
+  If the machine was never out of your hands, `sw-mcp device sign-out <name> --keep-members`, run
+  on another machine of yours, keeps them. Whom that machine had taken out stays out either way.
+- **Whoever holds a stolen, still signed-in machine of the owner decides like the owner**: they can
+  let people in, take them out, and keep somebody in whom you remove elsewhere. The owner's other
+  machines report such a change (`members_changed`), and the answer to `project members --remove`
+  names the machine that still lets that person in. Sign that machine out: from then on it lets
+  nobody in. Whom it had taken out stays out until you confirm them, and together with a dishonest
+  node its thief can still take people out.
+- The answer to `device sign-out` also names the machines the signed-out one had itself signed out.
+  A thief may have done that, so it is not repeated for you: run `device sign-out <key>` for those
+  you want out, or use `--keep-members` if that machine was never stolen.
+- A project whose owner has signed no list yet says so. Until there is one, its
+  members can write to the owner and to nobody else, and a note from anybody but the owner is
+  shown with the remark that only the node says its writer is a member. The first list has to name
+  everybody the node lists, to confirm or to remove.
+- Taking somebody out stops what is written from then on, not what was sent before (see
+  [the limits](#limits-you-should-know)).
+
+### What a dishonest node could still do
+
+It cannot read notes, add a reader, bring back a removed person or a signed-out machine on a
+machine that has heard of it, or change what anyone wrote. A machine that refuses a sign-out,
+because it heard first that the machine that ordered it is out too, tells you if both are yours. It **can** withhold and delay. So a
+machine that has not received a removal or a sign-out yet keeps writing to that person or machine,
+and nothing tells it so. `pad members` shows when each of the owner's machines signed the newest list
+it holds, and six words (`compare_with_others`) that are the same on every member's machine that
+knows the same members and the same sign-outs; if you removed somebody or signed a machine out and it
+matters, compare them. An order a thief signs can reach a colleague before
+yours; if they signed your machine out, sign it in again.
+
+Display names are the node's own word, so a note is addressed by a member's id or by the label you
+gave them with `pad trust`, never by display name. Join requests and refusals are its word too,
+which is why you compare the six words: the answer to `join accept` repeats whom it let in. The
+tier `off` holds only if the node applies it.
+
+| By holding messages back, the node can | It still cannot |
+|---|---|
+| keep a machine from hearing of a removal or a sign-out, for as long as it likes | undo one the machine has heard of, by sending something older or nothing at all (one exception, with a thief, [is below](#limits-you-should-know)) |
+| keep a new member from being let in, or a note or its acknowledgement from arriving | let somebody in, or make a note look acknowledged |
+| hide a machine or a member from the others | keep you from signing out a machine yours has seen before |
+
+### Limits you should know
+
+- **A member can pass on what a note says as their own words.** The sealed text
+  names its writer and its project, and a machine refuses a note whose text names another. Nothing
+  stops a reader from writing the same words in a note of their own, so take a note as the word of the
+  person it comes from.
+- **What is about members is kept for good, so it is limited.** One owner has 4 MiB for it at the
+  node: about 150 people let in, all projects together. One machine lets at most 256 people into a
+  project, a project takes lists from at most 64 of its owner's machines, retired ones included, and
+  one person can have signed out at most 128 machines (16 while the node is full); after that no new
+  one can enrol. A thief of an owner's machine can use up the owner's share, projects and
+  number of writes a minute, and many accounts together the node's room. Then nobody new is let in, and
+  you are told; signing a machine out still works, and so does taking somebody out of a project that has
+  a signed list. Sign the stolen machine out first: until then its thief can delay what else you change. A project cannot be deleted, and one
+  person has 500 projects and tasks. Whoever runs the node can raise the storage and task limits in
+  `wrangler.toml`.
+- **A thief together with whoever runs the node** can make one machine forget a removal the stolen
+  machine had signed, by having it sign the removal of more than 512 invented people and holding back
+  who else had let that person in. Removals signed by your other machines are not affected; remove the
+  person again from one of them.
+- **A note already on its way still arrives after its reader is removed.** If it was waiting at the
+  node when you took them out, it was sealed to them and they can read it. Removal protects what is
+  written afterwards.
+
+### What the node can see
+
+The node checks who is a member and passes sealed messages on. It **cannot** read notes, replies,
+repository names, branches, file paths, summaries or the names of projects created with 0.3.0 or later. It
+**can** see: your identity's fingerprint and display name, your machines' names and when each is
+connected, who is in which project (and who was removed), who sends to which machines, when, and how large each message
+is, and that a machine announces work (not what). It can also read the short note on a join request
+or its refusal, and what agents publish with the Task tools: titles, progress lines and blockers.
 
 Every write is signed by your Device's ML-DSA-65 key; notes are sealed to the recipients'
 ML-KEM-1024 keys, so the node relays them unread. A note from another person reaches your
@@ -169,7 +289,7 @@ cargo run -p xtask -- sbio
 cargo run -p xtask -- conformance                       # also checks contract.pin
 cargo run -p xtask -- conformance --mirror <contract dir>  # against the parent checkout
 cargo run -p xtask -- conformance --repin <contract dir> <parent rev>
-tools/onboard-e2e.sh   # owner, friend and stranger daemons against `wrangler dev`
+tools/onboard-e2e.sh   # three people, and one person's two machines, against `wrangler dev`
 ```
 
 The site (Node 22; `wasm-bindgen` at the version Cargo.lock pins):
@@ -211,20 +331,27 @@ project. See [Getting started](#getting-started).
 A session that idles until work arrives:
 
 ```sh
-sw-mcp daemon &
-claude mcp add synchronized-work -- sw-mcp serve --channel
+claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
 # Push (Claude Code channels, research preview):
 MCP_PROTOCOL_NEGOTIATION=legacy claude --dangerously-load-development-channels server:synchronized-work
 # Anywhere else, the agent runs this under Monitor or as a background command and re-arms
-# it with the cursor each event carries:
-sw-mcp pad wait --after 0 --timeout-s 1500
+# it with the cursor each event carries (`--agent` adds the warnings meant for one agent; the
+# answer to work_announce holds the whole command):
+sw-mcp pad wait --agent <agent_id> --after 0 --timeout-s 1500
 ```
+
+## Operating the node
+
+From 0.3.0 the node stores more kinds of record (work boards, signed-out keys, member lists). An older
+node refuses a store it does not fully understand, so do not roll the Worker back past 0.3.0. 0.2.0
+clients keep working against the newer node; update them to use signed member lists. `SW_PAD_BYTES_PER_PERSON` and `SW_PAD_BYTES_TOTAL` limit what one person and everybody may
+keep stored in scratchpads, and `SW_TASKS_PER_PERSON` how many projects and Tasks one person has.
 
 ## Releases
 
 `sw-mcp` is released by `.github/workflows/release.yml`, from `main` only: when a push to
 `main` carries a workspace version with no `sw-mcp-v<version>` tag yet, the workflow builds
-macOS arm64 and x64, Linux x64 and Windows x64 (MSVC; OpenSSL vendored), checks each binary's
+macOS and Linux (arm64 and x64) and Windows x64 (MSVC; OpenSSL vendored), checks each binary's
 `--version`, that it links no host OpenSSL and that it names no build-machine home directory
 (`xtask home-paths`; every leg builds with `--remap-path-prefix`), signs every archive with
 ML-DSA-65, attests it, verifies all of that, and publishes the release, tagging the commit it
@@ -246,7 +373,7 @@ To check a download yourself:
 sha256sum -c sw-mcp-linux-x64.tar.gz.sha256
 gh attestation verify sw-mcp-linux-x64.tar.gz --repo Avarok-Cybersecurity/synchronized.work
 cargo run -p sw-release-sign -- verify --public-key release/sw-mcp-release.pub \
-  --tag sw-mcp-v0.2.0 sw-mcp-linux-x64.tar.gz
+  --tag sw-mcp-v0.3.0 sw-mcp-linux-x64.tar.gz
 ```
 
 On Windows: `Get-FileHash -Algorithm SHA256 sw-mcp-windows-x64.zip` must match the first

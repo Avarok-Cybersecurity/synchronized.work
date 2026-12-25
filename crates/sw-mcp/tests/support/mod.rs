@@ -3,11 +3,16 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
 pub mod device;
+pub mod dishonest;
+pub mod mcp;
 pub mod node;
 pub mod onboard_flow;
+pub mod own_flow;
 pub mod pad_sender;
 pub mod pad_world;
+pub mod says;
 pub mod sign_in;
+pub mod world;
 
 use serde_json::Value as Json;
 use sw_mcp::adapters::CitadelIdentity;

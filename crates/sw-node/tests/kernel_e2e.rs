@@ -82,10 +82,13 @@ async fn two_people_sign_in_enrol_and_the_owner_is_told_of_a_join_request() {
             alice
                 .send(Audience::Node, e2e::invite("p", &[9; 32]))
                 .await?;
-            bob.send(Audience::Node, e2e::join("p", Some([9; 32])))
-                .await?;
             let mut kinds = Vec::new();
-            for _ in 0..2 {
+            for turn in 0..2 {
+                // Their sessions are not ordered: he asks once she heard of her invite.
+                if turn == 1 {
+                    bob.send(Audience::Node, e2e::join("p", Some([9; 32])))
+                        .await?;
+                }
                 let notify = tokio::time::timeout(Duration::from_secs(30), alice.next_notify())
                     .await
                     .map_err(|_| NetworkError::msg("no NOTIFY reached the owner"))??;

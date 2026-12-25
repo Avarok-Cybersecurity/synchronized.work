@@ -8,7 +8,6 @@ use sw_protocol::wire::Bytes;
 
 use super::pad::hex32;
 use super::{Daemon, now_ms};
-use crate::home::read_private;
 use crate::pad::event::render;
 
 impl Daemon {
@@ -68,6 +67,11 @@ impl Daemon {
                 self.save_pad();
                 Ok(json!({ "trusted": self.pad.trusted }))
             }
+            R::PadTrustOwn { on } => {
+                self.pad.own_handoffs = on;
+                self.save_pad();
+                Ok(json!({ "own_devices_may_hand_off": on }))
+            }
             _ => Err("not a scratchpad request".into()),
         }
     }
@@ -83,14 +87,20 @@ impl Daemon {
         if note.acked {
             return Err("already acknowledged".into());
         }
-        let proof = read_private(&self.home.enrol_proof())
-            .map_err(|e| e.to_string())?
-            .ok_or("this Device has not enrolled yet")?;
+        let proof = self.own_proof()?;
         let sealed = match reply {
             Some(text) => {
                 let seal_pk = data_encoding::BASE64URL_NOPAD
                     .decode(note.from.seal_pk.as_bytes())
                     .map_err(|e| e.to_string())?;
+                // The writer may have been signed out or removed since: ask who is there now.
+                let there = self.roster.get(&note.project).is_some_and(|all| {
+                    all.iter()
+                        .any(|d| d.cid == note.from.device_cid && d.seal_pk == seal_pk)
+                });
+                if !there {
+                    return Err("the device that wrote this is not a confirmed member here (now); acknowledge it without a reply".into());
+                }
                 let to = [Recipient {
                     cid: note.from.device_cid,
                     seal_pk: &seal_pk,
@@ -99,6 +109,7 @@ impl Daemon {
                     body: text,
                     refs: Vec::new(),
                 };
+                let text = self.bound(text, &note.project, Some(&id))?;
                 Some(seal_text(&text, &to, &mut self.entropy).map_err(|e| format!("{e:?}"))?)
             }
             None => None,

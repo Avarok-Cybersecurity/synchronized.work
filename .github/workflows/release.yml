@@ -6,18 +6,15 @@
 #   release-download: sw-mcp-macos-arm64.tar.gz
 #   release-download: sw-mcp-macos-x64.tar.gz
 #   release-download: sw-mcp-linux-x64.tar.gz
+#   release-download: sw-mcp-linux-arm64.tar.gz
 #   release-download: sw-mcp-windows-x64.zip
 # Windows is native (no WSL): a named pipe and key files only this user can open (sw-winacl).
-# NO BUILD-MACHINE PATH SHIPS: each leg builds with --remap-path-prefix (tools/release-binary.sh)
-# and `xtask home-paths` refuses a binary that still names a home directory.
-#
+# NO BUILD-MACHINE PATH SHIPS: --remap-path-prefix (tools/release-binary.sh), `xtask home-paths`.
 # RELEASES ARE TAGGED FROM MAIN ONLY, by this workflow, never by hand. On a push to main, the
 # version is the workspace's (Cargo.toml [workspace.package]); if `sw-mcp-v<version>` is not
-# yet a tag and the release key is committed, this run builds, signs, attests and publishes
-# that release, tagging the main commit it built. Bump the version in a PR to release again.
-# A pull request touching the release (or a manual dispatch) builds every platform as a dry
-# run, signed with a throwaway key, and publishes nothing; a push to main that has nothing to
-# publish builds nothing.
+# yet a tag and the release key is committed, this run builds, signs, attests and publishes it,
+# tagging the main commit it built. A pull request touching the release (or a dispatch) builds
+# every platform as a dry run with a throwaway key; any other push to main builds nothing.
 #
 # EVERY ASSET IS CHECKSUMMED, ATTESTED AND SIGNED with ML-DSA-65 (tools/sw-release-sign):
 # `<asset>.mldsa.sig` under the SW_MCP_RELEASE_MLDSA_KEY secret, verified against the public
@@ -127,6 +124,9 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             asset: sw-mcp-linux-x64.tar.gz
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset: sw-mcp-linux-arm64.tar.gz
           # MSVC; OpenSSL vendored (Strawberry Perl, no NASM: built with no-asm).
           - os: windows-2025
             target: x86_64-pc-windows-msvc
@@ -190,7 +190,7 @@ jobs:
             public="$keys/public"
           fi
           mapfile -t assets < <(find dist -maxdepth 1 \( -name '*.tar.gz' -o -name '*.zip' \) | sort)
-          [ "${#assets[@]}" -eq 4 ] || { echo "::error::expected 4 archives: ${assets[*]}"; exit 1; }
+          [ "${#assets[@]}" -eq 5 ] || { echo "::error::expected 5 archives: ${assets[*]}"; exit 1; }
           (cd dist && sha256sum -c ./*.sha256)
           "$tool" sign --private-key "$keys/private" --tag "$tag" "${assets[@]}"
           "$tool" verify --public-key "$public" --tag "$tag" "${assets[@]}"
@@ -222,7 +222,7 @@ jobs:
         run: |
           set -euo pipefail
           names="$(sed -n 's/^#   release-download: //p' .github/workflows/release.yml)"
-          [ "$(printf '%s\n' "$names" | grep -c .)" -eq 4 ] || { echo "::error::the release-download list was not read"; exit 1; }
+          [ "$(printf '%s\n' "$names" | grep -c .)" -eq 5 ] || { echo "::error::the release-download list was not read"; exit 1; }
           for n in $names; do
             for f in "$n" "$n.sha256" "$n.mldsa.sig"; do [ -f "dist/$f" ] || { echo "::error::dist/$f is missing"; exit 1; }; done
           done
@@ -247,4 +247,4 @@ jobs:
           [[ "$TAG" =~ ^sw-mcp-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "sw-mcp ${TAG#sw-mcp-}" \
-            --notes "The synchronized.work MCP. Install with: curl -fsSL https://synchronized.work/install.sh | sh  (macOS arm64/x64, Linux x64), or on Windows x64 in PowerShell: irm https://synchronized.work/install.ps1 | iex Each archive has a .sha256, an ML-DSA-65 signature (.mldsa.sig, verify with tools/sw-release-sign against release/sw-mcp-release.pub) and a build attestation: gh attestation verify <file> --repo ${GITHUB_REPOSITORY}"
+            --notes "The synchronized.work MCP. Install with: curl -fsSL https://synchronized.work/install.sh | sh  (macOS and Linux, arm64 and x64), or on Windows x64 in PowerShell: irm https://synchronized.work/install.ps1 | iex Each archive has a .sha256, an ML-DSA-65 signature (.mldsa.sig, verify with tools/sw-release-sign against release/sw-mcp-release.pub) and a build attestation: gh attestation verify <file> --repo ${GITHUB_REPOSITORY}"

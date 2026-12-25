@@ -47,5 +47,7 @@ test('the installers are served as the scripts they are', async ({ request }) =>
   expect(await ps1.text()).toContain('sw-mcp-windows-x64.zip');
   const sh = await request.get('/install.sh');
   expect(sh.status()).toBe(200);
-  expect(await sh.text()).toContain('sw-mcp-linux-x64.tar.gz');
+  const script = await sh.text();
+  expect(script).toContain('sw-mcp-linux-x64.tar.gz');
+  expect(script).toContain('sw-mcp-linux-arm64.tar.gz');
 });

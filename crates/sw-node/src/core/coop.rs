@@ -3,12 +3,13 @@
 
 use sw_model::tier::{Actor, JoinPolicy, Tier, TierEvent, apply};
 use sw_model::{Cid, IdFp, Lane};
+use sw_protocol::payload::limits::MESSAGE_BYTES;
 use sw_protocol::payload::{JoinAnswer, JoinRequest, StatusUpdate};
 
-use super::NodeRefusal;
 use super::significant::{claimed, from_effects};
 use super::task::{AgentState, TaskState};
 use super::tree::{Change, Tree};
+use super::{NodeRefusal, codec};
 
 impl Tree {
     /// A request is recorded under its `signal_id`; under `auto` the ProjectDO's own rule
@@ -141,6 +142,9 @@ impl Tree {
         after.updated_at = now_ms;
         let owner = self.project_owner(&after);
         let events = from_effects(&before, &after, &owner, effects);
+        if codec::task_to_bytes(&after)?.len() > MESSAGE_BYTES {
+            return Err(NodeRefusal::CapReached("task size"));
+        }
         let id = after.id.clone();
         self.tasks.insert(id.clone(), after);
         Ok(Change {

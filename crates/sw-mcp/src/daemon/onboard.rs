@@ -13,6 +13,7 @@ use sw_protocol::payload::{
 use sw_protocol::signed::SwMessage;
 use tokio::sync::oneshot;
 
+use super::onboard_in::OTHER_OWNER;
 use super::pad::{ASK_TIMEOUT_MS, hex32};
 use super::pad_in::signal_hex;
 use super::{Daemon, hex, now_ms};
@@ -25,10 +26,12 @@ pub(crate) enum Awaited {
     Receipts {
         ids: Vec<String>,
         answer: Value,
-        known: Option<(String, Known)>,
+        known: Option<Box<(String, Known)>>,
     },
     /// The node's `JOIN_PENDING` answer for this project filter.
     Pending(Option<String>),
+    /// The node's directory of this project, on which `Request` then depends.
+    Directory(String, Box<Request>),
 }
 
 pub(crate) struct OnboardWait {
@@ -47,9 +50,18 @@ const JOIN_READINESS_PERMILLE: u16 = 1000;
 
 impl Daemon {
     pub(super) fn onboard_deferred(&mut self, request: Request, reply: oneshot::Sender<Reply>) {
+        if let Some(done) = self.sign_out_now(&request) {
+            return drop(reply.send(done.map_or_else(Reply::Error, Reply::Ok)));
+        }
         let ready = self.online && self.signed_in.is_some() && self.outbound.is_some();
         let awaited = if ready {
-            self.onboard_send(request)
+            match self.unlisted(&request) {
+                Some(project) => {
+                    self.ask_directory(&project);
+                    Ok(Awaited::Directory(project, Box::new(request)))
+                }
+                None => self.onboard_send(request),
+            }
         } else {
             Err("not connected to the node; try again shortly".into())
         };
@@ -63,7 +75,7 @@ impl Daemon {
         }
     }
 
-    fn signed(&mut self, payload: Payload) -> Result<(Vec<u8>, String), String> {
+    pub(super) fn signed(&mut self, payload: Payload) -> Result<(Vec<u8>, String), String> {
         let outbound = self.outbound.as_mut().ok_or("not connected to the node")?;
         let bytes = outbound
             .sign(
@@ -90,7 +102,9 @@ impl Daemon {
                     op: TaskOp::Create,
                     task_id: project.clone(),
                     fields: TaskFields {
-                        title: Some(name.clone()),
+                        // The node reads a title, so it gets the id: the name travels in the
+                        // invite code, which only the invited person sees.
+                        title: Some(project.clone()),
                         visibility: Some(sw_model::Visibility::Members),
                         ..TaskFields::EMPTY
                     },
@@ -98,12 +112,7 @@ impl Daemon {
                 // Explicit, signed by the owner: the node assumes no retention (PCND).
                 let policy = PadPolicy::for_new_project(project.clone());
                 let hours = policy.retention_ms / 3_600_000;
-                let known = Known {
-                    name: name.clone(),
-                    role: Role::Owner,
-                    owner: me.clone(),
-                    at: now_ms(),
-                };
+                let known = Known::new(name.clone(), Role::Owner, me.clone(), now_ms());
                 let answer = json!({ "project": project, "name": name, "scratchpad_retention_hours": hours,
                     "next": "make an invite for each person: sw-mcp invite create <project> --valid-hours <1-168>" });
                 let writes = vec![create, Payload::PadPolicy(policy)];
@@ -163,12 +172,11 @@ impl Daemon {
                     agent_id: None,
                     invite: Some(code.token),
                 });
-                let known = Known {
-                    name: code.name.clone(),
-                    role: Role::Requested,
-                    owner: code.owner.as_str().to_owned(),
-                    at: now_ms(),
-                };
+                let owner = code.owner.as_str().to_owned();
+                if self.owner_known(&code.project).is_some_and(|o| o != owner) {
+                    return Err(OTHER_OWNER.into());
+                }
+                let known = Known::new(code.name.clone(), Role::Requested, owner, now_ms());
                 let answer = json!({ "requested": true, "project": code.project, "name": code.name,
                     "owner": code.owner.as_str(),
                     "owner_fingerprint": words(code.owner.as_str()), "your_fingerprint": words(&me),
@@ -181,13 +189,31 @@ impl Daemon {
                 accept,
                 reason,
             } => {
-                let answer = Payload::JoinAnswer(JoinAnswer {
-                    request_id: hex32(&request_id)?,
+                let id = hex32(&request_id)?;
+                let answer = JoinAnswer {
+                    request_id: id,
                     accept,
                     reason,
-                });
-                let done = json!({ "request_id": request_id, "accepted": accept });
-                (vec![answer], done, None)
+                };
+                let mut writes = vec![Payload::JoinAnswer(answer)];
+                let mut who = Value::Null;
+                if accept {
+                    let (list, shown) = self.admit(&request_id)?;
+                    writes.extend(list);
+                    who = shown;
+                }
+                let done = json!({ "request_id": request_id, "accepted": accept, "who": who });
+                (writes, done, None)
+            }
+            Request::ProjectMembers {
+                project,
+                confirm,
+                remove,
+            } => {
+                let list = self.change_members(&project, &confirm, &remove)?;
+                let mut answer = self.member_list(&project);
+                answer["at_the_node"] = json!(true);
+                (vec![list], answer, None)
             }
             Request::JoinRequests { project } => {
                 let ask = SwMessage::Unsigned(Payload::JoinPending(JoinPending {
@@ -196,6 +222,10 @@ impl Daemon {
                 }));
                 self.send(ask.to_bytes().map_err(|e| format!("{e:?}"))?);
                 return Ok(Awaited::Pending(project));
+            }
+            Request::DeviceSignOut { .. } => {
+                let (payload, answer) = self.sign_out_self()?;
+                (vec![payload], answer, None)
             }
             _ => return Err("not an onboarding request".into()),
         };
@@ -209,6 +239,10 @@ impl Daemon {
         for bytes in signed {
             self.send(bytes);
         }
-        Ok(Awaited::Receipts { ids, answer, known })
+        Ok(Awaited::Receipts {
+            ids,
+            answer,
+            known: known.map(Box::new),
+        })
     }
 }

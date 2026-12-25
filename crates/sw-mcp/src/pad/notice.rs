@@ -24,6 +24,16 @@ impl PadState {
         }
         Some(cursor)
     }
+
+    /// Records that another agent's work collides with `agent`'s; only `agent` is woken.
+    pub fn overlap_in(&mut self, agent: &str, repo: &str, text: &str, exp: u64) -> u64 {
+        let cursor = self.append(EventKind::Overlap, "", Some(text.to_owned()), exp);
+        if let Some(e) = self.events.last_mut() {
+            e.subject = Some(repo.to_owned());
+            e.agent = Some(agent.to_owned());
+        }
+        cursor
+    }
 }
 
 #[cfg(test)]

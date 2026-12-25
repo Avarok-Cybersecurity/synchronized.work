@@ -1,22 +1,34 @@
-//! `sw-mcp daemon`: the Device. One task owns all state; the Citadel session, the Unix socket
-//! and a one-second tick feed it. The gate decides, the inbox persists, the session carries.
+//! `sw-mcp daemon`: the Device. One task owns all state; the session, the Unix socket and a tick
+//! feed it. The gate decides, the inbox persists, the session carries.
 
+mod account;
 mod admin;
+mod board;
+mod decide;
+mod decided;
+mod devices;
+mod forget;
 mod inbound;
 mod inbox;
 mod listen;
+mod lists;
+mod members;
 mod onboard;
 mod onboard_in;
 mod pad;
 mod pad_in;
 mod pad_post;
 mod pad_req;
+mod pad_seal;
 mod requests;
+mod sign_out;
 mod signals;
+mod work;
 
 pub use inbox::{Inbox, QueuedSignal, hex};
 pub use pad::{PAD_WAIT_MAX_S, pad_ask_timeout_s};
 pub use requests::MAX_WAIT_S;
+pub use work::WORK_LEASE_S;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
@@ -35,7 +47,7 @@ use crate::ipc::{Reply, Request};
 use crate::keys::DeviceKeys;
 use crate::outbound::Outbound;
 use crate::session::{CitadelSession, SessionSettings, StateWatch};
-use crate::signin::load_assertion;
+use crate::signin::sign_in_of;
 use crate::status::Projection;
 use crate::trust::TrustList;
 
@@ -75,7 +87,7 @@ pub struct Daemon {
     pub(crate) session: Option<CitadelSession>,
     pub(crate) watch: Option<StateWatch>,
     pub(crate) cid: Option<Cid>,
-    /// The session is up and its first messages went out.
+    pub(crate) connected_ms: Option<u64>, // until ENROL is known answered or was repeated
     pub(crate) online: bool,
     pub(crate) outbound: Option<Outbound>,
     pub(crate) projection: Projection,
@@ -90,6 +102,10 @@ pub struct Daemon {
     pub(crate) pad_asks: Vec<pad::PadAsk>,
     pub(crate) onboard: Vec<onboard::OnboardWait>,
     pub(crate) projects: crate::projects::Projects,
+    /// The verified Devices of each project this Person is in, as the node last listed them.
+    pub(crate) roster: BTreeMap<String, Vec<sw_protocol::gate::BoundDevice>>,
+    pub(crate) work: board::WorkDesk,
+    pub(crate) membership: members::Membership,
     pub(crate) entropy: OsEntropy,
 }
 
@@ -129,6 +145,7 @@ impl Daemon {
             session: None,
             watch: None,
             cid: None,
+            connected_ms: None,
             online: false,
             outbound: None,
             projection: Projection::empty(),
@@ -143,6 +160,9 @@ impl Daemon {
             pad_asks: Vec::new(),
             onboard: Vec::new(),
             projects,
+            roster: BTreeMap::new(),
+            work: board::WorkDesk::new(now_ms()),
+            membership: members::Membership::default(),
             entropy: OsEntropy,
         };
         daemon.load_sign_in();
@@ -152,7 +172,7 @@ impl Daemon {
     /// Reads the stored assertion; without one the daemon serves the socket and waits.
     pub(crate) fn load_sign_in(&mut self) {
         let issuer = crate::signin::issuer_key(&self.home);
-        match (load_assertion(&self.home, now_ms() / 1000), issuer) {
+        match (sign_in_of(&self.home, &self.keys, now_ms()), issuer) {
             (Ok(a), Ok(issuer_pk)) => match CitadelIdentity.id_fp(&a.identity_pk) {
                 Ok(id_fp) => {
                     log::info!("signed in as {}; device {}", id_fp.as_str(), a.device);
@@ -178,10 +198,7 @@ impl Daemon {
         let Some(signed_in) = &self.signed_in else {
             return Ok(());
         };
-        let username = self
-            .config
-            .device_username(&signed_in.id_fp)
-            .map_err(|e| e.to_string())?;
+        let username = self.account_name(&signed_in.id_fp)?;
         let endpoint = WebSocketEndpoint::parse(&self.config.server).map_err(|e| e.to_string())?;
         let backend_dir = self.home.citadel_backend().to_string_lossy().into_owned();
         let settings = SessionSettings {
@@ -195,11 +212,7 @@ impl Daemon {
         };
         let (session, done) = CitadelSession::start(settings)?;
         tokio::spawn(async move {
-            match done.await {
-                Ok(Ok(())) => log::warn!("the Citadel node stopped"),
-                Ok(Err(e)) => log::error!("the Citadel node stopped: {e}"),
-                Err(_) => log::error!("the Citadel node thread ended without a result"),
-            }
+            log::warn!("the Citadel node ended: {:?}", done.await);
         });
         self.watch = Some(session.watcher());
         self.session = Some(session);

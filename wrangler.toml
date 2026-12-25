@@ -87,10 +87,18 @@ SW_INBOX_MAX_SIGNALS = "1000"
 SW_INBOX_MAX_BYTES = "4194304"
 SW_MAX_PERSONS = "200"
 SW_MAX_TASKS = "5000"
+SW_TASKS_PER_PERSON = "500"
 # The developer scratchpad (owner decision 2026-11-16): 10 notes or acks a minute per Person,
 # 50 notes pending per target per project. Retention is each project's PAD_POLICY.
 SW_PAD_RATE_PER_MIN = "10"
 SW_PAD_PENDING_MAX = "50"
+# What one Person's Devices may have stored in live notes, acks and work boards (4 MiB: about
+# 160 notes to three Devices); the node holds it in memory, in a 128 MB isolate.
+SW_PAD_BYTES_PER_PERSON = "4194304"
+# All of them together (40 MiB), for the same reason.
+SW_PAD_BYTES_TOTAL = "41943040"
+# Work boards one Person's Devices may send per minute (a Device sends at most one per 10 s).
+SW_WORK_RATE_PER_MIN = "30"
 # The SDK's server limits. Before sign-in: 16 connections per address (a NAT's clients share
 # one), 256 in all. Legacy registrations (the server hashing a password) are refused: clients
 # register post-quantum. Queued outbound bytes: the inbox's 4 MiB per stream, 32 MiB in all,

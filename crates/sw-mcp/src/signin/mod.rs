@@ -12,7 +12,7 @@ mod device;
 mod flow;
 mod http;
 
-pub use device::complete_here;
+pub use device::{complete_here, sign_in_of};
 pub use flow::{
     IssuerPort, IssuerReply, SignInError, complete_sign_in, issuer_key, load_assertion, pin_issuer,
 };

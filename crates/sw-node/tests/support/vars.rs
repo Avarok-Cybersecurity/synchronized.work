@@ -43,8 +43,12 @@ pub fn complete() -> Vars {
         (sw_node::limits::VAR_INBOX_MAX_BYTES, "4194304".into()),
         (sw_node::limits::VAR_MAX_PERSONS, "200".into()),
         (sw_node::limits::VAR_MAX_TASKS, "5000".into()),
+        (sw_node::limits::VAR_TASKS_PER_PERSON, "500".into()),
+        (sw_node::limits::VAR_PAD_BYTES_TOTAL, "41943040".into()),
         (sw_node::limits::VAR_PAD_RATE_PER_MIN, "10".into()),
         (sw_node::limits::VAR_PAD_PENDING_MAX, "50".into()),
+        (sw_node::limits::VAR_WORK_RATE_PER_MIN, "30".into()),
+        (sw_node::limits::VAR_PAD_BYTES_PER_PERSON, "4194304".into()),
         (sw_node::limits::VAR_PROVISIONAL_PER_IP, "64".into()),
         (sw_node::limits::VAR_PROVISIONAL_TOTAL, "256".into()),
         (
