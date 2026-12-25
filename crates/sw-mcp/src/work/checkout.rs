@@ -1,7 +1,7 @@
 //! Which repository and branch an agent stands in, read from git. A remote's user name or
 //! token never leaves this module: only [`repo_key`]'s `host/owner/name` does.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use sw_model::work::repo_key;
@@ -46,7 +46,9 @@ pub fn read(dir: &Path) -> Result<Checkout, String> {
 /// taken from the root already.
 pub fn from_root(root: &Path, file: &str) -> Result<String, String> {
     let path = Path::new(file);
-    let relative = if path.is_absolute() {
+    // On Windows `/a` and `C:a` are not absolute, and are no paths from the root either.
+    let starts = path.components().next();
+    let relative = if matches!(starts, Some(Component::RootDir | Component::Prefix(_))) {
         path.strip_prefix(root)
             .map_err(|_| format!("{file} is outside {}", root.display()))?
     } else {

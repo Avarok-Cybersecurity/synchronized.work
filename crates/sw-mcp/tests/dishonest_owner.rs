@@ -33,7 +33,8 @@ async fn an_invite_does_not_take_over_a_project_known_under_another_owner() {
             note: String::new(),
         }
     };
-    let refused = v.stored(redeem(&eve)).await.unwrap_err();
+    // Here and now: the node is not even asked.
+    let refused = ask(&v.home, redeem(&eve), 10).await.unwrap_err();
     assert!(refused.contains("another owner"), "{refused}");
     v.stored(redeem(&alice)).await.expect("control: hers again");
     let all = v.directory("p", &[&alice, &eve]);

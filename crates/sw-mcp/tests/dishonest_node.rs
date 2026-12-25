@@ -224,7 +224,8 @@ async fn hiding_or_repeating_a_device_does_not_keep_it_signed_in() {
         device,
         keep: false,
     };
-    v.tell(v.directory(&own, &[&stolen, &stolen]));
+    let twice = v.directory(&own, &[&stolen, &stolen]);
+    assert_eq!(v.post(&own, twice).await.unwrap(), vec![72]);
     v.devices(2).await;
     ask(&v.home, out("laptop".into()), 10).await.unwrap();
     v.devices(1).await;

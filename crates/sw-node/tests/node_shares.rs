@@ -131,6 +131,23 @@ fn a_full_share_of_member_lists_never_keeps_a_member_in() {
     }
 }
 
+/// The room may be gone altogether: others filled it, or the operator lowered the limit.
+#[test]
+fn a_removal_is_taken_with_no_room_at_all() {
+    for total in [false, true] {
+        let mut w = Pad::standard();
+        let first = list(&mut w, 1, 1, &[2, 3], &[]);
+        w.raw(101, &first).unwrap();
+        with_room(&mut w, 1, total);
+        let full = Err(NodeRefusal::Pad(PadRefusal::StorageFull));
+        let more = list(&mut w, 1, 2, &[2, 3, 4], &[]);
+        assert_eq!(w.raw(101, &more), full, "control");
+        let removal = list(&mut w, 1, 3, &[2], &[3]);
+        let sent = w.raw(101, &removal).unwrap();
+        assert!(reached(&sent, &removal).contains(&103), "Carol is out");
+    }
+}
+
 /// Somebody kept in by a Device that says to have read everything is not taken out by the
 /// others: their lists cost room like any other, or there would be no end to them.
 #[test]

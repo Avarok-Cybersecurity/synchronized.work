@@ -5,7 +5,7 @@
 mod support;
 
 use serde_json::{Value, json};
-use support::dishonest::{list, no_room_for, owner, receipt};
+use support::dishonest::{list, no_room_for, owner, owner_untold, receipt};
 use support::pad_sender::device;
 use support::pad_world::{ask, issuer, person, until};
 use sw_mcp::ipc::Request;
@@ -194,6 +194,10 @@ async fn a_list_of_invented_people_does_not_hide_the_next_one() {
     let mut both = [bob.as_str(), eve.as_str()];
     both.sort_unstable();
     assert_eq!(done["members"], json!(both));
+    let held = ask(&v.home, Request::ProjectList, 10).await.unwrap();
+    let laptops = data_encoding::HEXLOWER.encode(&laptop.kid());
+    let laptops = &held["projects"]["p"]["decisions"][laptops]["people"];
+    assert!(laptops.as_object().unwrap().len() <= 512, "it is bounded");
     let out = Request::DeviceSignOut {
         device: "laptop".into(),
         keep: false,
@@ -205,7 +209,7 @@ async fn a_list_of_invented_people_does_not_hide_the_next_one() {
 /// A node that never shows the user's own machines cannot hide one whose list it relays.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_seen_only_by_its_list_can_be_signed_out() {
-    let v = owner("room-unseen").await;
+    let v = owner_untold("room-unseen").await;
     let laptop = device(&issuer(), 0xA1, 0x63, 63);
     let eve = person(0xEE).1;
     v.tell(list(&laptop, &[], 1, &[&eve], &[]));

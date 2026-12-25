@@ -233,13 +233,18 @@ pub async fn bob(tag: &str) -> Victim {
 
 /// Alice, who owns `p`.
 pub async fn owner(tag: &str) -> Victim {
+    let v = owner_untold(tag).await;
+    v.tell(v.directory(&sw_model::space::own_space(&v.id), &[]));
+    v.devices(1).await;
+    v
+}
+
+/// The same before the node listed anything.
+pub async fn owner_untold(tag: &str) -> Victim {
     let (identity, id) = person(0xA1);
     let home = home_for(tag, &identity).await;
     let known = json!({ "projects": { "p": { "name": "Acme", "role": "owner",
         "owner": id.as_str(), "at": 1 } } });
     write_private(&home.projects(), known.to_string().as_bytes()).unwrap();
-    let v = Victim::start(home, id).await;
-    v.tell(v.directory(&sw_model::space::own_space(&v.id), &[]));
-    v.devices(1).await;
-    v
+    Victim::start(home, id).await
 }

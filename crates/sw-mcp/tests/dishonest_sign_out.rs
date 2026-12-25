@@ -46,7 +46,16 @@ async fn a_thief_at_this_machines_account_is_told_of_and_not_written_to() {
     };
     let told = ask(&v.home, wait, 10).await.unwrap();
     assert_eq!(told["kind"], json!("device_added"));
-    v.devices(3).await;
+    let shown = v.devices(3).await;
+    let shown = shown["devices"].as_array().unwrap().iter();
+    let here = shown.filter(|d| d["device_cid"] == json!(v.cid));
+    assert_eq!(here.count(), 1, "the account is this machine's");
+    let (phone, near) = (
+        device(&issuer(), 0xA1, 0x61, 61),
+        device(&issuer(), 0xA1, 0x64, v.cid),
+    );
+    let to = v.post("p", v.directory("p", &[&phone, &near])).await;
+    assert_eq!(to.unwrap(), vec![61], "nor to a colleague's there");
 }
 
 /// A full disk must not leave the user believing that a sign-out will last.
