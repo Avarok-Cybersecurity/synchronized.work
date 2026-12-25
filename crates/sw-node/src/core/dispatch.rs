@@ -134,11 +134,13 @@ impl NodeCore {
             Payload::Invite(i) => return self.invite(v, i, now_ms),
             Payload::JoinAnswer(a) => return self.join_answer(iss, a, &by, now_ms),
             Payload::StatusUpdate(s) => {
+                self.agent_is_free(iss, s)?;
                 let change = self.tree.status(iss, cid, s, now_ms)?;
                 let mut effects = self.apply_change(change, &by, now_ms)?;
                 effects.extend(self.feed_status(by, s)?);
                 return Ok(effects);
             }
+            Payload::ProgressEvent(p) => return self.progress(cid, by, p, now_ms),
             Payload::Link(l) => return self.link_mint(cid, v, l, now_ms),
             Payload::Prompt(_) | Payload::Control(_) => {
                 return self.relay(v, bytes, EndpointKind::Device, true, now_ms);

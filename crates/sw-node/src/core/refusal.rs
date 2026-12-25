@@ -26,6 +26,8 @@ pub enum NodeRefusal {
     /// The key is enrolled under another of the Person's Citadel accounts.
     KeyInUse,
     NoSuchEndpoint,
+    /// Progress of an Agent whose Device never reported its state.
+    NoSuchAgent,
     TakenByAnotherPerson,
     CapReached(&'static str),
     AlreadyExists,

@@ -44,7 +44,7 @@ impl Daemon {
         Ok(Awaited::Receipts {
             ids: vec![id],
             answer,
-            known: None,
+            record: None,
         })
     }
 }

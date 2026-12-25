@@ -22,6 +22,8 @@ mod pad_post;
 mod pad_req;
 mod pad_seal;
 mod requests;
+mod show;
+mod show_report;
 mod sign_out;
 mod signals;
 mod work;
@@ -51,9 +53,6 @@ use crate::session::{CitadelSession, SessionSettings, StateWatch};
 use crate::signin::sign_in_of;
 use crate::status::Projection;
 use crate::trust::TrustList;
-
-/// Progress batches go out at most this often per agent (design §6.7: 1 per 2 s).
-pub const PROGRESS_FLUSH_MS: u64 = 2_000;
 
 #[derive(Debug, Clone)]
 pub(crate) struct SignedIn {

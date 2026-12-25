@@ -95,6 +95,7 @@ pub struct NodeCore {
     work_rate: pad::ledger::Rate,
     joined: members::JoinedNotes,
     feed: feed::Feed,
+    progress_rate: pad::ledger::Rate,
     links: link::Links,
     online: BTreeSet<Cid>,
     /// Sessions that sent `HELLO`, the first message of every session.
@@ -117,6 +118,7 @@ impl NodeCore {
             work_rate: pad::ledger::Rate::default(),
             joined: members::JoinedNotes::default(),
             feed: feed::Feed::default(),
+            progress_rate: pad::ledger::Rate::default(),
             links: link::Links::default(),
             online: BTreeSet::new(),
             greeted: BTreeSet::new(),

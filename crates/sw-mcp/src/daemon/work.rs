@@ -63,8 +63,12 @@ impl Daemon {
                 Ok(all)
             }
             Request::WorkRelease { agent } => {
+                self.show_activity_of(&agent);
                 Ok(json!({ "released": self.work.state.release(&agent) }))
             }
+            Request::WorkProgress { agent, done, total } => self.count(&agent, done, total),
+            Request::ShowPreview(s) => self.show_preview(&s),
+            Request::ShowList => Ok(self.show_list()),
             Request::ProjectLink { project, repo, on } => {
                 if !self.roster.contains_key(&project) || project == self.own_project() {
                     return Err(
@@ -98,6 +102,8 @@ impl Daemon {
         WorkText::from_value(WorkText { agents }.to_value()).map_err(
             |_| "this device's announcements are too long together; name directories, not files",
         )?;
+        let idle = !self.work.state.mine().any(|m| m.work.repo == work.repo);
+        self.work.show.announced(&work.repo, idle, now);
         self.work
             .state
             .announce(work.clone(), now, now + lease_s * 1000);

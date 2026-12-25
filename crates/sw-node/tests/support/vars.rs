@@ -49,6 +49,7 @@ pub fn complete() -> Vars {
         (sw_node::limits::VAR_PAD_PENDING_MAX, "50".into()),
         (sw_node::limits::VAR_WORK_RATE_PER_MIN, "30".into()),
         (sw_node::limits::VAR_PAD_BYTES_PER_PERSON, "4194304".into()),
+        (sw_node::limits::VAR_PROGRESS_RATE_PER_MIN, "120".into()),
         (sw_node::limits::VAR_SUBSCRIPTIONS_PER_SESSION, "8".into()),
         (sw_node::limits::VAR_SUBSCRIBERS_PER_PROJECT, "256".into()),
         (sw_node::limits::VAR_LINK_REDEEM_PER_MIN, "5".into()),

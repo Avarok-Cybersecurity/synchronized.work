@@ -17,6 +17,7 @@ pub const VAR_PAD_RATE_PER_MIN: &str = "SW_PAD_RATE_PER_MIN";
 pub const VAR_PAD_PENDING_MAX: &str = "SW_PAD_PENDING_MAX";
 pub const VAR_PAD_BYTES_PER_PERSON: &str = "SW_PAD_BYTES_PER_PERSON";
 pub const VAR_WORK_RATE_PER_MIN: &str = "SW_WORK_RATE_PER_MIN";
+pub const VAR_PROGRESS_RATE_PER_MIN: &str = "SW_PROGRESS_RATE_PER_MIN";
 pub const VAR_SUBSCRIPTIONS_PER_SESSION: &str = "SW_SUBSCRIPTIONS_PER_SESSION";
 pub const VAR_SUBSCRIBERS_PER_PROJECT: &str = "SW_SUBSCRIBERS_PER_PROJECT";
 pub const VAR_LINK_REDEEM_PER_MIN: &str = "SW_LINK_REDEEM_PER_MIN";
@@ -54,6 +55,8 @@ pub struct Limits {
     pub pad_bytes_total: usize,
     /// Work boards one Person's Devices may send per minute.
     pub work_rate_per_min: usize,
+    /// Progress lines one Person's Devices may send per minute.
+    pub progress_rate_per_min: usize,
     /// Projects one session may be subscribed to at once.
     pub subscriptions_per_session: usize,
     /// Sessions subscribed to one project at once.
@@ -78,6 +81,7 @@ impl Limits {
             pad_pending_max: number(source, VAR_PAD_PENDING_MAX)?,
             pad_bytes_per_person: number(source, VAR_PAD_BYTES_PER_PERSON)?,
             work_rate_per_min: number(source, VAR_WORK_RATE_PER_MIN)?,
+            progress_rate_per_min: number(source, VAR_PROGRESS_RATE_PER_MIN)?,
             subscriptions_per_session: number(source, VAR_SUBSCRIPTIONS_PER_SESSION)?,
             subscribers_per_project: number(source, VAR_SUBSCRIBERS_PER_PROJECT)?,
             link_redeem_per_min: number(source, VAR_LINK_REDEEM_PER_MIN)?,
