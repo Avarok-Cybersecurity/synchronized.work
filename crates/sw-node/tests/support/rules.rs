@@ -22,11 +22,18 @@ pub fn rules(issuer: &SigningKey) -> Rules {
             work_rate_per_min: 30,
             pad_bytes_per_person: 4 * 1024 * 1024,
             pad_bytes_total: 40 << 20,
+            subscriptions_per_session: 2,
+            subscribers_per_project: 3,
+            link_redeem_per_min: 3,
+            link_redeem_node_per_min: 5,
+            // The contract's one second: the tests that reach it step the clock past it.
+            identity_challenge_interval_ms: 1000,
         },
         new_person_policy: PersonPolicy {
             approval: Approval::Manual,
             rate_per_min: 10,
         },
+        server_identity: None,
     }
 }
 

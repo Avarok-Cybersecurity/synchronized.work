@@ -185,6 +185,10 @@ pub enum Request {
         confirm: Vec<String>,
         remove: Vec<String>,
     },
+    /// A link code for the Citadel App, bound to `project` (10 minutes, one use).
+    LinkCode {
+        project: String,
+    },
     /// Say who owns a project this Device was joined to by another of this Person's.
     ProjectOwner {
         project: String,
@@ -204,6 +208,7 @@ impl Request {
                 | Self::JoinAnswer { .. }
                 | Self::ProjectMembers { .. }
                 | Self::DeviceSignOut { .. }
+                | Self::LinkCode { .. }
         )
     }
 }

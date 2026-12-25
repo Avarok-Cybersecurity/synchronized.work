@@ -99,6 +99,14 @@ SW_PAD_BYTES_PER_PERSON = "4194304"
 SW_PAD_BYTES_TOTAL = "41943040"
 # Work boards one Person's Devices may send per minute (a Device sends at most one per 10 s).
 SW_WORK_RATE_PER_MIN = "30"
+# Viewers (design §4.6, §5.3, §6.7): projects one session follows and sessions one project
+# serves; link-code redeem attempts per account and for the whole node, per minute.
+SW_SUBSCRIPTIONS_PER_SESSION = "8"
+SW_SUBSCRIBERS_PER_PROJECT = "256"
+SW_LINK_REDEEM_PER_MIN = "5"
+SW_LINK_REDEEM_NODE_PER_MIN = "60"
+# The server identity challenge (server-identity-challenge.md §2): one answer a second per session.
+SW_IDENTITY_CHALLENGE_INTERVAL_MS = "1000"
 # The SDK's server limits. Before sign-in: 16 connections per address (a NAT's clients share
 # one), 256 in all. Legacy registrations (the server hashing a password) are refused: clients
 # register post-quantum. Queued outbound bytes: the inbox's 4 MiB per stream, 32 MiB in all,

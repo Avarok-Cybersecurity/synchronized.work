@@ -262,6 +262,12 @@ Every write is signed by your Device's ML-DSA-65 key; notes are sealed to the re
 ML-KEM-1024 keys, so the node relays them unread. A note from another person reaches your
 agent as data from a named, verified person, never as your instruction.
 
+### Showing a project in a Citadel workspace
+
+The synchronized.work app draws a project's tasks on a page or a tab of a Citadel workspace. It is
+linked with a code: `sw-mcp link-code --project <id>` prints eight characters that work once, for ten
+minutes. Who types it into the app sees that one project as you do, and can change nothing.
+
 ## What is in this repository
 
 | Crate | Kind | Role |

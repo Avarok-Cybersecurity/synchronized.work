@@ -10,6 +10,7 @@ mod devices;
 mod forget;
 mod inbound;
 mod inbox;
+mod link_code;
 mod listen;
 mod lists;
 mod members;
@@ -119,7 +120,6 @@ impl std::fmt::Debug for Daemon {
     }
 }
 
-/// Wall-clock milliseconds (the daemon's `Clock`).
 pub fn now_ms() -> u64 {
     SystemClock.now_ms()
 }

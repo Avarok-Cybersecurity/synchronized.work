@@ -4,15 +4,19 @@
 //! before anything below looks at it.
 
 mod board;
+mod challenge;
 mod codec;
 mod coop;
 mod device;
 mod directory;
 mod dispatch;
 mod enrol;
+mod fanout;
+mod feed;
 mod inbox;
 mod invite;
 mod joined;
+mod link;
 pub mod load;
 mod member_room;
 mod members;
@@ -25,9 +29,12 @@ mod significant;
 mod task;
 mod tree;
 
+pub use challenge::{ServerIdentity, frame as challenge_frame};
 pub use codec::{task_from_bytes, task_to_bytes};
 pub use directory::Directory;
+pub use feed::serve::UNRECORDED_SENDER;
 pub use invite::invite_key;
+pub use link::LinkRefusal;
 pub use notify::{DEDUP_WINDOW_MS, event_id};
 pub use pad::PadRefusal;
 pub use receipt::RECEIPTED;
@@ -70,6 +77,8 @@ pub struct Rules {
     pub sign_in_issuer: Vec<u8>,
     pub limits: Limits,
     pub new_person_policy: PersonPolicy,
+    /// What a server identity challenge is answered with; a core without one refuses it.
+    pub server_identity: Option<ServerIdentity>,
 }
 
 #[derive(Debug)]
@@ -85,9 +94,12 @@ pub struct NodeCore {
     boards: board::Boards,
     work_rate: pad::ledger::Rate,
     joined: members::JoinedNotes,
+    feed: feed::Feed,
+    links: link::Links,
     online: BTreeSet<Cid>,
     /// Sessions that sent `HELLO`, the first message of every session.
     greeted: BTreeSet<Cid>,
+    answered: challenge::Answered,
 }
 
 impl NodeCore {
@@ -104,8 +116,11 @@ impl NodeCore {
             boards: board::Boards::default(),
             work_rate: pad::ledger::Rate::default(),
             joined: members::JoinedNotes::default(),
+            feed: feed::Feed::default(),
+            links: link::Links::default(),
             online: BTreeSet::new(),
             greeted: BTreeSet::new(),
+            answered: challenge::Answered::default(),
         }
     }
 
@@ -143,17 +158,28 @@ impl NodeCore {
         effects
     }
 
+    /// A session ended: it is offline, and its subscriptions end with it.
     pub fn disconnected(&mut self, cid: Cid) {
         self.online.remove(&cid);
         self.greeted.remove(&cid);
+        self.answered.forget(cid);
+        self.feed.drop_session(cid);
     }
 
-    /// Live sessions of a Person.
+    /// Live sessions of a Person's enrolled Endpoints.
     fn sessions_of(&self, person: &sw_model::IdFp) -> Vec<Cid> {
-        self.directory
-            .endpoints_of(person)
-            .into_iter()
-            .filter(|cid| self.online.contains(cid))
-            .collect()
+        let mut cids = self.directory.endpoints_of(person);
+        cids.retain(|cid| self.online.contains(cid));
+        cids
+    }
+
+    /// Those, and the live accounts linked to the Person to view `project`.
+    fn viewing_sessions(&self, person: &sw_model::IdFp, project: &str) -> Vec<Cid> {
+        let mut cids = self.sessions_of(person);
+        let linked = self.links.linked(person, project).into_iter();
+        cids.extend(linked.filter(|cid| self.online.contains(cid)));
+        cids.sort_unstable();
+        cids.dedup();
+        cids
     }
 }

@@ -227,6 +227,7 @@ impl Daemon {
                 let (payload, answer) = self.sign_out_self()?;
                 (vec![payload], answer, None)
             }
+            Request::LinkCode { project } => return self.link_code_send(project),
             _ => return Err("not an onboarding request".into()),
         };
         let mut ids = Vec::new();
