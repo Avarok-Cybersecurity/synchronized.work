@@ -114,6 +114,7 @@ fn service(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Res
         "Service: keep sw-mcp running, now and at every login?",
     )? {
         host.install_service()?;
+        t.say("Service: installed and running.");
     } else {
         t.say("Service: not installed. Keep `sw-mcp daemon` running yourself.");
         return Ok(());

@@ -72,7 +72,7 @@ impl Host for ThisMachine {
     }
 
     fn install_service(&mut self) -> Result<(), String> {
-        crate::service::run(self.home.root(), &crate::service::ServiceCmd::Install)
+        crate::service::install(self.home.root())
     }
 
     fn lingers(&mut self) -> Option<bool> {

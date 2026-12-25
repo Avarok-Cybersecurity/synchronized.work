@@ -35,7 +35,7 @@ fn link_in(lines: &str) -> String {
 #[test]
 #[ignore = "needs tmux"]
 fn the_released_command_survives_slips_narrow_panes_and_a_lost_connection() {
-    let home = home("tmux-sign-in");
+    let home = home("home-sign-in");
     let t = Tmux::start("sign-in", 80, &format!("{BIN} --home {home} sign-in"), None);
     let lines = t.until("the prompt", |l| l.trim_end().ends_with("Code:"));
     let link = link_in(&lines);
@@ -174,12 +174,12 @@ async fn setup_finishes_a_signed_in_machine_and_does_nothing_the_second_time() {
     std::fs::create_dir_all(&bin).unwrap();
     let up = bin.join("up");
     let up = up.display();
-    // `restart` starts the daemon as systemd would; `status` fails until then.
+    // `restart` starts the daemon as systemd would, outside the terminal's session; `status` fails until then.
     stand_in(
         &bin,
         "systemctl",
         &format!(
-            "case \"$*\" in *restart*) {BIN} --home {root} daemon >/dev/null 2>&1 & echo $! > {up};; *status*) test -e {up};; esac"
+            "case \"$*\" in *restart*) setsid {BIN} --home {root} daemon >/dev/null 2>&1 & echo $! > {up};; *status*) test -e {up};; esac"
         ),
     );
     stand_in(

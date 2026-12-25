@@ -112,6 +112,18 @@ pub fn installed(home: &Path) -> Result<bool, String> {
     Ok(out.status.success())
 }
 
+/// Registers the service and starts it.
+pub fn install(home: &Path) -> Result<(), String> {
+    let plan = plan(home)?;
+    if let Some((path, text)) = &plan.file {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    apply(&plan.install)
+}
+
 pub fn run(home: &Path, cmd: &ServiceCmd) -> Result<(), String> {
     let plan = plan(home)?;
     match cmd {
@@ -125,13 +137,7 @@ pub fn run(home: &Path, cmd: &ServiceCmd) -> Result<(), String> {
             Ok(())
         }
         ServiceCmd::Install => {
-            if let Some((path, text)) = &plan.file {
-                if let Some(dir) = path.parent() {
-                    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-                }
-                std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
-            apply(&plan.install)?;
+            install(home)?;
             println!("{}", plan.note);
             Ok(())
         }
