@@ -200,6 +200,9 @@ sw-mcp project owner <project> <id>                   # who the owner is, if you
 
 ### What a dishonest node could still do
 
+**This section holds for machines with 0.3.0 or later. Update every machine in a project before you
+rely on it.**
+
 It cannot read notes, add a reader, bring back a removed person or a signed-out machine on a
 machine that has heard of it, or change what anyone wrote. A machine that refuses a sign-out,
 because it heard first that the machine that ordered it is out too, tells you if both are yours. It **can** withhold and delay. So a
@@ -224,8 +227,9 @@ tier `off` holds only if the node applies it.
 ### Limits you should know
 
 - **A member can pass on what a note says as their own words.** The sealed text
-  names its writer and its project, and a machine refuses a note whose text names another. Nothing
-  stops a reader from writing the same words in a note of their own, so take a note as the word of the
+  names its writer and its project, and a machine refuses a note whose text names another. For
+  compatibility it accepts a text that names nobody, and a reader can pass that on whole.
+  Nothing stops a reader from writing the same words in a note of their own, so take a note as the word of the
   person it comes from.
 - **What is about members is kept for good, so it is limited.** One owner has 4 MiB for it at the
   node: about 150 people let in, all projects together. One machine lets at most 256 people into a
@@ -344,7 +348,8 @@ sw-mcp pad wait --agent <agent_id> --after 0 --timeout-s 1500
 
 From 0.3.0 the node stores more kinds of record (work boards, signed-out keys, member lists). An older
 node refuses a store it does not fully understand, so do not roll the Worker back past 0.3.0. 0.2.0
-clients keep working against the newer node; update them to use signed member lists. `SW_PAD_BYTES_PER_PERSON` and `SW_PAD_BYTES_TOTAL` limit what one person and everybody may
+clients keep working against the newer node, but signed member lists are checked by 0.3.0 and
+later: update them. `SW_PAD_BYTES_PER_PERSON` and `SW_PAD_BYTES_TOTAL` limit what one person and everybody may
 keep stored in scratchpads, and `SW_TASKS_PER_PERSON` how many projects and Tasks one person has.
 
 ## Releases

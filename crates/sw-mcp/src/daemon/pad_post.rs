@@ -19,7 +19,7 @@ type Listed = BTreeMap<String, (String, Vec<BoundDevice>)>;
 /// What the member list does not promise, told with it.
 const LIMITS: [&str; 3] = [
     "The node can hold back a removal or a sign-out, never undo one this device has heard of. signed_at is when each of the owner's devices signed the newest list held here; if it matters, compare the six words of compare_with_others with the others' machines.",
-    "A member can repeat what a note says as their own words: a signature shows who sent it, not who first wrote it.",
+    "A member can repeat what a note says as their own words, and can pass on whole a note that names no writer (0.3.0 always names one): a signature shows who sent it, not who first wrote it.",
     "A note that was already waiting at the node when its reader was removed still reaches them.",
 ];
 
