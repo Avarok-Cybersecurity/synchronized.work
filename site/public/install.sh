@@ -67,10 +67,11 @@ else
 fi
 
 case ":$PATH:" in
-  *":$dest:"*) ;;
-  *) echo "Add $dest to your PATH, e.g.: echo 'export PATH=\"$dest:\$PATH\"' >> ~/.profile" ;;
+  *":$dest:"*) setup="sw-mcp setup" ;;
+  *)
+    setup="$dest/sw-mcp setup"
+    echo "Add $dest to your PATH, e.g.: echo 'export PATH=\"$dest:\$PATH\"' >> ~/.profile"
+    ;;
 esac
-echo "Next, on every machine you use:"
-echo "  sw-mcp sign-in           open the link where you made your identity; type the code here"
-echo "  sw-mcp service install   keep it running, now and at every login"
-echo "  claude mcp add --scope user synchronized-work -- sw-mcp serve --channel"
+# It asks questions, and under `curl | sh` standard input is this script: so it is named, not run.
+echo "Next: $setup"

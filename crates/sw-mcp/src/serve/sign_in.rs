@@ -20,8 +20,8 @@ impl SwServer {
         let mut entropy = OsEntropy;
         let (pending, link) = signin::start(
             entropy.array(),
-            entropy.array(),
             &self.config.sign_in_issuer,
+            &self.config.device_slug,
         );
         *self.pending.lock().await = Some(pending);
         reply(Ok(json!({
@@ -49,6 +49,6 @@ impl SwServer {
         if done.is_ok() {
             *guard = None;
         }
-        reply(done)
+        reply(done.map(|s| s.to_json()).map_err(|e| e.to_string()))
     }
 }

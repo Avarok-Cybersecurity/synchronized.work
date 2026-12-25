@@ -96,10 +96,24 @@ fn apply(steps: &[Step]) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run(home: &Path, cmd: &ServiceCmd) -> Result<(), String> {
+fn plan(home: &Path) -> Result<Plan, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let home = std::path::absolute(home).map_err(|e| e.to_string())?;
-    let plan = here(&exe, &home)?;
+    here(&exe, &home)
+}
+
+/// Whether the platform has the service now, and it is running where the platform says so.
+pub fn installed(home: &Path) -> Result<bool, String> {
+    let status = plan(home)?.status;
+    let out = Command::new(status.program)
+        .args(&status.args)
+        .output()
+        .map_err(|e| format!("{}: {e}", status.program))?;
+    Ok(out.status.success())
+}
+
+pub fn run(home: &Path, cmd: &ServiceCmd) -> Result<(), String> {
+    let plan = plan(home)?;
     match cmd {
         ServiceCmd::Print => {
             if let Some((path, text)) = &plan.file {

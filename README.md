@@ -19,21 +19,34 @@ other notes.
 
 ### Your own machines
 
-On **each** machine (Mac, Linux x64 or arm64, Windows x64), four commands:
+On **each** machine (Mac, Linux x64 or arm64, Windows x64), two commands:
 
 ```sh
 curl -fsSL https://synchronized.work/install.sh | sh   # Windows: irm https://synchronized.work/install.ps1 | iex
-sw-mcp sign-in
-sw-mcp service install                                 # optional: run now and at every login
-claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
+sw-mcp setup
 ```
 
-`sign-in` prints a link. Open it **in the browser of the computer where you created your
-identity**, check that the page shows the same three words as the terminal, and type the one-time
-code it shows into the terminal. The machine you are signing in needs no browser and no Citadel
-agent, so a headless Linux box works the same over SSH. On a server nobody logs in to, also run
-`loginctl enable-linger` so the service keeps running. Without `service install`, keep
-`sw-mcp daemon` running yourself.
+`setup` signs the machine in, offers to keep `sw-mcp` running now and at every login, offers to add
+it to Claude Code, and ends by listing your machines. Run it again whenever you like: it does only
+what is missing.
+
+To sign in it prints a short link. Open it **in the browser of the computer where you created your
+identity**, check that the page shows the same three words as the terminal, approve, and type the
+code the page shows into the terminal. The machine you are signing in needs no browser and no Citadel
+agent, so a headless Linux box works the same over SSH, in or out of tmux:
+
+- `c` and Enter puts the link on the clipboard of the computer you sit at, if your terminal lets
+  programs do that (most do; Terminal.app and the Linux console do not, and `sw-mcp` says so).
+- Enter alone shows the link again. You may detach and come back: it waits.
+- A mistyped code is asked for again; an expired one gets a fresh link by itself.
+
+The steps can also be run one by one, for a script or to change one of them:
+
+| Command | Does |
+|---|---|
+| `sw-mcp sign-in` | The sign-in alone. `--json` prints the result as JSON on standard output. |
+| `sw-mcp service install` | Runs it now and at every login (`uninstall`, `status`, `print`). On a server nobody logs in to, also run `loginctl enable-linger`. Without the service, keep `sw-mcp daemon` running yourself. |
+| `claude mcp add --scope user synchronized-work -- sw-mcp serve --channel` | Adds it to Claude Code. |
 
 That is all: your machines share a private space with no project and no invite. Check it with
 `sw-mcp device list`. In Claude Code, the server tells each session when to use these:
@@ -85,8 +98,7 @@ member: when its owner sets it to `off`, nobody but the owner's own machines rec
 
 ### If you were invited (the friend)
 
-1. **Set your machine up** as in [Your own machines](#your-own-machines): install, sign in,
-   service, `claude mcp add`. On Windows the installer puts `sw-mcp.exe` in
+1. **Set your machine up** as in [Your own machines](#your-own-machines): install, `sw-mcp setup`. On Windows the installer puts `sw-mcp.exe` in
    `%LOCALAPPDATA%\Programs\sw-mcp` and on your user `PATH` (open a new terminal afterwards) and
    keeps your keys in `%LOCALAPPDATA%\synchronized` with an ACL only you can use.
 2. **Redeem the invite** the owner sent you (one long line starting with `swi1.`):
@@ -115,9 +127,10 @@ member: when its owner sets it to `off`, nobody but the owner's own machines rec
    In PowerShell, set the variable first: `$env:MCP_PROTOCOL_NEGOTIATION = 'legacy'`, then
    `claude --dangerously-load-development-channels server:synchronized-work`.
 
-   Without channels, start `claude` normally and ask it to keep
-   `sw-mcp pad wait --after <cursor> --timeout-s 1500` running under the Monitor tool (or as a
-   background command), re-arming it with the cursor of each event.
+   Without channels, or in a session that is already running, ask Claude to keep
+   `sw-mcp pad follow --after 0` running under the Monitor tool: it prints each event as one line.
+   (`sw-mcp pad wait --after <cursor> --timeout-s 1500` prints the next one and exits, for a
+   background command that is run again with the cursor of each event.)
 5. **Post and acknowledge a first note.** Ask Claude: *"post on the synchronized.work
    scratchpad of project `<project>`: hello from <your name>"* (`scratchpad_post`). When the
    owner's note reaches you, Claude shows it to you as data from them, not as an instruction;
@@ -338,10 +351,9 @@ A session that idles until work arrives:
 claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
 # Push (Claude Code channels, research preview):
 MCP_PROTOCOL_NEGOTIATION=legacy claude --dangerously-load-development-channels server:synchronized-work
-# Anywhere else, the agent runs this under Monitor or as a background command and re-arms
-# it with the cursor each event carries (`--agent` adds the warnings meant for one agent; the
-# answer to work_announce holds the whole command):
-sw-mcp pad wait --agent <agent_id> --after 0 --timeout-s 1500
+# Anywhere else, the agent runs this under Monitor, one line per event (`--agent` adds the
+# warnings meant for one agent; the answer to work_announce holds the whole command):
+sw-mcp pad follow --agent <agent_id> --after 0
 ```
 
 ## Operating the node

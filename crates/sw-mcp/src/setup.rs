@@ -1,0 +1,188 @@
+//! `sw-mcp setup`: everything a new machine needs, one step after the other. Each step first looks
+//! whether it is done, so running it again changes only what is missing. What it decides is here;
+//! what it touches is behind [`Host`].
+
+use crate::terminal::Terminal;
+
+/// The name Claude Code knows this server by (README, "Getting started").
+pub const MCP_NAME: &str = "synchronized-work";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClaudeCode {
+    /// There is no `claude` command here.
+    Missing,
+    Added,
+    NotAdded,
+}
+
+/// This account's machines, as the daemon lists them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Machines {
+    pub online: bool,
+    /// Each machine's name, and whether it is this one.
+    pub names: Vec<(String, bool)>,
+}
+
+pub trait Host {
+    /// Whose account this machine is signed in to.
+    fn account(&mut self) -> Option<String>;
+    /// Signs in through the terminal; answers with the account.
+    fn sign_in(&mut self, t: &mut impl Terminal) -> impl Future<Output = Result<String, String>>;
+    fn service_installed(&mut self) -> Result<bool, String>;
+    fn install_service(&mut self) -> Result<(), String>;
+    /// Whether this user's services outlive their login; `None` where that is not a question.
+    fn lingers(&mut self) -> Option<bool>;
+    fn linger(&mut self) -> Result<(), String>;
+    fn claude_code(&mut self) -> ClaudeCode;
+    fn add_to_claude_code(&mut self) -> Result<(), String>;
+    /// The command `add_to_claude_code` runs, to show.
+    fn claude_command(&self) -> String;
+    fn machines(&mut self) -> impl Future<Output = Result<Machines, String>>;
+    fn pause(&mut self) -> impl Future<Output = ()>;
+}
+
+/// Looks this many times, a [`Host::pause`] apart, before saying that the daemon is not there.
+const LOOKS: u32 = 30;
+/// The list has settled once it is the same this many times running: a machine that just came
+/// online hears of the others one by one.
+const SETTLED: u32 = 3;
+
+/// Asks a yes/no question whose answer is yes unless the person says no.
+fn yes(t: &mut impl Terminal, assume_yes: bool, question: &str) -> Result<bool, String> {
+    if assume_yes {
+        t.say(&format!("{question} yes"));
+        return Ok(true);
+    }
+    loop {
+        let answer = t
+            .ask(&format!("{question} [Y/n] "))?
+            .ok_or("no answer; run `sw-mcp setup` again, or `sw-mcp setup --yes`")?;
+        match answer.trim().to_ascii_lowercase().as_str() {
+            "" | "y" | "yes" => return Ok(true),
+            "n" | "no" => return Ok(false),
+            _ => t.say("Please answer y or n."),
+        }
+    }
+}
+
+pub async fn run(
+    t: &mut impl Terminal,
+    host: &mut impl Host,
+    assume_yes: bool,
+) -> Result<(), String> {
+    if !assume_yes && !t.interactive() {
+        return Err("setup asks questions, and this is not a terminal: run `sw-mcp setup` in one, or `sw-mcp setup --yes`".into());
+    }
+    match host.account() {
+        Some(account) => t.say(&format!("Sign-in: done, account {account}.")),
+        None => {
+            let account = host.sign_in(t).await?;
+            t.say("");
+            t.say(&format!("Sign-in: done now, account {account}."));
+        }
+    }
+    let mut undone = Vec::new();
+    if let Err(e) = service(t, host, assume_yes) {
+        t.say(&format!("Service: could not set it up: {e}"));
+        undone.push("the service");
+    }
+    if let Err(e) = claude(t, host, assume_yes) {
+        t.say(&format!("Claude Code: could not add it: {e}"));
+        undone.push("Claude Code");
+    }
+    if let Err(e) = prove(t, host).await {
+        t.say(&format!("Your machines: {e}"));
+        undone.push("reaching synchronized.work");
+    }
+    if undone.is_empty() {
+        t.say("");
+        t.say("This machine is ready. Claude Code sessions started from now on can use it.");
+        return Ok(());
+    }
+    Err(format!(
+        "not finished: {}. Run `sw-mcp setup` again once that is sorted out.",
+        undone.join(", ")
+    ))
+}
+
+fn service(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Result<(), String> {
+    if host.service_installed()? {
+        t.say("Service: already running, now and at every login.");
+    } else if yes(
+        t,
+        assume_yes,
+        "Service: keep sw-mcp running, now and at every login?",
+    )? {
+        host.install_service()?;
+    } else {
+        t.say("Service: not installed. Keep `sw-mcp daemon` running yourself.");
+        return Ok(());
+    }
+    if host.lingers() == Some(false) {
+        let question = "Service: this machine stops it when you log out. Keep it running then too?";
+        if yes(t, assume_yes, question)? {
+            host.linger()?;
+            t.say("Service: it now keeps running while nobody is logged in.");
+        } else {
+            t.say("Service: it stops when you log out.");
+        }
+    }
+    Ok(())
+}
+
+fn claude(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Result<(), String> {
+    match host.claude_code() {
+        ClaudeCode::Added => t.say("Claude Code: already added."),
+        ClaudeCode::Missing => {
+            t.say("Claude Code: there is no `claude` command here. Once there is, run:");
+            t.say(&host.claude_command());
+        }
+        ClaudeCode::NotAdded => {
+            if yes(
+                t,
+                assume_yes,
+                "Claude Code: add synchronized.work to all your sessions?",
+            )? {
+                host.add_to_claude_code()?;
+                t.say("Claude Code: added.");
+            } else {
+                t.say("Claude Code: not added. To do it later, run:");
+                t.say(&host.claude_command());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The proof that it all works: the node knows this machine, and says which others there are.
+async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String> {
+    t.say("Your machines: asking synchronized.work ...");
+    let mut last = Err("the daemon has not answered".to_owned());
+    let mut same = 0;
+    for _ in 0..LOOKS {
+        let now = host.machines().await;
+        let here = now
+            .as_ref()
+            .is_ok_and(|m| m.online && m.names.iter().any(|(_, this)| *this));
+        same = if here && now == last { same + 1 } else { 1 };
+        last = now;
+        if here && same >= SETTLED {
+            break;
+        }
+        host.pause().await;
+    }
+    let machines = last?;
+    if !machines.online || !machines.names.iter().any(|(_, this)| *this) {
+        return Err("the daemon runs but has not reached synchronized.work yet".into());
+    }
+    for (name, this) in &machines.names {
+        t.say(&format!(
+            "  {name}{}",
+            if *this { "  (this one)" } else { "" }
+        ));
+    }
+    if machines.names.len() == 1 {
+        t.say("Run the same two commands on your next machine, and it appears here.");
+    }
+    Ok(())
+}
