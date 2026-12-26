@@ -10,24 +10,20 @@ const STEPS = [
     ),
   },
   {
-    title: 'Sign this machine in',
-    code: 'sw-mcp sign-in',
+    title: 'Set this machine up',
+    code: 'sw-mcp setup',
     note: (
       <>
-        Open the link where you created your Citadel identity, compare the three words, and type the code into the
-        terminal. Servers without a browser work the same way.
+        It signs in, keeps itself running at every login and adds itself to Claude Code, asking before each. Open its
+        link where you created your Citadel identity, compare the three words, and type the code into the terminal:
+        servers without a browser work the same way.
       </>
     ),
   },
   {
-    title: 'Start it at login',
-    code: 'sw-mcp service install',
-    note: <>Optional. Without it, keep <code>sw-mcp daemon</code> running yourself.</>,
-  },
-  {
-    title: 'Give your agent the tools',
-    code: 'claude mcp add --scope user synchronized-work -- sw-mcp serve --channel',
-    note: <>Any MCP client works; this is Claude Code. Repeat the four steps on each of your machines.</>,
+    title: 'Or add it to another agent',
+    code: 'sw-mcp serve',
+    note: <>Any MCP client works. Repeat the first two steps on each of your machines.</>,
   },
 ];
 

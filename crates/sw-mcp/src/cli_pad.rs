@@ -27,6 +27,16 @@ pub enum PadCmd {
         #[arg(long)]
         agent: Option<String>,
     },
+    /// Print every event from `--after` on, each as one JSON line, until stopped: for one
+    /// Monitor that stays up. A line with `error` says that the daemon cannot be reached, once.
+    Follow {
+        /// The cursor of the last event handled; 0 the first time.
+        #[arg(long)]
+        after: u64,
+        /// Also what is meant for this agent alone (its `--agent` name, or its agent_id).
+        #[arg(long)]
+        agent: Option<String>,
+    },
     /// Leave a note for your own other devices (or, with --project, for its members).
     Post {
         body: String,
@@ -68,6 +78,41 @@ fn print(v: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// How long one of `follow`'s waits lasts, and how long it rests while the daemon is away.
+const FOLLOW_WAIT_S: u64 = 600;
+const FOLLOW_REST: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn follow(home: &Home, mut after: u64, agent: Option<String>) -> Result<(), String> {
+    let mut away = false;
+    loop {
+        let request = Request::PadWait {
+            after,
+            max_wait_s: FOLLOW_WAIT_S,
+            agent: agent.clone(),
+        };
+        match call(home.ipc(), &request, FOLLOW_WAIT_S) {
+            Ok(v) => {
+                away = false;
+                if v.get("timeout").and_then(Value::as_bool) == Some(true) {
+                    continue;
+                }
+                print(&v)?;
+                after = v
+                    .get("cursor")
+                    .and_then(Value::as_u64)
+                    .ok_or("the daemon sent an event without a cursor")?;
+            }
+            Err(e) => {
+                if !away {
+                    print(&serde_json::json!({ "error": e }))?;
+                }
+                away = true;
+                std::thread::sleep(FOLLOW_REST);
+            }
+        }
+    }
+}
+
 pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
     let socket = home.ipc();
     match cmd {
@@ -90,6 +135,7 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
                 return Ok(ExitCode::from(WAIT_TIMEOUT_EXIT));
             }
         }
+        PadCmd::Follow { after, agent } => follow(home, after, agent)?,
         PadCmd::Post { body, project, to } => {
             let request = Request::PadPost {
                 project,

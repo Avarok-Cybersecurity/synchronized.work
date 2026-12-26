@@ -76,10 +76,7 @@
             Write-Host "Added $dest to your user PATH; open a new terminal for it to take effect."
         }
         if (($env:Path -split ';') -notcontains $dest) { $env:Path = "$env:Path;$dest" }
-        Write-Host 'Next, on every machine you use:'
-        Write-Host '  sw-mcp sign-in           open the link where you made your identity; type the code here'
-        Write-Host '  sw-mcp service install   start it at every sign-in to Windows'
-        Write-Host '  claude mcp add --scope user synchronized-work -- sw-mcp serve --channel'
+        Write-Host 'Next: sw-mcp setup'
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
