@@ -11,6 +11,8 @@ use clap::Subcommand;
 
 pub use plans::{launchd, systemd, windows};
 
+use crate::programs::tool;
+
 #[derive(Debug, Subcommand)]
 pub enum ServiceCmd {
     /// Start the daemon now and at every login of this user.
@@ -79,7 +81,7 @@ fn output(program: &str, args: &[&str]) -> Result<String, String> {
 
 fn apply(steps: &[Step]) -> Result<(), String> {
     for step in steps {
-        let mut command = Command::new(step.program);
+        let mut command = tool(step.program);
         command.args(&step.args);
         if step.optional {
             command.stderr(std::process::Stdio::null());
@@ -107,7 +109,7 @@ fn plan(home: &Path) -> Result<Plan, String> {
 /// Whether the platform has the service now, and it is running where the platform says so.
 pub fn installed(home: &Path) -> Result<bool, String> {
     let status = plan(home)?.status;
-    let out = Command::new(status.program)
+    let out = tool(status.program)
         .args(&status.args)
         .output()
         .map_err(|e| format!("{}: {e}", status.program))?;

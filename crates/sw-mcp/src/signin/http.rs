@@ -1,4 +1,5 @@
-//! [`IssuerPort`] over HTTPS (reqwest + rustls with the platform's web PKI roots). The only
+//! [`IssuerPort`] over HTTPS (reqwest + rustls with the web PKI roots built in, not the
+//! machine's own, so nothing installed on it can answer for the issuer). The only
 //! network code of sign-in; tests drive the flow through an in-process stand-in instead.
 
 use super::flow::{IssuerPort, IssuerReply};

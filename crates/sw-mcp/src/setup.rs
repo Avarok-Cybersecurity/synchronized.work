@@ -183,7 +183,7 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
         ));
     }
     if machines.names.len() == 1 {
-        t.say("Run the same two commands on your next machine, and it appears here.");
+        t.say("Run the same line on your next machine, and it appears here.");
     }
     Ok(())
 }

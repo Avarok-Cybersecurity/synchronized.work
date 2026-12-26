@@ -23,6 +23,7 @@ pub mod keys;
 pub mod logging;
 pub mod outbound;
 pub mod pad;
+pub mod programs;
 pub mod projects;
 pub mod serve;
 pub mod service;

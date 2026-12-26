@@ -19,12 +19,13 @@ other notes.
 
 ### Your own machines
 
-On **each** machine (Mac, Linux x64 or arm64, Windows x64), two commands:
+On **each** machine, one line (Mac, Linux x64 or arm64):
 
 ```sh
-curl -fsSL https://synchronized.work/install.sh | sh   # Windows: irm https://synchronized.work/install.ps1 | iex
-sw-mcp setup
+curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup
 ```
+
+On Windows x64, in PowerShell: `irm https://synchronized.work/install.ps1 | iex`, then `sw-mcp setup`.
 
 `setup` signs the machine in, offers to run `sw-mcp` at every login, offers to add
 it to Claude Code, and ends by listing your machines. Run it again whenever you like: it does only
@@ -39,6 +40,9 @@ agent, so a headless Linux box works the same over SSH, in or out of tmux:
   programs do that (most do; Terminal.app and the Linux console do not, and `sw-mcp` says so).
 - Enter alone shows the link again. You may detach and come back: it waits.
 - A mistyped code is asked for again; an expired one gets a fresh link by itself.
+- On Linux without linger, it asks whether to keep running after you log out; say yes on a server.
+- The installer prints a line that puts `~/.local/bin` on your `PATH`. It is for typing `sw-mcp`
+  yourself; setup and Claude Code use the full path and need nothing.
 
 The steps can also be run one by one, for a script or to change one of them:
 
