@@ -84,7 +84,7 @@ fn a_shrunk_tree_cuts_its_labels_with_an_ellipsis_and_keeps_their_size() {
         CanvasAbi::Cw5,
         Size {
             width: 390.0,
-            height: 250.0,
+            height: 160.0,
         },
         3,
     );

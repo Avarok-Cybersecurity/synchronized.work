@@ -3,9 +3,9 @@
 //! take two lines of text while they all fit, else one; `None` when not even that fits.
 
 use sw_graph::{DrawOp, NodeKind, RegionRole};
-use sw_view::{ViewGraph, ViewNode};
+use sw_view::{Kind, ViewGraph, ViewNode};
 
-use crate::card::second;
+use crate::board::{heading, spoken_node};
 use crate::ctx::AppTheme;
 use crate::fit::{Area, FitParams, truncate};
 use crate::painter::TextMeasure;
@@ -83,19 +83,31 @@ pub fn ops(
                 color,
             }));
         };
-        let state = truncate(second(row.node), room, px, text);
+        // How far a session got is what the page is for, so it is as plain as the name.
+        let session = row.node.kind == Kind::Progress;
+        let color = if session {
+            theme.graph.label
+        } else {
+            theme.muted
+        };
+        let title = heading(row.node);
+        let state = truncate(&row.node.detail, room, px, text);
         if h == two {
             let top = mid(i) - line;
-            let name = truncate(&row.node.label, room, px, text);
+            let name = truncate(&title, room, px, text);
             say(name, x, top + px, theme.graph.label);
-            say(state, x, top + line + px, theme.muted);
+            say(state, x, top + line + px, color);
         } else {
             let y = mid(i) - line / 2.0 + px;
-            let apart = state.as_ref().map_or(0.0, |s| text.width(s, px) + px);
-            let name = truncate(&row.node.label, room - apart, px, text);
-            let after = name.as_ref().map_or(0.0, |n| text.width(n, px) + px);
+            let apart =
+                |words: &Option<String>| words.as_ref().map_or(0.0, |s| text.width(s, px) + px);
+            // A session's heading is short and its line long; elsewhere it is the other way round.
+            let left = if session { room } else { room - apart(&state) };
+            let name = truncate(&title, left, px, text);
+            let after = apart(&name);
+            let state = truncate(&row.node.detail, room - after, px, text);
             say(name, x, y, theme.graph.label);
-            say(state, x + after, y, theme.muted);
+            say(state, x + after, y, color);
         }
         out.push(DrawOp::Region {
             id: row.node.id.clone(),
@@ -103,7 +115,7 @@ pub fn ops(
             y: mid(i) - h / 2.0,
             w: area.w,
             h,
-            label: row.node.label.clone(),
+            label: spoken_node(row.node),
             role: RegionRole::Button,
         });
     }

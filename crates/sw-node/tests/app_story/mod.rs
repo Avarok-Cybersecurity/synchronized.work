@@ -69,14 +69,9 @@ pub fn world() -> (World, [u8; 32]) {
     (w, on_t)
 }
 
-/// The labels of the App's tree, in the order `sw_view::points` yields them.
+/// The labels of the App's tree, in the order `sw_app_core::board` yields them.
 pub fn labels(app: &App<FixedAdvance>) -> Vec<String> {
-    let state = app.live().unwrap().state();
-    let name = sw_app_core::graph::project_name(state);
-    sw_view::points::points(state, &name)
-        .into_iter()
-        .map(|p| p.label)
-        .collect()
+    sw_app_core::board::names(app.live().unwrap().state())
 }
 
 pub fn host_notifies(effects: &[Effect]) -> Vec<HostNotify> {

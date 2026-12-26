@@ -22,11 +22,7 @@ pub fn fold_nodes(app: &App<ScriptedMeasure>) -> Vec<String> {
     if state.tasks.is_empty() {
         return Vec::new();
     }
-    let name = sw_app_core::graph::project_name(state);
-    let mut labels: Vec<String> = sw_view::points::points(state, &name)
-        .into_iter()
-        .map(|p| p.label)
-        .collect();
+    let mut labels = sw_app_core::board::names(state);
     labels.sort_unstable();
     labels
 }

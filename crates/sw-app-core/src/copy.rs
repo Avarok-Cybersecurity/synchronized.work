@@ -1,6 +1,8 @@
 //! Every sentence the App shows (SSOT). Each entry is a paragraph; `wrap` fits it to the pane.
 
 pub const APP_NAME: &str = "synchronized.work";
+pub const OWNER: &str = "Owner";
+pub const NO_PROGRESS: &str = "No progress yet";
 pub const PROJECT_UNTITLED: &str = "Project (title hidden)";
 pub const FALLBACK_STATE: &str = "HTTPS fallback, no Citadel session";
 

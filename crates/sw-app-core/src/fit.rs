@@ -33,6 +33,8 @@ pub const ELLIPSIS: char = '\u{2026}';
 pub struct FitParams {
     /// Labels are never drawn smaller than this many CSS px.
     pub label_min_px: f32,
+    /// How far a session got is drawn at this size where its box has the room.
+    pub lead_px: f32,
     /// A label's depth below its baseline, in ems.
     pub label_descent_em: f32,
     /// Every node's hit region is at least this `(w, h)` in CSS px, grown about the node's

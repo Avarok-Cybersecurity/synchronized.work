@@ -77,7 +77,7 @@ fn on_an_abi_1_host_a_pointer_on_a_button_performs_it() {
 }
 
 #[test]
-fn the_live_tree_is_sw_views_points_with_an_accessible_name_each() {
+fn the_live_tree_is_the_boards_points_with_an_accessible_name_each() {
     let mut app = live_app(CanvasAbi::Cw5, Motion::Lite);
     app.handle(Input::SessionMessage {
         body: task("p1", 1, "p1", "Ship it"),
@@ -86,10 +86,8 @@ fn the_live_tree_is_sw_views_points_with_an_accessible_name_each() {
         body: task("p1", 2, "t2", "Write docs"),
     });
     let state = app.live().unwrap().state();
-    let points = sw_view::points::points(state, &sw_app_core::graph::project_name(state));
     let labels: Vec<String> = regions(&app).into_iter().map(|(_, l)| l).collect();
-    let expected: Vec<String> = points.iter().map(|p| p.label.clone()).collect();
-    assert_eq!(labels, expected);
+    assert_eq!(labels, sw_app_core::board::names(state));
     assert!(labels.contains(&"Write docs".to_owned()));
 }
 
@@ -109,8 +107,11 @@ fn the_composer_is_read_only_until_a_controller_key_is_paired() {
 #[test]
 fn reduced_motion_lands_at_once_and_full_motion_animates_to_rest() {
     let mut lite = live_app(CanvasAbi::Cw5, Motion::Lite);
-    let out = lite.handle(Input::SessionMessage {
+    lite.handle(Input::SessionMessage {
         body: task("p1", 1, "p1", "Ship it"),
+    });
+    let out = lite.handle(Input::SessionMessage {
+        body: task("p1", 2, "t2", "Write docs"),
     });
     assert!(
         !out.contains(&Effect::RequestFrames { on: true }),
@@ -118,8 +119,11 @@ fn reduced_motion_lands_at_once_and_full_motion_animates_to_rest() {
     );
 
     let mut full = live_app(CanvasAbi::Cw5, FULL);
-    let out = full.handle(Input::SessionMessage {
+    full.handle(Input::SessionMessage {
         body: task("p1", 1, "p1", "Ship it"),
+    });
+    let out = full.handle(Input::SessionMessage {
+        body: task("p1", 2, "t2", "Write docs"),
     });
     assert!(out.contains(&Effect::RequestFrames { on: true }), "{out:?}");
     let mut stopped = false;

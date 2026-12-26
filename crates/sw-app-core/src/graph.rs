@@ -1,5 +1,5 @@
 //! The live tree, with no layout or renderer of its own (design §7.3): the points come from
-//! `sw_view::points`, the positions from `sw_view::view_of` (which runs `sw-graph`'s tidy
+//! [`crate::board`], the positions from `sw_view::view_of` (which runs `sw-graph`'s tidy
 //! tree), the tree from `sw_view::tree_of`, the movement from `sw_graph::Tween` and the draw
 //! list from `sw_graph::scene`. What is added here is only the view transform that fits the
 //! tree to the pane ([`crate::fit`]).
@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 use sw_client::live::ProjectState;
 
 use sw_graph::{DrawOp, GraphError, Motion, NodeKind, NodeSpec, Pos, Tree, Tween, scene};
-use sw_view::{ViewError, ViewGraph, points, tree_of, view_of};
+use sw_view::{ViewError, ViewGraph, tree_of, view_of};
 
+use crate::board;
 use crate::card;
 use crate::copy;
 use crate::ctx::{AppTheme, Size};
@@ -49,11 +50,7 @@ impl GraphView {
     /// Re-derives the tree from `state`; nodes that were drawn before move from where they
     /// are, new ones grow out of their parent. Returns whether anything has to move.
     pub fn update(&mut self, state: &ProjectState, theme: &AppTheme) -> Result<bool, ViewError> {
-        let graph = view_of(
-            points::points(state, &project_name(state)),
-            false,
-            &theme.view,
-        )?;
+        let graph = view_of(board::board(state), false, &theme.view)?;
         let tree = tree_of(&graph)?;
         let target: Vec<Pos> = graph.nodes.iter().map(|n| Pos { x: n.x, y: n.y }).collect();
         let mut from: Vec<Pos> = Vec::with_capacity(target.len());
@@ -146,10 +143,10 @@ impl GraphView {
                 ..n.clone()
             })
             .collect();
-        let full: BTreeMap<&str, &str> = tree
-            .nodes()
+        let full: BTreeMap<&str, String> = graph
+            .nodes
             .iter()
-            .map(|n| (n.key.as_str(), n.label.as_str()))
+            .map(|n| (n.id.as_str(), board::spoken_node(n)))
             .collect();
         let ops = scene(&Tree::new(scaled)?, &at, &look);
         let texts = boxed.values().flatten().cloned();
@@ -167,7 +164,7 @@ impl GraphView {
                     role,
                 } => {
                     let [x, y, w, h] = fit::region((x, y, w, h), params.region_min, size);
-                    let label = full.get(id.as_str()).map_or(label, |l| (*l).to_owned());
+                    let label = full.get(id.as_str()).cloned().unwrap_or(label);
                     Some(DrawOp::Region {
                         id,
                         x,
