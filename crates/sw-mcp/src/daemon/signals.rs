@@ -7,7 +7,7 @@ use sw_crypto::Kid;
 use sw_model::Cid;
 use sw_protocol::payload::AckResult;
 
-use super::{AgentRec, Daemon, PROGRESS_FLUSH_MS, QueuedSignal, now_ms};
+use super::{AgentRec, Daemon, QueuedSignal, now_ms};
 use crate::adapters::CitadelIdentity;
 use crate::gate::{GateContext, Outcome, SignalKind};
 use crate::ipc::Reply;
@@ -27,6 +27,9 @@ fn target_agent(
         .find(|(_, rec)| task.is_none_or(|t| rec.task == t))
         .map(|(id, _)| id.clone())
 }
+
+/// Progress batches go out at most this often per agent (design §6.7: 1 per 2 s).
+const PROGRESS_FLUSH_MS: u64 = 2_000;
 
 impl Daemon {
     pub(crate) fn ack(

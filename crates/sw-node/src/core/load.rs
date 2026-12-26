@@ -13,7 +13,7 @@ pub struct LoadError {
     pub why: String,
 }
 
-pub(super) fn hex32(text: &str) -> Option<[u8; 32]> {
+pub(crate) fn hex32(text: &str) -> Option<[u8; 32]> {
     if text.len() != 64 {
         return None;
     }
@@ -63,6 +63,8 @@ impl NodeCore {
             && !self.board_load(key, value).map_err(fail)?
             && !self.sign_out_load(key, value).map_err(fail)?
             && !self.members_load(key, value).map_err(fail)?
+            && !self.link_load(key, value).map_err(fail)?
+            && !self.feed_load(key, value).map_err(fail)?
         {
             return Err(fail("not a key the node writes".into()));
         }

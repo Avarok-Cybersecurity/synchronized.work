@@ -41,6 +41,14 @@ pub struct WorkCheckInput {
     pub directory: Option<String>,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct WorkProgressInput {
+    /// How many steps of your plan are done.
+    pub done: u32,
+    /// How many steps it has.
+    pub total: u32,
+}
+
 /// An agent's work in the checkout at `directory`.
 pub fn work_in(
     agent: String,
@@ -118,6 +126,22 @@ impl SwServer {
         Parameters(i): Parameters<WorkInput>,
     ) -> Result<CallToolResult, McpError> {
         reply(self.announce(i).await)
+    }
+
+    #[tool(
+        name = "work_progress",
+        description = "Say how many steps of your plan are done, in bare numbers. Where your user shows this checkout in a project, its viewers see the count move."
+    )]
+    async fn work_progress(
+        &self,
+        Parameters(i): Parameters<WorkProgressInput>,
+    ) -> Result<CallToolResult, McpError> {
+        let request = Request::WorkProgress {
+            agent: self.agent_id.clone(),
+            done: i.done,
+            total: i.total,
+        };
+        self.ask(request, 0).await
     }
 
     #[tool(

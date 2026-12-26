@@ -37,6 +37,7 @@ struct Sent {
 #[derive(Debug)]
 pub(crate) struct WorkDesk {
     pub(crate) state: WorkState,
+    pub(super) show: super::show_report::ShowDesk,
     sent: BTreeMap<String, Sent>,
     /// Boards the node has not answered for yet: message id → project.
     unanswered: BTreeMap<String, String>,
@@ -47,6 +48,7 @@ impl WorkDesk {
     pub(crate) fn new(now: u64) -> Self {
         Self {
             state: WorkState::default(),
+            show: super::show_report::ShowDesk::default(),
             sent: BTreeMap::new(),
             unanswered: BTreeMap::new(),
             started_ms: now,
@@ -62,6 +64,7 @@ impl Daemon {
         if !self.online {
             return;
         }
+        self.show_tick(now);
         let projects: Vec<String> = self.roster.keys().cloned().collect();
         for project in projects {
             if let Err(e) = self.send_board(&project, now) {

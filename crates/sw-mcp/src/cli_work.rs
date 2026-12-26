@@ -27,6 +27,15 @@ pub enum WorkCmd {
         /// Files or directories, from the repository's root.
         files: Vec<String>,
     },
+    /// Say how far announced work is, in bare numbers.
+    Progress {
+        #[arg(long)]
+        agent: String,
+        #[arg(long)]
+        done: u32,
+        #[arg(long)]
+        total: u32,
+    },
     /// Whether anyone is on these files or this branch.
     Check { files: Vec<String> },
     /// What everyone is working on.
@@ -74,6 +83,7 @@ pub fn work(home: &Home, cmd: WorkCmd) -> Result<(), String> {
             work: work_in(agent, here, &files, summary)?,
             lease_s: minutes.saturating_mul(60),
         },
+        WorkCmd::Progress { agent, done, total } => Request::WorkProgress { agent, done, total },
         WorkCmd::Check { files } => Request::WorkCheck {
             // Never announced: the name only has to differ from every agent's.
             work: work_in("(this terminal)".into(), here, &files, String::new())?,

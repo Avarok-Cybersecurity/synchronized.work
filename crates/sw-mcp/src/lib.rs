@@ -9,6 +9,7 @@ pub mod adapters;
 pub mod cli;
 pub mod cli_onboard;
 pub mod cli_pad;
+pub mod cli_show;
 pub mod cli_sign_in;
 pub mod cli_work;
 pub mod config;
@@ -22,6 +23,9 @@ pub mod keys;
 pub mod logging;
 pub mod outbound;
 pub mod pad;
+/// This build, as a daemon tells it to the command that asks.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod programs;
 pub mod projects;
 pub mod serve;
@@ -29,6 +33,7 @@ pub mod service;
 pub mod session;
 pub mod setup;
 pub mod setup_host;
+pub mod shown;
 pub mod signin;
 pub mod status;
 pub mod store;

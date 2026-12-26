@@ -13,7 +13,7 @@ use sw_protocol::payload::{
 use sw_protocol::signed::SwMessage;
 use tokio::sync::oneshot;
 
-use super::onboard_in::OTHER_OWNER;
+use super::onboard_in::{OTHER_OWNER, Record};
 use super::pad::{ASK_TIMEOUT_MS, hex32};
 use super::pad_in::signal_hex;
 use super::{Daemon, hex, now_ms};
@@ -22,11 +22,11 @@ use crate::projects::{Known, Role};
 
 /// What a waiting request needs from the node before it is answered.
 pub(crate) enum Awaited {
-    /// The receipts of these signal ids, all stored; then `answer`, recording `known`.
+    /// The receipts of these signal ids, all stored; then `answer`, recording `record`.
     Receipts {
         ids: Vec<String>,
         answer: Value,
-        known: Option<Box<(String, Known)>>,
+        record: Option<Record>,
     },
     /// The node's `JOIN_PENDING` answer for this project filter.
     Pending(Option<String>),
@@ -227,6 +227,8 @@ impl Daemon {
                 let (payload, answer) = self.sign_out_self()?;
                 (vec![payload], answer, None)
             }
+            Request::LinkCode { project } => return self.link_code_send(project),
+            Request::ProjectShow(s) => return self.show_send(s),
             _ => return Err("not an onboarding request".into()),
         };
         let mut ids = Vec::new();
@@ -242,7 +244,7 @@ impl Daemon {
         Ok(Awaited::Receipts {
             ids,
             answer,
-            known: known.map(Box::new),
+            record: known.map(|(project, k)| Record::Project(project, Box::new(k))),
         })
     }
 }

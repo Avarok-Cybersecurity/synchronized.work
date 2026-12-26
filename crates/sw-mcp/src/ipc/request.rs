@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::shown::ShowIn;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockerIn {
@@ -146,6 +148,17 @@ pub enum Request {
         repo: String,
         on: bool,
     },
+    /// How far an announced agent is.
+    WorkProgress {
+        agent: String,
+        done: u32,
+        total: u32,
+    },
+    /// What `ProjectShow` would publish, and to whom; changes nothing.
+    ShowPreview(ShowIn),
+    ProjectShow(ShowIn),
+    /// Everything this Device publishes that the node can read.
+    ShowList,
     /// This Person's Devices.
     Devices,
     /// Sign one of them out for good: a name, `name#tag`, or its whole key.
@@ -185,6 +198,10 @@ pub enum Request {
         confirm: Vec<String>,
         remove: Vec<String>,
     },
+    /// A link code for the Citadel App, bound to `project` (10 minutes, one use).
+    LinkCode {
+        project: String,
+    },
     /// Say who owns a project this Device was joined to by another of this Person's.
     ProjectOwner {
         project: String,
@@ -204,6 +221,8 @@ impl Request {
                 | Self::JoinAnswer { .. }
                 | Self::ProjectMembers { .. }
                 | Self::DeviceSignOut { .. }
+                | Self::LinkCode { .. }
+                | Self::ProjectShow(_)
         )
     }
 }

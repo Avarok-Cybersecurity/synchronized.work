@@ -29,6 +29,8 @@ pub trait Host {
     /// Signs in through the terminal; answers with the account.
     fn sign_in(&mut self, t: &mut impl Terminal) -> impl Future<Output = Result<String, String>>;
     fn service_installed(&mut self) -> Result<bool, String>;
+    /// Whether the daemon that answers is another build than this one, as after an update.
+    fn runs_another_build(&mut self) -> impl Future<Output = bool>;
     /// Answers whether it runs now, or only from the next login on.
     fn install_service(&mut self) -> Result<bool, String>;
     /// Whether this user's services outlive their login; `None` where that is not a question.
@@ -83,7 +85,7 @@ pub async fn run(
         }
     }
     let mut undone = Vec::new();
-    if let Err(e) = service(t, host, assume_yes) {
+    if let Err(e) = service(t, host, assume_yes).await {
         t.say(&format!("Service: could not set it up: {e}"));
         undone.push("the service");
     }
@@ -106,9 +108,19 @@ pub async fn run(
     ))
 }
 
-fn service(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Result<(), String> {
+async fn service(
+    t: &mut impl Terminal,
+    host: &mut impl Host,
+    assume_yes: bool,
+) -> Result<(), String> {
     if host.service_installed()? {
-        t.say("Service: already set up, at every login.");
+        t.say(if !host.runs_another_build().await {
+            "Service: already set up, at every login."
+        } else if host.install_service()? {
+            "Service: restarted, to run this version."
+        } else {
+            "Service: runs this version from your next login on."
+        });
     } else if yes(t, assume_yes, "Service: run sw-mcp at every login?")? {
         t.say(if host.install_service()? {
             "Service: installed and running."

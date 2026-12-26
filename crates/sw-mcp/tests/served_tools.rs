@@ -23,6 +23,7 @@ fn every_composed_router_is_served() {
         "scratchpad_post",
         "project_create",
         "work_announce",
+        "work_progress",
         "device_list",
     ] {
         assert!(server.get_tool(name).is_some(), "{name} is not served");

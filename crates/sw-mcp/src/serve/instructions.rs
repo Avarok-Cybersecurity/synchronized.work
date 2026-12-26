@@ -11,7 +11,7 @@ doing and says whether you collide. If `collides` is true, settle it before edit
 user, or take other files or a branch of your own. To look without announcing, call work_check \
 or work_list.
 While you work: call work_announce again when the files, the branch or the goal change. It stays \
-valid while this session runs.
+valid while this session runs. If you follow a plan, call work_progress each time a step is done.
 When you finish, or stop to wait for something: call work_release.
 
 Notes: scratchpad_post without a project leaves a note for your user's own other devices; with a \

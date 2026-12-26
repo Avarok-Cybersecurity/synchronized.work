@@ -21,6 +21,12 @@ pub(super) fn load_projects(home: &crate::home::Home) -> Result<Projects, String
     }
 }
 
+/// What a request changes here once the node has stored its writes.
+pub(crate) enum Record {
+    Project(String, Box<Known>),
+    Shown(super::show::Change),
+}
+
 /// Somebody else's invite must not turn a project into theirs.
 pub(super) const OTHER_OWNER: &str =
     "this invite is for a project you know under another owner; do not use it";
@@ -78,7 +84,12 @@ impl Daemon {
                 .send(Reply::Error(format!("the node refused it: {why}")));
             return true;
         }
-        if let Awaited::Receipts { ids, answer, known } = &mut wait.awaited {
+        if let Awaited::Receipts {
+            ids,
+            answer,
+            record,
+        } = &mut wait.awaited
+        {
             ids.retain(|i| *i != id);
             if !ids.is_empty() {
                 self.onboard.insert(at, wait);
@@ -89,10 +100,21 @@ impl Daemon {
                 self.erase_self();
                 return true;
             }
-            let recorded = known.take().map_or(Ok(()), |known| {
-                let (project, k) = *known;
-                self.record_project(&project, k)
-            });
+            // A link code is bound to the session's latest subscription: had the asked-for
+            // project's SUBSCRIBE been refused, the node would name another one here.
+            if r.typ == 16 && answer["project"] != json!(r.project) {
+                let why = format!(
+                    "the node bound the code to {:?}, not to this project; are you a member of it?",
+                    r.project
+                );
+                let _ = wait.reply.send(Reply::Error(why));
+                return true;
+            }
+            let recorded = match record.take() {
+                Some(Record::Project(project, known)) => self.record_project(&project, *known),
+                Some(Record::Shown(change)) => self.record_shown(change),
+                None => Ok(()),
+            };
             let _ = wait.reply.send(match recorded {
                 Ok(()) => Reply::Ok(answer.take()),
                 Err(e) => Reply::Error(e),

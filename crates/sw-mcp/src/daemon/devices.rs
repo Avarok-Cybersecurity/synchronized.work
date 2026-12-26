@@ -12,6 +12,7 @@ use sw_protocol::payload::PadDirectory;
 use sw_protocol::payload::pad::pad_limits;
 
 use super::{Daemon, now_ms};
+use crate::VERSION;
 use crate::adapters::CitadelIdentity;
 use crate::pad::state::{EventKind, OwnDevice};
 
@@ -211,6 +212,8 @@ impl Daemon {
                     "fingerprint": words(key) })
             })
             .collect();
-        json!({ "id_fp": self.own_id(), "online": self.online, "devices": devices })
+        json!({
+            "id_fp": self.own_id(), "online": self.online, "devices": devices, "version": VERSION
+        })
     }
 }

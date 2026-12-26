@@ -79,6 +79,12 @@ impl Host for ThisMachine {
         crate::service::installed(self.home.root())
     }
 
+    async fn runs_another_build(&mut self) -> bool {
+        let asked = call_async(self.home.ipc().clone(), Request::Devices, 0).await;
+        // One that does not answer is starting or stopped, which the last step reports.
+        asked.is_ok_and(|v| v.get("version").and_then(Value::as_str) != Some(crate::VERSION))
+    }
+
     fn install_service(&mut self) -> Result<bool, String> {
         crate::service::install(self.home.root())
     }
