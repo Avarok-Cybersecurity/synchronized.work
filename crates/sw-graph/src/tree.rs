@@ -8,6 +8,13 @@ pub enum NodeKind {
     Progress,
 }
 
+impl NodeKind {
+    /// People and Agents are discs; everything else is a box.
+    pub fn is_round(self) -> bool {
+        matches!(self, Self::Person | Self::Agent)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeSpec {
     /// Stable across redraws (the point id); React Flow's node id.

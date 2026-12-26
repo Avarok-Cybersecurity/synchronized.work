@@ -65,11 +65,10 @@ fn tree(budget: HostCallBudget, n: u64, motion: Motion) -> (App<Counted>, Counte
     let m = Counted::default();
     let mut c = config();
     c.host_calls = budget;
-    let mut app = App::new(
-        ctx(granted(true, true), CanvasAbi::Cw5, motion),
-        c,
-        m.clone(),
-    );
+    let mut at = ctx(granted(true, true), CanvasAbi::Cw5, motion);
+    // Wide enough for the tree itself, not its outline: it is the tree that moves.
+    at.size.width = 2000.0;
+    let mut app = App::new(at, c, m.clone());
     app.start();
     app.handle(Input::LinkLoaded {
         record: Some(linked_to("p1")),

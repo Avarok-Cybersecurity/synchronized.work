@@ -94,6 +94,7 @@ pub fn config() -> AppConfig {
             label_min_px: 10.0,
             label_descent_em: 0.25,
             region_min: (24.0, 24.0),
+            card_pad: 5.0,
             scale_ratio: 0.9,
             scale_steps: 64,
         },

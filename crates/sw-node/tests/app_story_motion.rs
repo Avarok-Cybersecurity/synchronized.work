@@ -29,7 +29,9 @@ use sw_app_core::*;
 const MAX_GAP_MS: f64 = 50.0;
 /// The frame rates hosts drive the App at.
 const RATES: [f32; 2] = [60.0, 120.0];
-const PANES: [(f32, f32); 2] = [(1280.0, 800.0), (390.0, 844.0)];
+/// Each pane, and whether the story's tree fits it at full size: there the tree moves; the
+/// outline a narrower pane shows puts every row in its place at once.
+const PANES: [(f32, f32, bool); 2] = [(1280.0, 800.0, true), (390.0, 844.0, false)];
 /// Long enough for the spring to come to rest and the budget window to empty.
 const SETTLE_MS: f32 = 3000.0;
 
@@ -84,17 +86,22 @@ fn at_rest(p: &Paced, until_ms: f64) -> Vec<DrawCommand> {
 
 /// The movement from `from_ms` to rest: drawn often, every draw complete, and at rest the
 /// frame an unbounded host gets.
-fn check_movement(what: &str, p: &Paced, (from_ms, until_ms): (f64, f64), exact: &[DrawCommand]) {
+fn check_movement(
+    (what, moves): (&str, bool),
+    p: &Paced,
+    (from_ms, until_ms): (f64, f64),
+    exact: &[DrawCommand],
+) {
     let draws = motion::moving(&p.accepted, from_ms, until_ms);
     let mut problems = Vec::new();
-    if draws.len() < 2 {
+    if moves && draws.len() < 2 {
         problems.push(format!(
             "the movement was not drawn ({} draws)",
             draws.len()
         ));
     }
     let gap = motion::longest_gap(from_ms, draws);
-    if gap > MAX_GAP_MS {
+    if moves && gap > MAX_GAP_MS {
         problems.push(format!("{gap:.1} ms without a draw while the tree moved"));
     }
     let late: Vec<_> = motion::shown_after(p)
@@ -130,14 +137,14 @@ fn check_budget(what: &str, p: &Paced) {
 fn after_the_catch_up_the_movement_is_drawn_whole_and_often_within_budget() {
     let f = fixture();
     for rate in RATES {
-        for (width, height) in PANES {
+        for (width, height, moves) in PANES {
             let size = Size { width, height };
             let what = format!("{size:?} at {rate} fps");
             let dt_ms = 1000.0 / rate;
             let reference = played(&f, size, dt_ms, true);
             let exact = at_rest(&reference, phases(&f, &reference).1);
             let p = played(&f, size, dt_ms, false);
-            check_movement(&what, &p, phases(&f, &p), &exact);
+            check_movement((&what, moves), &p, phases(&f, &p), &exact);
             check_budget(&what, &p);
         }
     }
@@ -157,7 +164,7 @@ fn after_a_reload_the_catch_up_is_drawn_whole_and_often_within_budget() {
     let mut want = f.after_catch_up.clone();
     want.sort_unstable();
     for rate in RATES {
-        for (width, height) in PANES {
+        for (width, height, moves) in PANES {
             let size = Size { width, height };
             let what = format!("{size:?} at {rate} fps, reload");
             let dt_ms = 1000.0 / rate;
@@ -165,7 +172,7 @@ fn after_a_reload_the_catch_up_is_drawn_whole_and_often_within_budget() {
             let p = reloaded(&f, size, dt_ms, false);
             assert_eq!(p.app.screen(), &Screen::Live, "{what}");
             let caught_up = *p.delivered.last().unwrap();
-            check_movement(&what, &p, (caught_up, f64::INFINITY), &exact);
+            check_movement((&what, moves), &p, (caught_up, f64::INFINITY), &exact);
             check_budget(&what, &p);
             assert_eq!(
                 region_labels(p.drawn.as_ref().unwrap()),

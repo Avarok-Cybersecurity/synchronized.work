@@ -61,15 +61,15 @@ fn shown(app: &App<FixedAdvance>) -> Shown {
 #[test]
 fn a_tree_wider_than_the_pane_is_fitted_inside_it_at_every_size() {
     let fit = config().fit;
-    for (width, height) in PANES {
+    for ((width, height), n) in PANES.into_iter().flat_map(|p| [(p, 9), (p, 40)]) {
         let pane = Size { width, height };
-        let app = wide(CanvasAbi::Cw5, pane, 9);
+        let app = wide(CanvasAbi::Cw5, pane, n);
         let s = shown(&app);
         if let Err(e) = fit_checks::check(&s, pane, fit.region_min, fit.label_min_px) {
             panic!("{pane:?}: {e}");
         }
         let names: Vec<&str> = s.regions.iter().map(|(n, _)| n.as_str()).collect();
-        for title in titles(9) {
+        for title in titles(n) {
             assert!(
                 names.contains(&title.as_str()),
                 "{pane:?}: {title:?} is named in full"
@@ -79,12 +79,12 @@ fn a_tree_wider_than_the_pane_is_fitted_inside_it_at_every_size() {
 }
 
 #[test]
-fn at_a_phone_width_labels_are_cut_with_an_ellipsis_not_shrunk() {
+fn a_shrunk_tree_cuts_its_labels_with_an_ellipsis_and_keeps_their_size() {
     let app = wide(
         CanvasAbi::Cw5,
         Size {
             width: 390.0,
-            height: 844.0,
+            height: 250.0,
         },
         3,
     );
@@ -142,7 +142,7 @@ fn past_the_legible_scale_labels_are_hidden_and_regions_keep_the_names() {
         width: 390.0,
         height: 844.0,
     };
-    let s = shown(&wide(CanvasAbi::Cw5, pane, 9));
+    let s = shown(&wide(CanvasAbi::Cw5, pane, 40));
     assert!(
         s.labels.is_empty(),
         "no label row fits between the levels: {:?}",
@@ -153,6 +153,6 @@ fn past_the_legible_scale_labels_are_hidden_and_regions_keep_the_names() {
     assert!(
         s.regions
             .iter()
-            .any(|(n, _)| n == "Deliverable number 8 of the quarter")
+            .any(|(n, _)| n == "Deliverable number 39 of the quarter")
     );
 }

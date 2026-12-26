@@ -38,6 +38,8 @@ pub struct FitParams {
     /// Every node's hit region is at least this `(w, h)` in CSS px, grown about the node's
     /// centre and kept inside the pane.
     pub region_min: (f32, f32),
+    /// Between a box's edge and the text in it, and around a row of an outline.
+    pub card_pad: f32,
     /// One step of the fit scale, in `(0, 1)`.
     pub scale_ratio: f32,
     /// Steps taken at most; a tree that needs a smaller scale than `scale_ratio^scale_steps`

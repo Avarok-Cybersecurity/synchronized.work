@@ -12,6 +12,7 @@
 //! learns only what [`AppCtx`] holds (design §5.3); signatures and seals, when the composer
 //! gains them, are `sw-protocol`'s ML-DSA-65 / ML-KEM-1024.
 
+pub mod card;
 pub mod command;
 pub mod composer;
 pub mod copy;
@@ -24,6 +25,7 @@ mod machine;
 pub mod measure;
 pub mod notify;
 pub mod notify_retry;
+pub mod outline;
 pub mod pace;
 pub mod painter;
 pub mod refusal;

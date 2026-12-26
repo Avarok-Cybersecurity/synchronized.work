@@ -7,12 +7,14 @@
 use std::collections::BTreeMap;
 use sw_client::live::ProjectState;
 
-use sw_graph::{DrawOp, GraphError, Motion, NodeSpec, Pos, Tree, Tween, scene};
+use sw_graph::{DrawOp, GraphError, Motion, NodeKind, NodeSpec, Pos, Tree, Tween, scene};
 use sw_view::{ViewError, ViewGraph, points, tree_of, view_of};
 
+use crate::card;
 use crate::copy;
 use crate::ctx::{AppTheme, Size};
 use crate::fit::{self, Area, FitParams};
+use crate::outline;
 use crate::painter::TextMeasure;
 
 #[derive(Debug, Clone, Default)]
@@ -87,8 +89,9 @@ impl GraphView {
     }
 
     /// The tree's draw list fitted into `area` of a pane of `size` ([`crate::fit`]): node
-    /// shapes and edges through the transform, labels at their legible size and cut to their
-    /// node, every region at least the minimum size, inside the pane, named in full.
+    /// shapes and edges through the transform, a box's text in it ([`crate::card`]), a disc's
+    /// label under it at its legible size and cut to its node, every region at least the minimum size, inside the pane, named in full. A pane
+    /// the tree does not fit at full size shows an outline ([`crate::outline`]) if that fits.
     pub fn ops(
         &self,
         theme: &AppTheme,
@@ -110,28 +113,46 @@ impl GraphView {
             .collect();
         let view = fit::fit(&rest, area, theme.graph.label_size, params);
         let s = view.scale;
+        if s < 1.0
+            && let Some(ops) = outline::ops(graph, theme, area, params, text)
+        {
+            return Ok(ops);
+        }
+        let at: Vec<Pos> = tween.positions().iter().map(|p| view.at(*p)).collect();
+        let mut look = theme.graph;
+        look.label_size = view.label_px;
+        let boxed: BTreeMap<&str, Vec<DrawOp>> = graph
+            .nodes
+            .iter()
+            .zip(&at)
+            .filter(|(n, _)| view.labels && !NodeKind::from(n.kind).is_round())
+            .map(|(n, p)| {
+                let (w, h) = (n.w * s, n.h * s);
+                let style = (view.label_px, look.label, look.fill(n.kind.into()));
+                let rect = [p.x - w / 2.0, p.y - h / 2.0, w, h];
+                (n.id.as_str(), card::lines(n, rect, style, params, text))
+            })
+            .filter(|(_, lines)| !lines.is_empty())
+            .collect();
         let scaled = tree
             .nodes()
             .iter()
             .map(|n| NodeSpec {
                 size: (n.size.0 * s, n.size.1 * s),
-                label: view
-                    .labels
+                label: (view.labels && !boxed.contains_key(n.key.as_str()))
                     .then(|| fit::truncate(&n.label, n.size.0 * s, view.label_px, text))
                     .flatten()
                     .unwrap_or_default(),
                 ..n.clone()
             })
             .collect();
-        let at: Vec<Pos> = tween.positions().iter().map(|p| view.at(*p)).collect();
-        let mut look = theme.graph;
-        look.label_size = view.label_px;
         let full: BTreeMap<&str, &str> = tree
             .nodes()
             .iter()
             .map(|n| (n.key.as_str(), n.label.as_str()))
             .collect();
         let ops = scene(&Tree::new(scaled)?, &at, &look);
+        let texts = boxed.values().flatten().cloned();
         Ok(ops
             .into_iter()
             .filter_map(|op| match op {
@@ -159,6 +180,7 @@ impl GraphView {
                 }
                 other => Some(other),
             })
+            .chain(texts)
             .collect())
     }
 }
