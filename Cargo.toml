@@ -95,6 +95,32 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 
+# Every sign-in in a test hashes a password with Argon2 and signs with ML-DSA. Unoptimized, a few
+# tests at once took longer than they wait for each other.
+[profile.dev.package."rust-argon2"]
+opt-level = 3
+
+[profile.dev.package."blake2b_simd"]
+opt-level = 3
+
+[profile.dev.package."ml-dsa"]
+opt-level = 3
+
+[profile.dev.package."libcrux-ml-kem"]
+opt-level = 3
+
+[profile.dev.package."libcrux-sha3"]
+opt-level = 3
+
+[profile.dev.package."libcrux-intrinsics"]
+opt-level = 3
+
+[profile.dev.package."keccak@0.1.6"]
+opt-level = 3
+
+[profile.dev.package."keccak@0.2.2"]
+opt-level = 3
+
 [profile.release]
 opt-level = "z"
 lto = true
