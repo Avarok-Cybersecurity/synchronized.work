@@ -45,6 +45,7 @@ fn systemd_quotes_paths_and_restarts_the_daemon() {
 fn windows_uses_the_users_own_run_key() {
     let p = windows(Path::new(r"C:\b c\sw-mcp.exe"), Path::new(r"C:\h"));
     assert!(p.file.is_none());
+    assert!(!p.starts_now, "the Run key acts at the next sign-in only");
     let run = &p.install[0].args[7];
     assert_eq!(
         run,

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs sw-mcp, the synchronized.work MCP, from its latest GitHub release:
-#   curl -fsSL https://synchronized.work/install.sh | sh
+#   curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup
 # It downloads the archive for this machine, checks its SHA-256 and (when the GitHub CLI is
 # installed) its build attestation, puts sw-mcp in ~/.local/bin (or $SW_MCP_BIN_DIR), and
 # writes ~/.synchronized/config.toml if there is none yet. Nothing runs as root.
@@ -66,11 +66,15 @@ else
   echo "Wrote $home/config.toml (this machine is \"$slug\")"
 fi
 
+# The file a login shell reads: zsh, macOS's own, does not read ~/.profile.
+case "${SHELL:-}" in */zsh) profile="~/.zprofile" ;; *) profile="~/.profile" ;; esac
 case ":$PATH:" in
-  *":$dest:"*) ;;
-  *) echo "Add $dest to your PATH, e.g.: echo 'export PATH=\"$dest:\$PATH\"' >> ~/.profile" ;;
+  *":$dest:"*) setup="sw-mcp setup" ;;
+  *)
+    setup="$dest/sw-mcp setup"
+    echo "To type just sw-mcp from your next login on: echo 'export PATH=\"$dest:\$PATH\"' >> $profile"
+    ;;
 esac
-echo "Next, on every machine you use:"
-echo "  sw-mcp sign-in           open the link where you made your identity; type the code here"
-echo "  sw-mcp service install   keep it running, now and at every login"
-echo "  claude mcp add --scope user synchronized-work -- sw-mcp serve --channel"
+# It asks questions, and under `curl | sh` standard input is this script: so it is named here and
+# run by the rest of the documented line.
+echo "Next, unless it starts by itself now: $setup"

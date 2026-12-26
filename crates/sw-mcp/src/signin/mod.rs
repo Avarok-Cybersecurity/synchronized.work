@@ -1,18 +1,22 @@
 //! "Sign in with Citadel", MCP variant (owner decision D-B; `sign-in-with-citadel.md` §1, §3,
-//! §4). Pure: the verifier and state arrive from the caller's entropy, the clock as `now_s`.
+//! §4). Pure: the verifier arrives from the caller's entropy, the clock as `now_s`.
 //!
-//! 1. `start`: `challenge = SHA3-256(verifier)`; the link carries exactly `client`,
-//!    `challenge`, `state` and `return`, plus the three match words for the terminal.
+//! 1. `start`: `challenge = SHA3-256(verifier)`; the short link (§9) carries the challenge and this
+//!    machine's name, plus the three match words for the terminal.
 //! 2. The person signs in on work.avarok.net and is shown a one-time code `XXXX-XXXX`.
 //! 3. `complete_request`: `{v, client, code, verifier, device}` for `/sign-in/complete`.
 //! 4. `accept`: the response's assertion must be the pinned issuer's, for `sw-mcp`, answering
 //!    this challenge, unexpired, and naming this Device's signing key.
 
+mod attempt;
+mod code;
 mod device;
 mod flow;
 mod http;
 
-pub use device::{complete_here, sign_in_of};
+pub use attempt::{LINKS, Next, TRIES_PER_LINK, after_refusal};
+pub use code::{CODE_ALPHABET, CodeError, normalize_code};
+pub use device::{SignedIn, complete_here, sign_in_of};
 pub use flow::{
     IssuerPort, IssuerReply, SignInError, complete_sign_in, issuer_key, load_assertion, pin_issuer,
 };
@@ -26,14 +30,11 @@ use zeroize::Zeroizing;
 
 /// This client's id in the issuer's allowlist; also the assertion's audience.
 pub const CLIENT: &str = "sw-mcp";
-/// The code alphabet: 32 symbols, no `I L O U` (contract §4).
-pub const CODE_ALPHABET: &str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /// A sign-in in progress. The verifier lives only here, in memory.
 pub struct PendingSignIn {
     verifier: Zeroizing<[u8; 32]>,
     pub challenge: [u8; 32],
-    pub state: [u8; 16],
 }
 
 impl std::fmt::Debug for PendingSignIn {
@@ -51,68 +52,23 @@ pub struct SignInLink {
     pub match_words: [&'static str; 3],
 }
 
-/// RFC 3986 unreserved characters pass; everything else is percent-encoded.
-fn percent_encode(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                (b as char).to_string()
-            }
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-/// The only return the allowlist lists for `sw-mcp`: the issuer's code page (contract §2).
-pub fn return_url(issuer: &str) -> String {
-    format!("https://{issuer}/sign-in/code")
-}
-
-pub fn start(verifier: [u8; 32], state: [u8; 16], issuer: &str) -> (PendingSignIn, SignInLink) {
+/// The short link (contract §9): the challenge, and `machine`, this Device's name, for the page to
+/// show. It holds no secret, and as a fragment it reaches no server.
+pub fn start(verifier: [u8; 32], issuer: &str, machine: &str) -> (PendingSignIn, SignInLink) {
     let challenge = sha3_256(&verifier);
     let url = format!(
-        "https://{issuer}/sign-in?client={CLIENT}&challenge={}&state={}&return={}",
-        BASE64URL_NOPAD.encode(&challenge),
-        BASE64URL_NOPAD.encode(&state),
-        percent_encode(&return_url(issuer)),
+        "https://{issuer}/s#{}.{machine}",
+        BASE64URL_NOPAD.encode(&challenge)
     );
     let pending = PendingSignIn {
         verifier: Zeroizing::new(verifier),
         challenge,
-        state,
     };
     let link = SignInLink {
         url,
         match_words: match_phrase(&challenge),
     };
     (pending, link)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CodeError {
-    Length,
-    /// A symbol outside the alphabet (`I`, `L`, `O`, `U`, punctuation, …).
-    Symbol(char),
-}
-
-/// Accepts what a person pastes: case-insensitive, dash optional, surrounding space ignored.
-/// Answers the wire form, `XXXX-XXXX`.
-pub fn normalize_code(input: &str) -> Result<String, CodeError> {
-    let mut symbols = String::with_capacity(8);
-    for (i, c) in input.trim().chars().enumerate() {
-        if c == '-' && i == 4 && symbols.len() == 4 {
-            continue;
-        }
-        let up = c.to_ascii_uppercase();
-        if !CODE_ALPHABET.contains(up) {
-            return Err(CodeError::Symbol(c));
-        }
-        symbols.push(up);
-    }
-    if symbols.len() != 8 {
-        return Err(CodeError::Length);
-    }
-    Ok(format!("{}-{}", &symbols[..4], &symbols[4..]))
 }
 
 /// `SignInCompleteRequest` (schema): exactly these five members.

@@ -1,33 +1,29 @@
 const STEPS = [
   {
-    title: 'Install sw-mcp',
-    code: 'curl -fsSL https://synchronized.work/install.sh | sh',
+    title: 'Set each machine up',
+    code: 'curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup',
     note: (
       <>
         macOS and Linux, arm64 or x64. On Windows, in PowerShell:{' '}
-        <code>irm https://synchronized.work/install.ps1 | iex</code>
+        <code>irm https://synchronized.work/install.ps1 | iex</code>, then <code>sw-mcp setup</code>.
       </>
     ),
   },
   {
-    title: 'Sign this machine in',
-    code: 'sw-mcp sign-in',
+    title: 'Sign in once per machine',
+    code: 'sw-mcp setup',
     note: (
       <>
-        Open the link where you created your Citadel identity, compare the three words, and type the code into the
-        terminal. Servers without a browser work the same way.
+        The line above runs this for you; run it again whenever you like. It signs in, keeps itself running at every
+        login and adds itself to Claude Code, asking before each. Open its link where you created your Citadel identity, compare the three words, and type the code into the terminal:
+        servers without a browser work the same way.
       </>
     ),
   },
   {
-    title: 'Start it at login',
-    code: 'sw-mcp service install',
-    note: <>Optional. Without it, keep <code>sw-mcp daemon</code> running yourself.</>,
-  },
-  {
-    title: 'Give your agent the tools',
-    code: 'claude mcp add --scope user synchronized-work -- sw-mcp serve --channel',
-    note: <>Any MCP client works; this is Claude Code. Repeat the four steps on each of your machines.</>,
+    title: 'Or add it to another agent',
+    code: 'sw-mcp serve',
+    note: <>Any MCP client works. The daemon must be running, as setup leaves it.</>,
   },
 ];
 

@@ -55,8 +55,19 @@ enum Command {
     },
     /// Remove trusted Controllers whose kid starts with this prefix (8+ hex characters).
     Revoke { kid_prefix: String },
+    /// Everything a new machine needs: sign in, keep the daemon running, add it to Claude Code,
+    /// and list your machines. Run it again whenever you like: it does only what is missing.
+    Setup {
+        /// Accept every offer without asking (the sign-in still asks for its code).
+        #[arg(long)]
+        yes: bool,
+    },
     /// Sign this machine in with your Citadel identity (work.avarok.net), in the browser.
-    SignIn,
+    SignIn {
+        /// Print the result as JSON on standard output, and everything else on standard error.
+        #[arg(long)]
+        json: bool,
+    },
     /// What you and everyone else is working on.
     Work {
         #[command(subcommand)]
@@ -102,6 +113,7 @@ fn load(home: &Home) -> Result<Config, ExitCode> {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    let explicit_home = args.home.is_some();
     let home = match Home::locate(args.home) {
         Ok(h) => h,
         Err(e) => {
@@ -141,7 +153,10 @@ fn main() -> ExitCode {
         Command::Gate { cmd } => sw_mcp::cli::gate(&home, cmd),
         Command::Trust { cmd } => sw_mcp::cli::trust(&home, &config, cmd),
         Command::Revoke { kid_prefix } => sw_mcp::cli::revoke(&home, &kid_prefix),
-        Command::SignIn => run_async(sw_mcp::cli_onboard::sign_in(home, config)),
+        Command::Setup { yes } => {
+            run_async(sw_mcp::setup_host::setup(home, config, explicit_home, yes))
+        }
+        Command::SignIn { json } => run_async(sw_mcp::cli_sign_in::sign_in(home, config, json)),
         Command::Service { cmd } => sw_mcp::service::run(home.root(), &cmd),
         Command::Work { cmd } => sw_mcp::cli_work::work(&home, cmd),
         Command::Device { cmd } => sw_mcp::cli_work::device(&home, cmd),
