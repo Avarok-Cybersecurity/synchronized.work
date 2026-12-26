@@ -1,21 +1,21 @@
 const STEPS = [
   {
-    title: 'Install sw-mcp',
-    code: 'curl -fsSL https://synchronized.work/install.sh | sh',
+    title: 'Set each machine up',
+    code: 'curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup',
     note: (
       <>
         macOS and Linux, arm64 or x64. On Windows, in PowerShell:{' '}
-        <code>irm https://synchronized.work/install.ps1 | iex</code>
+        <code>irm https://synchronized.work/install.ps1 | iex</code>, then <code>sw-mcp setup</code>.
       </>
     ),
   },
   {
-    title: 'Set this machine up',
+    title: 'Sign in once per machine',
     code: 'sw-mcp setup',
     note: (
       <>
-        It signs in, keeps itself running at every login and adds itself to Claude Code, asking before each. Open its
-        link where you created your Citadel identity, compare the three words, and type the code into the terminal:
+        The line above runs this for you; run it again whenever you like. It signs in, keeps itself running at every
+        login and adds itself to Claude Code, asking before each. Open its link where you created your Citadel identity, compare the three words, and type the code into the terminal:
         servers without a browser work the same way.
       </>
     ),
@@ -23,7 +23,7 @@ const STEPS = [
   {
     title: 'Or add it to another agent',
     code: 'sw-mcp serve',
-    note: <>Any MCP client works. Repeat the first two steps on each of your machines.</>,
+    note: <>Any MCP client works. The daemon must be running, as setup leaves it.</>,
   },
 ];
 

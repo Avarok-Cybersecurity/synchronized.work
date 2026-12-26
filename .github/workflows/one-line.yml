@@ -1,0 +1,44 @@
+# The documented setup line, typed unchanged into a real tmux (tools/one-line-e2e.sh). `stand-ins`
+# proves the archive a release run just built, before it is published; `live` the published one.
+name: one-line
+
+on:
+  workflow_call:
+    inputs:
+      mode: { type: string, required: true }
+      version: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      mode: { type: choice, options: [live], required: true }
+      version: { type: string, required: true, description: "the released version, as 0.3.1" }
+
+permissions:
+  contents: read
+
+jobs:
+  tmux:
+    name: ${{ inputs.mode }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.mode == 'live' && '["ubuntu-24.04-arm", "macos-15"]' || '["ubuntu-24.04-arm"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tmux nginx
+      - if: runner.os == 'macOS'
+        run: brew install tmux
+      - if: inputs.mode == 'stand-ins'
+        run: rustup toolchain install
+      - if: inputs.mode == 'stand-ins'
+        uses: actions/download-artifact@v4
+        with:
+          name: sw-mcp-linux-arm64.tar.gz
+          path: dist
+      - name: Type the line
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+        run: tools/one-line-e2e.sh "$MODE" "$VERSION" "$PWD/dist"

@@ -1,5 +1,7 @@
 //! The machine `sw-mcp setup` works on: the platform's service tools, `claude`, and the daemon.
 
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio as Pipe};
 use std::time::Duration;
 
@@ -21,7 +23,7 @@ struct ThisMachine {
     explicit_home: bool,
 }
 
-fn quiet(program: &str, args: &[String]) -> std::io::Result<Output> {
+fn quiet(program: impl AsRef<OsStr>, args: &[String]) -> std::io::Result<Output> {
     Command::new(program)
         .args(args)
         .stdin(Pipe::null())
@@ -33,6 +35,12 @@ fn strings(args: &[&str]) -> Vec<String> {
 }
 
 impl ThisMachine {
+    fn claude() -> Option<PathBuf> {
+        let home = std::env::home_dir();
+        let path = std::env::var_os("PATH");
+        crate::programs::claude(path.as_deref(), home.as_deref(), Path::is_file)
+    }
+
     /// `claude mcp add ...` for this binary by its full path, so that it works whatever `PATH` a
     /// session has.
     fn claude_args(&self) -> Result<Vec<String>, String> {
@@ -98,7 +106,10 @@ impl Host for ThisMachine {
     }
 
     fn claude_code(&mut self) -> ClaudeCode {
-        match quiet("claude", &strings(&["mcp", "get", MCP_NAME])) {
+        let Some(claude) = Self::claude() else {
+            return ClaudeCode::Missing;
+        };
+        match quiet(claude, &strings(&["mcp", "get", MCP_NAME])) {
             Err(_) => ClaudeCode::Missing,
             Ok(out) if out.status.success() => ClaudeCode::Added,
             Ok(_) => ClaudeCode::NotAdded,
@@ -106,7 +117,8 @@ impl Host for ThisMachine {
     }
 
     fn add_to_claude_code(&mut self) -> Result<(), String> {
-        let out = quiet("claude", &self.claude_args()?).map_err(|e| e.to_string())?;
+        let claude = Self::claude().ok_or("there is no `claude` command here")?;
+        let out = quiet(claude, &self.claude_args()?).map_err(|e| e.to_string())?;
         if out.status.success() {
             return Ok(());
         }
@@ -121,7 +133,12 @@ impl Host for ThisMachine {
         match self.claude_args() {
             Ok(args) => {
                 let args: Vec<String> = args.into_iter().map(quoted).collect();
-                format!("claude {}", args.join(" "))
+                let claude = Self::claude().unwrap_or_else(|| "claude".into());
+                format!(
+                    "{} {}",
+                    quoted(claude.display().to_string()),
+                    args.join(" ")
+                )
             }
             Err(e) => e,
         }

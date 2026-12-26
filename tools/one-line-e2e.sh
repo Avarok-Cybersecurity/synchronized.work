@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Types the documented setup line, unchanged, into a real tmux as a person on a machine with no
+# screen, in a shell whose PATH lacks ~/.local/bin and that names no service manager:
+#   curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup
+#   tools/one-line-e2e.sh stand-ins <version> <dist>   Linux. Before a release: the three public
+#       names lead to this checkout's install.sh, the archives in <dist>, the production node and
+#       a test issuer; signs in and finishes, with systemd and Claude Code as they really are
+#   tools/one-line-e2e.sh live <version>   Linux or macOS. After it: the real names, up to the
+#       link and the refusal of a code nobody was given
+# On Linux it makes a user `claude` with the home /workspace: for a throwaway machine only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ "${GITHUB_ACTIONS:-}" = true ] || { echo "this changes the machine: run it on a CI runner" >&2; exit 2; }
+mode=$1 version=$2 dist=${3:-}
+line='curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup'
+work="$(mktemp -d)"
+serving=
+finish() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "--- the screen"; screen || true
+    [ ! -f "$work/serve.log" ] || { echo "--- the stand-ins"; tail -60 "$work/serve.log"; }
+    [ ! -f /var/log/nginx/error.log ] || sudo tail -20 /var/log/nginx/error.log
+  fi
+  [ -z "$serving" ] || kill "$serving" 2>/dev/null || true
+  [ ! -f "$work/hosts" ] || sudo cp "$work/hosts" /etc/hosts
+}
+trap finish EXIT
+
+if [ "$(uname -s)" = Linux ]; then
+  user=claude home=/workspace
+  sudo useradd --create-home --home-dir "$home" --shell /bin/bash "$user"
+  sudo loginctl enable-linger "$user"
+  as() { sudo -u "$user" env -i HOME="$home" USER="$user" SHELL=/bin/bash LANG=C.UTF-8 TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin "$@"; }
+else
+  user="$(id -un)" home="$work/home"
+  mkdir -p "$home"
+  as() { env -i HOME="$home" USER="$user" SHELL=/bin/zsh LANG=en_US.UTF-8 TERM=xterm-256color PATH="$(dirname "$(command -v tmux)"):/usr/bin:/bin" "$@"; }
+fi
+tm() { as tmux -L one-line "$@"; }
+screen() { tm capture-pane -p -J -S -; }
+type_line() { tm send-keys -l "$1"; tm send-keys Enter; }
+# Waits until the last words on the screen are $1.
+until_asked() {
+  for _ in $(seq 180); do
+    if screen | grep -v '^ *$' | tail -1 | grep -qF -- "$1"; then return; fi
+    sleep 1
+  done
+  echo "::error::never saw: $1"; exit 1
+}
+must() { grep -qF -- "$1" <<<"$2" || { echo "::error::missing: $1"; echo "$2"; exit 1; }; }
+
+if [ "$mode" = stand-ins ]; then
+  as bash -c 'cd && curl -fsSL https://claude.ai/install.sh | bash'
+  as test -x "$home/.local/bin/claude"
+  cargo test --locked -p sw-mcp --test one_line_stand_ins --no-run
+  ONE_LINE_PORTS="$work/ports" cargo test --locked -p sw-mcp --test one_line_stand_ins -- --ignored --nocapture > "$work/serve.log" 2>&1 &
+  serving=$!
+  for _ in $(seq 120); do [ -s "$work/ports" ] && break; sleep 1; done
+  read -r node issuer < "$work/ports"
+  sudo mkdir -p /srv/one-line
+  sudo cp site/public/install.sh "$dist"/sw-mcp-linux-* /srv/one-line/
+  sudo tools/one-line-web.sh "$node" "$issuer"
+  cp /etc/hosts "$work/hosts"
+  echo "127.0.0.1 synchronized.work github.com work.avarok.net" | sudo tee -a /etc/hosts >/dev/null
+fi
+
+cd /
+tm -f /dev/null new-session -d -x 80 -y 45 "$([ "$user" = claude ] && echo 'bash --norc --noprofile' || echo 'zsh -f')"
+# Controls: nothing of the person's own is on PATH, and no service manager is named.
+type_line 'cd; command -v sw-mcp claude; echo "found: $? runtime: ${XDG_RUNTIME_DIR:-none}"'
+sleep 3
+must 'found: 1 runtime: none' "$(screen)"
+
+type_line "$line"
+until_asked 'Code:'
+seen="$(screen)"
+must "Installed $home/.local/bin/sw-mcp (sw-mcp $version)" "$seen"
+grep -qE '^https://work\.avarok\.net/s#[A-Za-z0-9_-]{43}\.[a-z0-9-]+$' <<<"$(sed 's/ *$//' <<<"$seen")" || { echo "::error::no link on a line of its own"; exit 1; }
+type_line 'K7QM-2XRB'
+for _ in $(seq 60); do screen | grep -qF 'does not know that code' && break; sleep 1; done
+must 'does not know that code' "$(screen)"
+if [ "$mode" = live ]; then
+  curl -fsS -o /dev/null https://work.avarok.net/s
+  tm send-keys C-c
+  screen
+  exit
+fi
+
+until_asked 'Code:'
+type_line 'K7QM-2XRA'
+until_asked 'at every login? [Y/n]'
+tm send-keys Enter
+until_asked 'to all your sessions? [Y/n]'
+tm send-keys Enter
+for _ in $(seq 120); do screen | grep -qE 'This machine is ready|not finished' && break; sleep 1; done
+screen
+seen="$(screen)"
+must 'Sign-in: done now' "$seen"
+must 'Service: installed and running.' "$seen"
+must 'Claude Code: added.' "$seen"
+must '(this one)' "$seen"
+must 'This machine is ready' "$seen"
+known="$(as "$home/.local/bin/claude" mcp get synchronized-work)"
+echo "$known"
+must "$home/.local/bin/sw-mcp" "$known"
+must 'Connected' "$known"
+as env XDG_RUNTIME_DIR="/run/user/$(id -u "$user")" systemctl --user is-active work.synchronized.sw-mcp.service
+
+# The same line again installs over the running one and asks nothing.
+type_line 'clear'; sleep 1; tm clear-history
+type_line "$line"
+for _ in $(seq 120); do screen | grep -qF 'This machine is ready' && break; sleep 1; done
+seen="$(screen)"
+echo "$seen"
+must 'This machine is ready' "$seen"
+if grep -qF '[Y/n]' <<<"$seen"; then echo "::error::asked again"; exit 1; fi
