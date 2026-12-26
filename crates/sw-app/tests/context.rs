@@ -163,13 +163,15 @@ fn every_scope_and_grant_maps_to_its_namesake() {
 }
 
 #[test]
-fn the_view_params_are_the_sites() {
+fn the_view_params_are_the_sites_but_for_a_sessions_box() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../site/src/view/params.json"
     );
-    let site: sw_view::ViewParams =
+    let mut site: sw_view::ViewParams =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // A session's box, which the site draws as two points (`tests/card.rs` holds its size).
+    site.sizes.progress = config::VIEW.sizes.progress;
     assert_eq!(config::VIEW, site);
 }
 

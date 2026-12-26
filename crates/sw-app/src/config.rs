@@ -82,7 +82,8 @@ pub const FIT: FitParams = FitParams {
 };
 
 /// The tree's sizes and gaps: the site's (`site/src/view/params.json`, which a test compares
-/// with these), so the App and the site lay the tree out alike.
+/// with these), so the App and the site lay the tree out alike; except a session's box, which
+/// here also holds the Agent and how far it got in [`FIT`]'s `lead_px`.
 pub const VIEW: ViewParams = ViewParams {
     node_gap: 24.0,
     level_gap: 120.0,
@@ -91,7 +92,7 @@ pub const VIEW: ViewParams = ViewParams {
         task: (220.0, 72.0),
         person: (180.0, 64.0),
         agent: (180.0, 64.0),
-        progress: (200.0, 64.0),
+        progress: (240.0, 76.0),
     },
 };
 
