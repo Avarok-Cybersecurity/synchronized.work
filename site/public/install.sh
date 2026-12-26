@@ -7,6 +7,15 @@
 # The asset names are the ones .github/workflows/release.yml publishes.
 set -eu
 
+# A link that goes quiet is given up after 30 seconds instead of waited on for ever.
+fetch() {
+  curl -fsSL --connect-timeout 30 --speed-limit 1 --speed-time 30 -o "$tmp/$1" "$base/$1" && return
+  echo "Could not download $1. Nothing was installed; run the same line again." >&2
+  exit 1
+}
+
+# Called on the last line, so that a script cut short by a dropped link runs nothing.
+install() {
 repo="Avarok-Cybersecurity/synchronized.work"
 base="https://github.com/$repo/releases/latest/download"
 
@@ -28,8 +37,8 @@ esac
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 echo "Downloading $asset"
-curl -fsSL -o "$tmp/$asset" "$base/$asset"
-curl -fsSL -o "$tmp/$asset.sha256" "$base/$asset.sha256"
+fetch "$asset"
+fetch "$asset.sha256"
 
 if command -v shasum >/dev/null 2>&1; then
   (cd "$tmp" && shasum -a 256 -c "$asset.sha256")
@@ -78,3 +87,6 @@ esac
 # It asks questions, and under `curl | sh` standard input is this script: so it is named here and
 # run by the rest of the documented line.
 echo "Next, unless it starts by itself now: $setup"
+}
+
+install
