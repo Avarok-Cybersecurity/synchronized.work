@@ -24,12 +24,14 @@ fn lane(v: &Value) -> Option<&str> {
     shown["lane"].as_str()
 }
 
-/// Runs it, again while the daemon has only just started and is not connected yet.
+/// Runs it, again while the daemon has only just started: not listening, or not connected yet.
 async fn cli(machine: &Machine, args: Vec<String>) -> (Option<i32>, Value) {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     for _ in 0..60 {
         let (code, said) = machine.cli(&args).await;
-        if code == Some(0) || !said.to_string().contains("try again shortly") {
+        let text = said.to_string();
+        let starting = ["try again shortly", "is not running"];
+        if code == Some(0) || !starting.iter().any(|s| text.contains(s)) {
             return (code, said);
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
