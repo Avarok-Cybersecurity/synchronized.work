@@ -192,11 +192,11 @@ jobs:
   one-line:
     needs: [version, build]
     uses: ./.github/workflows/one-line.yml
-    with: { mode: stand-ins, version: "${{ needs.version.outputs.version }}" }
+    with: { live: false, version: "${{ needs.version.outputs.version }}" }
   live:
     needs: [version, publish]
     uses: ./.github/workflows/one-line.yml
-    with: { mode: live, version: "${{ needs.version.outputs.version }}" }
+    with: { live: true, version: "${{ needs.version.outputs.version }}" }
 
   publish:
     name: Publish ${{ needs.version.outputs.tag }}

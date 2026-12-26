@@ -2,11 +2,12 @@
 # Types the documented setup line, unchanged, into a real tmux as a person on a machine with no
 # screen, in a shell whose PATH lacks ~/.local/bin and that names no service manager:
 #   curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup
-#   tools/one-line-e2e.sh stand-ins <version> <dist>   Linux. Before a release: the three public
-#       names lead to this checkout's install.sh, the archives in <dist>, the production node and
-#       a test issuer; signs in and finishes, with systemd and Claude Code as they really are
-#   tools/one-line-e2e.sh live <version>   Linux or macOS. After it: the real names, up to the
-#       link and the refusal of a code nobody was given
+#   archive <version> <dist>  Linux. Before a release: the installer of this checkout and the
+#       archive in <dist>, up to the link and the real issuer's refusal of a code nobody was given
+#   stand-ins <version>       Linux. The whole of it, with systemd and Claude Code as they really
+#       are, the production node and a test issuer. sw-mcp accepts only the web roots built into
+#       it, so this one is built from this checkout with one more: this machine's
+#   live <version>            Linux or macOS. After a release: as `archive`, on what is published
 # On Linux it makes a user `claude` with the home /workspace: for a throwaway machine only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -50,7 +51,13 @@ until_asked() {
 }
 must() { grep -qF -- "$1" <<<"$2" || { echo "::error::missing: $1"; echo "$2"; exit 1; }; }
 
+node=9 issuer=9 names="synchronized.work github.com"
 if [ "$mode" = stand-ins ]; then
+  names="$names work.avarok.net" dist="$work/dist" asset="sw-mcp-linux-$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo x64).tar.gz"
+  cargo build --locked -p sw-mcp --features reqwest/rustls-tls-native-roots
+  mkdir -p "$dist"
+  tar -czf "$dist/$asset" -C "$PWD/target/debug" sw-mcp -C "$PWD/release" config.toml
+  (cd "$dist" && sha256sum "$asset" > "$asset.sha256")
   as bash -c 'cd && curl -fsSL https://claude.ai/install.sh | bash'
   as test -x "$home/.local/bin/claude"
   cargo test --locked -p sw-mcp --test one_line_stand_ins --no-run
@@ -58,11 +65,13 @@ if [ "$mode" = stand-ins ]; then
   serving=$!
   for _ in $(seq 120); do [ -s "$work/ports" ] && break; sleep 1; done
   read -r node issuer < "$work/ports"
+fi
+if [ "$mode" != live ]; then
   sudo mkdir -p /srv/one-line
   sudo cp site/public/install.sh "$dist"/sw-mcp-linux-* /srv/one-line/
   sudo tools/one-line-web.sh "$node" "$issuer"
   cp /etc/hosts "$work/hosts"
-  echo "127.0.0.1 synchronized.work github.com work.avarok.net" | sudo tee -a /etc/hosts >/dev/null
+  echo "127.0.0.1 $names" | sudo tee -a /etc/hosts >/dev/null
 fi
 
 cd /
@@ -80,8 +89,8 @@ grep -qE '^https://work\.avarok\.net/s#[A-Za-z0-9_-]{43}\.[a-z0-9-]+$' <<<"$(sed
 type_line 'K7QM-2XRB'
 for _ in $(seq 60); do screen | grep -qF 'does not know that code' && break; sleep 1; done
 must 'does not know that code' "$(screen)"
-if [ "$mode" = live ]; then
-  curl -fsS -o /dev/null https://work.avarok.net/s
+if [ "$mode" != stand-ins ]; then
+  [ "$mode" = archive ] || curl -fsS -o /dev/null https://work.avarok.net/s
   tm send-keys C-c
   screen
   exit
