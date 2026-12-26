@@ -112,8 +112,11 @@ must '(this one)' "$seen"
 must 'This machine is ready' "$seen"
 known="$(as "$home/.local/bin/claude" mcp get synchronized-work)"
 echo "$known"
-must "$home/.local/bin/sw-mcp" "$known"
-must 'Connected' "$known"
+must "Command: $home/.local/bin/sw-mcp" "$known"
+must 'Args: serve --channel' "$known"
+# Claude Code starts no server in a folder nobody trusted yet, so what it was given is started here.
+hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"one-line","version":"1"}}}'
+must '"serverInfo"' "$({ echo "$hello"; sleep 5; } | as "$home/.local/bin/sw-mcp" serve --channel)"
 as env XDG_RUNTIME_DIR="/run/user/$(id -u "$user")" systemctl --user is-active work.synchronized.sw-mcp.service
 
 # The same line again installs over the running one and asks nothing.

@@ -35,4 +35,11 @@ server {
   location / { proxy_pass http://127.0.0.1:$issuer; }
 }
 EOF
-nginx -t && systemctl restart nginx
+nginx -t
+systemctl stop nginx
+for _ in $(seq 60); do
+  holder="$(ss -Hltnp 'sport = :443')"
+  [ -n "$holder" ] || break
+  echo "port 443 is held by: $holder"; sleep 2
+done
+systemctl start nginx
