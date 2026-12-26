@@ -46,7 +46,7 @@ pub fn ops(
     let h = [two, height(1.0)].into_iter().find(|h| fits(*h))?;
     // A mark is as wide as a line is high, and text starts one mark further in.
     let mark = px;
-    let rows = rows(graph, area, mark + p.card_pad);
+    let rows = rows(graph, area, mark + p.card_pad / 2.0);
     let mid = |i: usize| area.y + (i as f32 + 0.5) * h;
     let mut out = vec![DrawOp::Clear {
         color: theme.graph.background,
