@@ -13,6 +13,7 @@ struct Bench {
     account: Option<String>,
     service: bool,
     service_fails: bool,
+    another_build: bool,
     /// Installing the service also starts it.
     starts_now: bool,
     lingers: Option<bool>,
@@ -33,6 +34,7 @@ fn fresh() -> Bench {
         account: None,
         service: false,
         service_fails: false,
+        another_build: false,
         starts_now: true,
         lingers: Some(false),
         claude: ClaudeCode::NotAdded,
@@ -56,6 +58,9 @@ impl Host for Bench {
     }
     fn service_installed(&mut self) -> Result<bool, String> {
         Ok(self.service)
+    }
+    async fn runs_another_build(&mut self) -> bool {
+        self.another_build
     }
     fn install_service(&mut self) -> Result<bool, String> {
         if self.service_fails {
@@ -181,4 +186,20 @@ async fn a_machine_with_no_claude_and_no_linger_question_is_ready_too() {
     run(&mut t, &mut host, false).await.unwrap();
     assert_eq!(host.did, ["sign in", "service"]);
     assert!(t.said.contains("claude mcp add ..."));
+}
+
+#[tokio::test]
+async fn after_an_update_the_service_is_restarted_without_a_question() {
+    let mut host = Bench {
+        account: Some("3for-j6ft".into()),
+        service: true,
+        another_build: true,
+        lingers: Some(true),
+        claude: ClaudeCode::Added,
+        ..fresh()
+    };
+    let mut t = Typed::person(&[]);
+    run(&mut t, &mut host, false).await.unwrap();
+    assert_eq!(host.did, ["service"]);
+    assert!(t.said.contains("Service: restarted, to run this version."));
 }

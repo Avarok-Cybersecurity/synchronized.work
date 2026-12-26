@@ -38,6 +38,7 @@ else
   mkdir -p "$home"
   as() { env -i HOME="$home" USER="$user" SHELL=/bin/zsh LANG=en_US.UTF-8 TERM=xterm-256color PATH="$(dirname "$(command -v tmux)"):/usr/bin:/bin" "$@"; }
 fi
+user_systemctl() { as env XDG_RUNTIME_DIR="/run/user/$(id -u "$user")" systemctl --user "$@"; }
 tm() { as tmux -L one-line "$@"; }
 screen() { tm capture-pane -p -J -S -; }
 type_line() { tm send-keys -l "$1"; tm send-keys Enter; }
@@ -54,6 +55,8 @@ must() { grep -qF -- "$1" <<<"$2" || { echo "::error::missing: $1"; echo "$2"; e
 node=9 issuer=9 names="synchronized.work github.com"
 if [ "$mode" = stand-ins ]; then
   names="$names work.avarok.net" dist="$work/dist" asset="sw-mcp-linux-$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo x64).tar.gz"
+  # The published release, for the update at the end, while its address still leads there.
+  curl -fsSL "https://github.com/Avarok-Cybersecurity/synchronized.work/releases/latest/download/$asset" | tar -xz -C "$work" ./sw-mcp
   cargo build --locked -p sw-mcp --features reqwest/rustls-tls-native-roots
   mkdir -p "$dist"
   tar -czf "$dist/$asset" -C "$PWD/target/debug" sw-mcp -C "$PWD/release" config.toml
@@ -117,13 +120,22 @@ must 'Args: serve --channel' "$known"
 # Claude Code starts no server in a folder nobody trusted yet, so what it was given is started here.
 hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"one-line","version":"1"}}}'
 must '"serverInfo"' "$({ echo "$hello"; sleep 5; } | as "$home/.local/bin/sw-mcp" serve --channel)"
-as env XDG_RUNTIME_DIR="/run/user/$(id -u "$user")" systemctl --user is-active work.synchronized.sw-mcp.service
+user_systemctl is-active work.synchronized.sw-mcp.service
 
-# The same line again installs over the running one and asks nothing.
+# The same line again, on a machine that runs the published release, updates it: it asks nothing,
+# and the daemon that answers is the new one.
+before="$("$work/sw-mcp" --version)"
+sudo install -o "$user" -g "$user" -m 0755 "$work/sw-mcp" "$home/.local/bin/sw-mcp"
+user_systemctl restart work.synchronized.sw-mcp.service
+wanted='Service: restarted, to run this version.'
+[ "$before" != "sw-mcp $version" ] || wanted='Service: already set up, at every login.'
+for _ in $(seq 60); do as "$home/.local/bin/sw-mcp" device list | grep -q '"online": *true' && break; sleep 1; done
 type_line 'clear'; sleep 1; tm clear-history
 type_line "$line"
 for _ in $(seq 120); do screen | grep -qF 'This machine is ready' && break; sleep 1; done
 seen="$(screen)"
 echo "$seen"
 must 'This machine is ready' "$seen"
+must "$wanted" "$seen"
 if grep -qF '[Y/n]' <<<"$seen"; then echo "::error::asked again"; exit 1; fi
+must "\"version\": \"$version\"" "$(as "$home/.local/bin/sw-mcp" device list)"

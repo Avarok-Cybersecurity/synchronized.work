@@ -23,6 +23,9 @@ pub mod keys;
 pub mod logging;
 pub mod outbound;
 pub mod pad;
+/// This build, as a daemon tells it to the command that asks.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod programs;
 pub mod projects;
 pub mod serve;

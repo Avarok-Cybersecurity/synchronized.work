@@ -29,7 +29,7 @@ On Windows x64, in PowerShell: `irm https://synchronized.work/install.ps1 | iex`
 
 `setup` signs the machine in, offers to run `sw-mcp` at every login, offers to add
 it to Claude Code, and ends by listing your machines. Run it again whenever you like: it does only
-what is missing.
+what is missing. To update, type the same line again: it replaces `sw-mcp` and restarts it.
 
 To sign in it prints a short link. Open it **in the browser of the computer where you created your
 identity**, check that the page shows the same three words as the terminal, approve, and type the
