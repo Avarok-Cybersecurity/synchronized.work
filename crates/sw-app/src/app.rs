@@ -114,8 +114,13 @@ impl SwApp {
             Effect::RequestFrames { on } => events::request_frames(on)
                 .then(|_: &mut SwApp, r| r.err().iter().for_each(|e| warn("frames", e))),
             Effect::FindTasks { tasks, question } => {
-                let found = self.search.find(tasks, &question, None, MAX_FOUND);
-                self.feed(Input::TasksFound { question, found });
+                let answer = self.search.step(tasks, &question, MAX_FOUND);
+                let more = answer.as_ref().is_ok_and(|a| a.more);
+                self.feed(Input::TasksFound {
+                    question,
+                    found: answer.map(|a| a.found),
+                    more,
+                });
             }
             Effect::OpenNotes { project } => self.open_notes(project),
             Effect::AddNote { project, text } => self.add_note(project, text),

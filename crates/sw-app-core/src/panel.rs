@@ -54,6 +54,8 @@ pub struct Panel {
     pub typed: String,
     /// What the last search answered (`None` until one did).
     pub found: Option<Result<Vec<Found>, String>>,
+    /// The search has not read every Task yet, so it may find more.
+    pub reading: bool,
     pub saving: Saving,
 }
 
@@ -71,6 +73,7 @@ impl Panel {
             kind,
             typed: String::new(),
             found: None,
+            reading: false,
             saving: Saving::No,
         }
     }
@@ -139,7 +142,11 @@ impl Panel {
 
     fn results(&self, c: &mut Column<'_>, size: Size) {
         let (muted, error) = (c.theme.muted, c.theme.error);
+        if self.reading {
+            c.lines(&[copy::FIND_READING], muted);
+        }
         match &self.found {
+            Some(Ok(found)) if self.reading && found.is_empty() => {}
             Some(Ok(found)) if found.is_empty() && !self.typed.trim().is_empty() => {
                 c.lines(&[copy::FIND_NOTHING], muted);
             }

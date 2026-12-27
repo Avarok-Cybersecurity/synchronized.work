@@ -5,7 +5,7 @@
 //! is the record, so there is nothing to migrate, no copy of other people's titles on a disk,
 //! and no second writer to keep out.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 
 use citadel_app_data::fs::{KvFs, MemKv};
@@ -21,6 +21,9 @@ use sw_model::search::{Entry, Found, shares_a_word};
 const DEPTH: usize = 32;
 /// Candidates compared per answer wanted, since the nearest may share no word.
 const CANDIDATES: usize = 4;
+/// Tasks read, or edges made, in one step. A host stops an app that computes for seconds on
+/// end, and this many take tens of milliseconds even when thousands are there.
+pub const STEP: usize = 32;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Row {
@@ -30,6 +33,16 @@ struct Row {
 struct Index {
     db: Db<KvFs<MemKv>>,
     tasks: BTreeMap<String, Entry>,
+    /// Tasks whose edge from the one they are in is still to be made.
+    unlinked: BTreeSet<String>,
+}
+
+/// What a [`TaskSearch::step`] found.
+#[derive(Debug)]
+pub struct Answer {
+    pub found: Vec<Found>,
+    /// Some Tasks were not read yet: another step reads on, and may find more.
+    pub more: bool,
 }
 
 /// The index of the Tasks last asked about.
@@ -59,17 +72,57 @@ impl TaskSearch {
         within: Option<&str>,
         limit: usize,
     ) -> Result<Vec<Found>, String> {
-        let tasks: BTreeMap<_, _> = tasks.into_iter().map(|t| (t.id.clone(), t)).collect();
+        let tasks = by_id(tasks);
         if tokens(question).is_empty() || tasks.is_empty() {
             return Ok(Vec::new());
         }
-        let index = match self.index.take().filter(|i| i.tasks == tasks) {
-            Some(same) => same,
-            None => Index::of(tasks)?,
+        while self.read(&tasks)? {}
+        self.nearest(question, within, limit)
+    }
+
+    /// [`find`](Self::find) in bounded work: reads at most [`STEP`] more of `tasks` and answers
+    /// from those read so far.
+    pub fn step(
+        &mut self,
+        tasks: Vec<Entry>,
+        question: &str,
+        limit: usize,
+    ) -> Result<Answer, String> {
+        let tasks = by_id(tasks);
+        if tokens(question).is_empty() || tasks.is_empty() {
+            return Ok(Answer {
+                found: Vec::new(),
+                more: false,
+            });
+        }
+        let more = self.read(&tasks)?;
+        let found = self.nearest(question, None, limit)?;
+        Ok(Answer { found, more })
+    }
+
+    fn nearest(
+        &self,
+        question: &str,
+        within: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<Found>, String> {
+        match &self.index {
+            Some(index) => index.find(question, within, limit),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Reads one step of `tasks`; whether any are left. One that was renamed, moved or removed
+    /// starts the index over. An index that failed is not kept.
+    fn read(&mut self, tasks: &BTreeMap<String, Entry>) -> Result<bool, String> {
+        let kept = self.index.take().filter(|i| i.is_part_of(tasks));
+        let mut index = match kept {
+            Some(index) => index,
+            None => Index::empty()?,
         };
-        let found = index.find(question, within, limit);
+        let more = index.read(tasks)?;
         self.index = Some(index);
-        found
+        Ok(more)
     }
 }
 
@@ -79,30 +132,73 @@ fn at_once<T, E: std::fmt::Display>(work: impl Future<Output = Result<T, E>>) ->
     done.map_err(|e| format!("the task index: {e}"))
 }
 
+fn by_id(tasks: Vec<Entry>) -> BTreeMap<String, Entry> {
+    tasks.into_iter().map(|t| (t.id.clone(), t)).collect()
+}
+
+/// A title without a word has no vector and nothing to find it by.
+fn named(task: &Entry) -> bool {
+    !tokens(&task.title).is_empty()
+}
+
 impl Index {
-    fn of(tasks: BTreeMap<String, Entry>) -> Result<Self, String> {
+    fn empty() -> Result<Self, String> {
         let schema = Schema::new().vectors(DIMS, Distance::Cosine);
         let folder = KvFs::new(MemKv::default());
-        let mut db = at_once(Db::open(&folder, "tasks", schema))?;
+        Ok(Self {
+            db: at_once(Db::open(&folder, "tasks", schema))?,
+            tasks: BTreeMap::new(),
+            unlinked: BTreeSet::new(),
+        })
+    }
+
+    fn is_part_of(&self, tasks: &BTreeMap<String, Entry>) -> bool {
+        self.tasks.iter().all(|(id, t)| tasks.get(id) == Some(t))
+    }
+
+    /// The nodes first, then the edges between them.
+    fn read(&mut self, tasks: &BTreeMap<String, Entry>) -> Result<bool, String> {
+        let unread = tasks.iter().filter(|(id, _)| !self.tasks.contains_key(*id));
+        let new: Vec<Entry> = unread.take(STEP).map(|(_, t)| t.clone()).collect();
+        if new.is_empty() {
+            self.link()?;
+        } else {
+            self.add(new)?;
+        }
+        Ok(self.tasks.len() < tasks.len() || !self.unlinked.is_empty())
+    }
+
+    fn add(&mut self, new: Vec<Entry>) -> Result<(), String> {
         let node = |t: &Entry| -> LatticeResult<Node> {
             let row = Row { task: t.id.clone() };
             let node = Node::new(key(&t.id), "Task", &row)?;
             Ok(node.vector(embed(&t.title, "").to_vec()))
         };
-        // A title without a word has no vector and nothing to find it by.
-        let named = tasks.values().filter(|t| !tokens(&t.title).is_empty());
-        let nodes: LatticeResult<Vec<Node>> = named.map(node).collect();
-        at_once(async { db.add_all(nodes?).await })?;
-        for t in tasks.values() {
-            let known = |id: &str| tasks.get(id).is_some_and(|t| !tokens(&t.title).is_empty());
-            if let Some(parent) = t.parent.as_deref()
-                && known(parent)
-                && known(&t.id)
-            {
-                at_once(db.connect(key(parent), key(&t.id), "HAS"))?;
+        let nodes: LatticeResult<Vec<Node>> = new.iter().filter(|t| named(t)).map(node).collect();
+        at_once(async { self.db.add_all(nodes?).await })?;
+        // Those in a Task that only came now, and the new ones themselves.
+        let ids: BTreeSet<&str> = new.iter().map(|t| t.id.as_str()).collect();
+        let waited = |t: &&Entry| t.parent.as_deref().is_some_and(|p| ids.contains(p));
+        let waited = self.tasks.values().filter(waited).map(|t| t.id.clone());
+        self.unlinked.extend(waited);
+        self.unlinked.extend(new.iter().map(|t| t.id.clone()));
+        self.tasks.extend(by_id(new));
+        Ok(())
+    }
+
+    fn link(&mut self) -> Result<(), String> {
+        for _ in 0..STEP {
+            let Some(id) = self.unlinked.pop_first() else {
+                break;
+            };
+            let known = |id: &str| self.tasks.get(id).filter(|t| named(t));
+            let parent = known(&id).and_then(|t| known(t.parent.as_deref()?));
+            if let Some(parent) = parent {
+                let from = key(&parent.id);
+                at_once(self.db.connect(from, key(&id), "HAS"))?;
             }
         }
-        Ok(Self { db, tasks })
+        Ok(())
     }
 
     fn find(

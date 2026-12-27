@@ -165,7 +165,12 @@ impl<M: HostText> App<M> {
             Input::Activate { id } => self.activate(&id, &mut out),
             Input::PointerUp { x, y } => self.pointer_up(x, y, &mut out),
             Input::Key { key } => self.key(&key, &mut out),
-            Input::Frame { dt_ms } => self.frame_tick(dt_ms),
+            Input::Frame { dt_ms } => {
+                self.frame_tick(dt_ms);
+                if self.reading_tasks() {
+                    self.search_again(&mut out);
+                }
+            }
             Input::Resize { size } => {
                 self.ctx.size = size;
                 self.dirty = true;
@@ -173,7 +178,11 @@ impl<M: HostText> App<M> {
             Input::DrawRefused => self.draw_refused(),
             Input::NotifyDelivered { event_id } => self.notices.delivered(&event_id),
             Input::NotifyRefused { event_id } => self.notify_refused(&event_id),
-            Input::TasksFound { question, found } => self.tasks_found(&question, found),
+            Input::TasksFound {
+                question,
+                found,
+                more,
+            } => self.tasks_found(&question, found, more),
             Input::Notes { notes } => self.notes_are(Notes::Open(notes)),
             Input::NoteSaved { result } => self.note_saved(result),
             Input::NotesFailed { reason } => self.notes_are(Notes::Failed(reason)),

@@ -78,6 +78,8 @@ pub enum Input {
     TasksFound {
         question: String,
         found: Result<Vec<Found>, String>,
+        /// Not every Task was read yet: asked again on the next frame.
+        more: bool,
     },
     /// Every note of the Project, oldest first: when the folder opens and when it changes.
     Notes {

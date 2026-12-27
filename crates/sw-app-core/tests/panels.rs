@@ -82,11 +82,13 @@ fn typing_searches_the_tasks_on_the_page_and_shows_where_each_is() {
     app.handle(Input::TasksFound {
         question: "doc".into(),
         found: Ok(vec![found("An answer to an older question")]),
+        more: false,
     });
     assert!(!texts(&app).contains("older question"));
     app.handle(Input::TasksFound {
         question: "docs".into(),
         found: Ok(vec![found("Write docs")]),
+        more: false,
     });
     assert!(labels(&app).contains(&"Write docs, Ship it".to_owned()));
     app.handle(Input::TasksFound {
@@ -95,11 +97,13 @@ fn typing_searches_the_tasks_on_the_page_and_shows_where_each_is() {
             path: vec![],
             ..found("Ship it")
         }]),
+        more: false,
     });
     assert!(labels(&app).contains(&"Ship it".to_owned()));
     app.handle(Input::TasksFound {
         question: "docs".into(),
         found: Ok(vec![]),
+        more: false,
     });
     assert!(texts(&app).contains(copy::FIND_NOTHING));
     app.handle(Input::Key {
@@ -217,4 +221,28 @@ fn an_open_folder_keeps_frames_on_and_other_peoples_text_stays_in_the_pane() {
             assert!(y + h <= size.height, "{c:?}");
         }
     }
+}
+
+#[test]
+fn a_search_goes_on_frame_by_frame_until_every_task_is_read() {
+    let (mut app, _) = live(false);
+    press(&mut app, "find-task");
+    type_in(&mut app, "docs");
+    let answer = |more| Input::TasksFound {
+        question: "docs".into(),
+        found: Ok(vec![]),
+        more,
+    };
+    app.handle(answer(true));
+    for _ in 0..5 {
+        let out = app.handle(Input::Frame { dt_ms: 1000.0 });
+        assert!(out.last_find().is_some(), "{out:?}");
+        app.handle(answer(true));
+    }
+    let shown = texts(&app);
+    assert!(shown.contains(copy::FIND_READING) && !shown.contains(copy::FIND_NOTHING));
+    app.handle(answer(false));
+    let out = app.handle(Input::Frame { dt_ms: 1000.0 });
+    assert!(out.last_find().is_none(), "{out:?}");
+    assert!(texts(&app).contains(copy::FIND_NOTHING));
 }

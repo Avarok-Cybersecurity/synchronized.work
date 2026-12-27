@@ -56,6 +56,7 @@ impl<M: HostText> App<M> {
         let want = (self.screen == Screen::Live && self.graph.is_moving())
             || self.dirty
             || self.notes.is_open()
+            || self.reading_tasks()
             || self.refused
             || !self.deferred.is_empty()
             || self.notices.waiting();

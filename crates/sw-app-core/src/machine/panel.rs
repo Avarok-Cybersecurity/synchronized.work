@@ -63,14 +63,25 @@ impl<M: HostText> App<M> {
     }
 
     /// An answer to a question since changed is dropped: the one to the new one follows.
-    pub(super) fn tasks_found(&mut self, question: &str, found: Result<Vec<Found>, String>) {
+    pub(super) fn tasks_found(
+        &mut self,
+        question: &str,
+        found: Result<Vec<Found>, String>,
+        more: bool,
+    ) {
         if let Some(panel) = &mut self.panel
             && panel.kind == PanelKind::Find
             && panel.typed == question
         {
-            panel.found = Some(found);
-            self.dirty = true;
+            let found = Some(found);
+            self.dirty |= panel.found != found || panel.reading != more;
+            panel.found = found;
+            panel.reading = more;
         }
+    }
+
+    pub(super) fn reading_tasks(&self) -> bool {
+        self.panel.as_ref().is_some_and(|p| p.reading)
     }
 
     /// The Project's folder is opened once there is a Project, so what others wrote is there

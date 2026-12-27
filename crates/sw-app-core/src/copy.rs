@@ -45,6 +45,7 @@ pub const ACTION_CLOSE_PANEL: &str = "Back to the tree";
 pub const FIND_TITLE: &str = "Find a task";
 pub const FIND_FIELD_LABEL: &str = "Words of the task";
 pub const FIND_HINT: &str = "Type one or more whole words of its title.";
+pub const FIND_READING: &str = "Still reading the tasks...";
 pub const FIND_NOTHING: &str = "No task here has any of these words.";
 pub const FIND_FAILED: &str = "The tasks could not be searched:";
 
