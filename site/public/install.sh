@@ -46,10 +46,11 @@ else
   (cd "$tmp" && sha256sum -c "$asset.sha256")
 fi
 
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+# gh before 2.49, which Ubuntu 24.04 ships, has no `attestation`.
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && gh attestation verify --help >/dev/null 2>&1; then
   gh attestation verify "$tmp/$asset" --repo "$repo"
 else
-  echo "note: the checksum matches; install the GitHub CLI (gh) and sign in to it to also verify where it was built."
+  echo "note: the checksum matches; install the GitHub CLI (gh) 2.49 or newer and sign in to it to also verify where it was built."
 fi
 
 mkdir -p "$tmp/x"
