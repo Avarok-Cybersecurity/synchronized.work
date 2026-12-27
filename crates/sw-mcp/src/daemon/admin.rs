@@ -61,6 +61,18 @@ impl Daemon {
                 let agents: Vec<_> = p.agents.iter().filter(|(_, a)| a.task_id == task).collect();
                 Ok(json!({ "task": p.tasks.get(&task), "agents": agents }))
             }
+            Request::TaskSearch {
+                project,
+                question,
+                within,
+                limit,
+            } => {
+                let p = self
+                    .projection
+                    .project(&project)
+                    .ok_or("no events from that project yet")?;
+                crate::task_search::answer(p, &question, within.as_deref(), limit)
+            }
             Request::AgentStatus { agent_id } => {
                 let found = self
                     .agents

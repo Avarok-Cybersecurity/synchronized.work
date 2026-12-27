@@ -206,6 +206,7 @@ impl Daemon {
             } => self.hook_prompt(&cwd, interrupt_only),
             r @ (Request::ProjectStatus { .. }
             | Request::TaskStatus { .. }
+            | Request::TaskSearch { .. }
             | Request::AgentStatus { .. }
             | Request::ProgressTail { .. }) => self.query(r),
             Request::GateList => Ok(json!(self.inbox.all().collect::<Vec<_>>())),

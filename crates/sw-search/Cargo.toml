@@ -1,0 +1,19 @@
+[package]
+name = "sw-search"
+description = "ADAPTER. The Tasks a viewer sees as a LatticeDB in memory, so they can be found by what they are about (vectors) and under which Task they are (graph). Made anew from the fold it searches, which stays the only record of them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# LatticeDB over citadel-app-data, a git dependency, which crates.io would refuse.
+publish = false
+
+[dependencies]
+sw-model.workspace = true
+citadel-app-data.workspace = true
+serde.workspace = true
+futures.workspace = true
+
+[lints]
+workspace = true

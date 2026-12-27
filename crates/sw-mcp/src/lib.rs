@@ -37,6 +37,7 @@ pub mod shown;
 pub mod signin;
 pub mod status;
 pub mod store;
+pub mod task_search;
 pub mod terminal;
 pub mod trust;
 pub mod work;
