@@ -3,7 +3,7 @@
 //! Finding Tasks by their words and by where they are, on the real database.
 
 use sw_model::search::Entry;
-use sw_search::TaskSearch;
+use sw_search::{STEP, TaskSearch};
 
 fn task(id: &str, title: &str, parent: Option<&str>) -> Entry {
     Entry {
@@ -111,4 +111,30 @@ fn a_large_project_is_indexed_quickly_enough_to_type_against() {
     let mut search = TaskSearch::new();
     let found = search.find(tasks, "step 321", None, 3).unwrap();
     assert_eq!(found[0].id, "t321");
+}
+
+#[test]
+fn a_large_project_is_read_a_step_at_a_time_and_answers_meanwhile() {
+    // The parent sorts after its children, so they are read before it is.
+    let mut tasks = vec![task("z", "The project", None)];
+    let step = |i: usize| task(&format!("t{i:03}"), &format!("Step {i}"), Some("z"));
+    tasks.extend((0..3 * STEP).map(step));
+    let mut search = TaskSearch::new();
+    let first = search.step(tasks.clone(), "step 1", 5).unwrap();
+    assert!(first.more);
+    assert_eq!(first.found[0].id, "t001");
+    let last = |s: &mut TaskSearch| s.step(tasks.clone(), "step 95", 1).unwrap();
+    assert_ne!(last(&mut search).found[0].id, "t095");
+    let steps = (0..100).take_while(|_| last(&mut search).more).count();
+    assert!((4..10).contains(&steps), "{steps}");
+    assert_eq!(last(&mut search).found[0].id, "t095");
+    // Every edge was made, whatever the order.
+    let under = search.find(tasks.clone(), "step", Some("z"), 200).unwrap();
+    assert_eq!(under.len(), 3 * STEP);
+    // One more Task is one more to read, not all of them again.
+    tasks.push(task("t999", "Step 999", Some("t001")));
+    assert!(search.step(tasks.clone(), "step 999", 1).unwrap().more);
+    assert!(!search.step(tasks.clone(), "step 999", 1).unwrap().more);
+    let under = search.find(tasks, "step", Some("t001"), 5).unwrap();
+    assert_eq!(under.len(), 1);
 }
