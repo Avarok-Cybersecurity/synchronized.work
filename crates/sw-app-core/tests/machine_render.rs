@@ -87,7 +87,9 @@ fn the_live_tree_is_the_boards_points_with_an_accessible_name_each() {
     });
     let state = app.live().unwrap().state();
     let labels: Vec<String> = regions(&app).into_iter().map(|(_, l)| l).collect();
-    assert_eq!(labels, sw_app_core::board::names(state));
+    let mut want = sw_app_core::board::names(state);
+    want.push(copy::ACTION_FIND_TASK.to_owned());
+    assert_eq!(labels, want);
     assert!(labels.contains(&"Write docs".to_owned()));
 }
 

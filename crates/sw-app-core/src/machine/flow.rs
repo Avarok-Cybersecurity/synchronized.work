@@ -8,6 +8,7 @@ use super::{App, Effect};
 use crate::fallback::PlanError;
 use crate::link::{self, LinkOutcome, LinkRecord};
 use crate::measure::HostText;
+use crate::panel::Notes;
 use crate::screen::{AppError, EmptyReason, LinkScreen, Screen};
 use crate::session::HostSessionStatus;
 use crate::transport::{self, Transport};
@@ -161,6 +162,9 @@ impl<M: HostText> App<M> {
             .is_none_or(|l| l.state().project_id != project)
         {
             self.live = Some(LiveProject::new(project, &self.config.client_build));
+            // Another Project has other Tasks and other notes.
+            self.panel = None;
+            self.notes = Notes::Closed;
         }
         let Some(live) = &self.live else { return };
         let port: &mut dyn SessionPort = match self.transport {

@@ -82,6 +82,13 @@ pub enum NextAction {
     SubmitCode,
     /// Hand the member the site's address (the host opens internal links only).
     OpenSite,
+    /// Look for a Task by its words.
+    FindTask,
+    /// The Project's shared notes.
+    OpenNotes,
+    SaveNote,
+    /// Back to the tree.
+    ClosePanel,
 }
 
 impl NextAction {
@@ -92,6 +99,10 @@ impl NextAction {
             Self::EnterLinkCode => "enter-code",
             Self::SubmitCode => "submit-code",
             Self::OpenSite => "open-site",
+            Self::FindTask => "find-task",
+            Self::OpenNotes => "open-notes",
+            Self::SaveNote => "save-note",
+            Self::ClosePanel => "close-panel",
         }
     }
 
@@ -101,6 +112,10 @@ impl NextAction {
             Self::EnterLinkCode,
             Self::SubmitCode,
             Self::OpenSite,
+            Self::FindTask,
+            Self::OpenNotes,
+            Self::SaveNote,
+            Self::ClosePanel,
         ]
         .into_iter()
         .find(|a| a.id() == id)
@@ -112,6 +127,10 @@ impl NextAction {
             Self::EnterLinkCode => copy::ACTION_ENTER_CODE,
             Self::SubmitCode => copy::ACTION_SUBMIT_CODE,
             Self::OpenSite => copy::ACTION_OPEN_SITE,
+            Self::FindTask => copy::ACTION_FIND_TASK,
+            Self::OpenNotes => copy::ACTION_OPEN_NOTES,
+            Self::SaveNote => copy::ACTION_SAVE_NOTE,
+            Self::ClosePanel => copy::ACTION_CLOSE_PANEL,
         }
     }
 }

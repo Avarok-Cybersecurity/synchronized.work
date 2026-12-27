@@ -37,6 +37,26 @@ pub const ACTION_ENTER_CODE: &str = "Enter a link code";
 pub const ACTION_SUBMIT_CODE: &str = "Link";
 pub const ACTION_OPEN_SITE: &str = "Copy the synchronized.work address";
 
+pub const ACTION_FIND_TASK: &str = "Find a task";
+pub const ACTION_OPEN_NOTES: &str = "Project notes";
+pub const ACTION_SAVE_NOTE: &str = "Save note";
+pub const ACTION_CLOSE_PANEL: &str = "Back to the tree";
+
+pub const FIND_TITLE: &str = "Find a task";
+pub const FIND_FIELD_LABEL: &str = "Words of the task";
+pub const FIND_HINT: &str = "Type one or more whole words of its title.";
+pub const FIND_NOTHING: &str = "No task here has any of these words.";
+pub const FIND_FAILED: &str = "The tasks could not be searched:";
+
+pub const NOTES_TITLE: &str = "Project notes";
+pub const NOTES_FIELD_LABEL: &str = "New note";
+pub const NOTES_HINT: &str = "Type a note and press Enter. Everyone with this page can read and \
+     change these notes. They reach a member while you both have the page open.";
+pub const NOTES_OPENING: &str = "Opening the notes...";
+pub const NOTES_NONE: &str = "No notes yet.";
+pub const NOTE_NOT_SAVED: &str = "The note was not saved:";
+pub const NOTES_FAILED: &str = "The notes are not available:";
+
 pub const ERROR_TITLE: &str = "synchronized.work is not available";
 pub const ERROR_NO_TRANSPORT: &[&str] = &[
     "This workspace gives the app neither a Citadel session nor HTTPS access.",

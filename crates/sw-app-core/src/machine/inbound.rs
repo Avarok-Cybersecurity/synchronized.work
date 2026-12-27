@@ -93,6 +93,7 @@ impl<M: HostText> App<M> {
         }
         if changed {
             self.show_live();
+            self.search_again(out);
         }
     }
 
@@ -108,6 +109,7 @@ impl<M: HostText> App<M> {
                 // `Lite` lands on the new layout at once; `Full` starts the spring.
                 self.graph.step(0.0, self.ctx.theme.motion);
                 self.set(Screen::Live);
+                self.want_notes();
                 self.dirty = true;
             }
             Err(e) => self.fail(AppError::Tree {

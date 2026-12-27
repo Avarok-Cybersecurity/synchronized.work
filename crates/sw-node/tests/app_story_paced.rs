@@ -151,6 +151,7 @@ fn an_abi1_pointer_on_a_drawn_node_of_the_recorded_tree_hits_that_node() {
             }
             _ => None,
         })
+        .filter(|key| NextAction::from_id(key).is_none())
         .collect();
     keys.sort_unstable();
     keys.dedup();

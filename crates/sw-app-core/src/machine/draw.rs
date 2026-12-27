@@ -15,6 +15,7 @@ use crate::pace::Tier;
 use crate::painter::{CitadelPainter, Frame, FrameError, RectOnlyPainter};
 use crate::screen::{AppError, Screen};
 use crate::screens;
+use crate::toolbar;
 
 impl<M: HostText> App<M> {
     fn ops(&self) -> Result<Vec<DrawOp>, AppError> {
@@ -22,12 +23,17 @@ impl<M: HostText> App<M> {
         if self.screen != Screen::Live {
             return Ok(screens::ops(&self.screen, theme, size, &self.text));
         }
+        if let Some(panel) = &self.panel {
+            return Ok(panel.ops(&self.notes, theme, size, &self.text));
+        }
         let footer = composer::footer(self.composer, theme, size, &self.text);
+        let actions = toolbar::live_actions(&self.notes);
+        let bar = toolbar::bar(actions, theme, footer.top, &self.config.fit, &self.text);
         let area = Area {
             x: theme.margin,
             y: theme.margin,
             w: size.width - 2.0 * theme.margin,
-            h: footer.top - 2.0 * theme.margin,
+            h: bar.top - 2.0 * theme.margin,
         };
         let mut ops = self
             .graph
@@ -35,6 +41,7 @@ impl<M: HostText> App<M> {
             .map_err(|e| AppError::Tree {
                 reason: format!("{e:?}"),
             })?;
+        ops.extend(bar.ops);
         ops.extend(footer.ops);
         Ok(ops)
     }

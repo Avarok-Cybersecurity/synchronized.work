@@ -82,6 +82,7 @@ fn a_no_identity_refusal_reaches_the_core_as_no_identity_and_falls_back() {
         notifications: false,
         storage_user: true,
         storage_local: false,
+        topics: false,
     };
     assert_eq!(
         transport::after_open_failure(&reason, &granted),

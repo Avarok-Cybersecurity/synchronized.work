@@ -26,6 +26,10 @@ pub const SESSION: SessionLimits = SessionLimits {
     max_msg_bytes: 65536,
     max_msgs_per_s: 8,
 };
+/// The topic of the shared folder with the notes (the manifest's `group.topic.*` topics).
+pub const NOTES_TOPIC: &str = "notes";
+/// The manifest's `limits.topics`: `(max_msg_bytes, max_msgs_per_s)`.
+pub const NOTES_TOPIC_LIMITS: (usize, u32) = (16_384, 4);
 /// How long the node may hold one fallback request open (design §7.4; the host caps at 30 s).
 pub const POLL_MAX_MS: u32 = 25_000;
 /// `NOTIFY` `event_id`s remembered for de-duplication.

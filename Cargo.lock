@@ -688,10 +688,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "citadel-app-data"
+version = "0.1.0"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=0232936668a2c56158d8346c078683263f1b21b6#0232936668a2c56158d8346c078683263f1b21b6"
+dependencies = [
+ "async-trait",
+ "citadel-app-sdk-types",
+ "latticedb-core 0.5.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "citadel-app-sdk"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-internal-service?rev=bcdb55f0f727be8fbabaff290c1a61f7e88ae749#bcdb55f0f727be8fbabaff290c1a61f7e88ae749"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=0232936668a2c56158d8346c078683263f1b21b6#0232936668a2c56158d8346c078683263f1b21b6"
 dependencies = [
+ "citadel-app-data",
  "citadel-app-sdk-types",
  "serde",
 ]
@@ -699,7 +714,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-sdk-types"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-internal-service?rev=bcdb55f0f727be8fbabaff290c1a61f7e88ae749#bcdb55f0f727be8fbabaff290c1a61f7e88ae749"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=0232936668a2c56158d8346c078683263f1b21b6#0232936668a2c56158d8346c078683263f1b21b6"
 dependencies = [
  "ciborium",
  "serde",
@@ -2435,12 +2450,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "latticedb-core"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c13e0ae6e642a80708847bea56246c18e6c42ebc10247216d8c99a71040e7470"
+dependencies = [
+ "async-trait",
+ "bumpalo",
+ "half",
+ "parking_lot",
+ "pest",
+ "pest_derive",
+ "rayon",
+ "rkyv",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "twox-hash",
+]
+
+[[package]]
 name = "latticedb-test-harness"
 version = "0.5.0"
 source = "git+https://github.com/Avarok-Cybersecurity/lattice-db?rev=88b9084a3ae45aa1c44617ffc605d2082c111b8e#88b9084a3ae45aa1c44617ffc605d2082c111b8e"
 dependencies = [
  "async-trait",
- "latticedb-core",
+ "latticedb-core 0.5.0",
  "tokio",
 ]
 
@@ -4212,11 +4251,14 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 name = "sw-app"
 version = "0.2.0"
 dependencies = [
+ "citadel-app-data",
  "citadel-app-sdk",
  "citadel-app-sdk-types",
+ "futures",
  "serde_json",
  "sw-app-core",
  "sw-graph",
+ "sw-search",
  "sw-view",
 ]
 
@@ -4399,12 +4441,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sw-search"
+version = "0.2.0"
+dependencies = [
+ "citadel-app-data",
+ "futures",
+ "serde",
+ "sw-model",
+]
+
+[[package]]
 name = "sw-store-do"
 version = "0.2.0"
 dependencies = [
  "async-trait",
  "js-sys",
- "latticedb-core",
+ "latticedb-core 0.5.0",
  "latticedb-test-harness",
  "tokio",
  "wasm-bindgen",

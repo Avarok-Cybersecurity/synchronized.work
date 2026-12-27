@@ -14,6 +14,7 @@
 
 pub mod board;
 pub mod card;
+mod column;
 pub mod command;
 pub mod composer;
 pub mod copy;
@@ -29,10 +30,12 @@ pub mod notify_retry;
 pub mod outline;
 pub mod pace;
 pub mod painter;
+pub mod panel;
 pub mod refusal;
 pub mod screen;
 pub mod screens;
 pub mod session;
+mod toolbar;
 pub mod transport;
 pub mod wrap;
 

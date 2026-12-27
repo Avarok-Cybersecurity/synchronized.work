@@ -3,7 +3,8 @@
 //! that shows their result; a draw is built from the state as it is when it goes out, so a
 //! deferred or refused draw is replaced by the latest one, never queued. Whatever waits (a
 //! deferred call, a draw, a notification's next attempt) keeps frames on, because frames are
-//! what move the App's clock and so its budget window.
+//! what move the App's clock and so its budget window. An open shared folder keeps them on too:
+//! it sends as frames pass.
 
 use super::types::NOTIFY_TIER;
 use super::{App, Effect};
@@ -54,6 +55,7 @@ impl<M: HostText> App<M> {
     fn frames(&mut self, out: &mut Vec<Effect>) {
         let want = (self.screen == Screen::Live && self.graph.is_moving())
             || self.dirty
+            || self.notes.is_open()
             || self.refused
             || !self.deferred.is_empty()
             || self.notices.waiting();

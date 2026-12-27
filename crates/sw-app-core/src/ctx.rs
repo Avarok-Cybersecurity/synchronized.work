@@ -23,6 +23,9 @@ pub struct Granted {
     pub notifications: bool,
     pub storage_user: bool,
     pub storage_local: bool,
+    /// Both `group.topic.subscribe` and `.publish`: what a shared folder needs beside
+    /// `storage_local`.
+    pub topics: bool,
 }
 
 /// Which canvas the host paints: ABI-1's five commands, or CW-5's ten

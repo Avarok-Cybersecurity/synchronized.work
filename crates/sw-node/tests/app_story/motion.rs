@@ -41,12 +41,14 @@ impl Paced {
     }
 }
 
-/// The labels of the regions a draw carries, sorted.
+/// The labels of the tree's regions a draw carries, sorted; the App's own buttons left out.
 pub fn region_labels(commands: &[DrawCommand]) -> Vec<String> {
     let mut labels: Vec<String> = commands
         .iter()
         .filter_map(|c| match c {
-            DrawCommand::Region { label, .. } => Some(label.clone()),
+            DrawCommand::Region { label, id, .. } if NextAction::from_id(id).is_none() => {
+                Some(label.clone())
+            }
             _ => None,
         })
         .collect();

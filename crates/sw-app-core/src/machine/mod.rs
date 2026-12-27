@@ -7,6 +7,7 @@ mod draw;
 mod finish;
 mod flow;
 mod inbound;
+mod panel;
 mod types;
 
 pub use types::{Effect, Input};
@@ -24,6 +25,7 @@ use crate::notify::NotifyMap;
 use crate::notify_retry::NotifyQueue;
 use crate::pace::Ledger;
 use crate::painter::Frame;
+use crate::panel::{Notes, Panel};
 use crate::screen::Screen;
 use crate::screens::Composer;
 use crate::session::PushedSession;
@@ -49,6 +51,9 @@ pub struct App<M> {
     notices: NotifyQueue,
     graph: GraphView,
     composer: Composer,
+    /// What is shown in the tree's place.
+    panel: Option<Panel>,
+    notes: Notes,
     /// The frame the host shows (hit-testing and `Activate` resolve against it).
     frame: Option<Frame>,
     /// The frame before the last one sent, while the host may still refuse that one.
@@ -90,6 +95,8 @@ impl<M: HostText> App<M> {
             live: None,
             graph: GraphView::new(),
             composer: Composer::ReadOnly,
+            panel: None,
+            notes: Notes::Closed,
             frame: None,
             animating: false,
             dirty: true,
@@ -166,6 +173,10 @@ impl<M: HostText> App<M> {
             Input::DrawRefused => self.draw_refused(),
             Input::NotifyDelivered { event_id } => self.notices.delivered(&event_id),
             Input::NotifyRefused { event_id } => self.notify_refused(&event_id),
+            Input::TasksFound { question, found } => self.tasks_found(&question, found),
+            Input::Notes { notes } => self.notes_are(Notes::Open(notes)),
+            Input::NoteSaved { result } => self.note_saved(result),
+            Input::NotesFailed { reason } => self.notes_are(Notes::Failed(reason)),
         }
         self.finish(out)
     }

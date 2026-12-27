@@ -7,6 +7,7 @@
 pub mod embedding;
 mod ids;
 pub mod readiness;
+pub mod search;
 pub mod tier;
 mod tree;
 pub mod visibility;

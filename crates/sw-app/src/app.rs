@@ -7,8 +7,11 @@ use citadel_app_sdk::types::calls::EventKind;
 use citadel_app_sdk::{App, AppContext, AppEvent, CloseContext, CloseReason, InitFailure};
 use citadel_app_sdk::{Refused, SuspendReason};
 use citadel_app_sdk::{canvas, clipboard, events, log, notify, session, storage, ui};
+use sw_app_core::panel::MAX_FOUND;
 use sw_app_core::{App as Core, Effect, HostText, Input};
+use sw_search::TaskSearch;
 
+use crate::folder::NotesFolder;
 use crate::map::{self, reason_of};
 use crate::{config, context};
 
@@ -28,6 +31,8 @@ pub struct SwApp {
     /// The number `session::open` answered, once it has.
     session: Option<u32>,
     clipboard: bool,
+    search: TaskSearch,
+    pub(crate) folder: NotesFolder,
 }
 
 pub(crate) fn warn(what: &str, refused: &Refused) {
@@ -108,6 +113,12 @@ impl SwApp {
             }
             Effect::RequestFrames { on } => events::request_frames(on)
                 .then(|_: &mut SwApp, r| r.err().iter().for_each(|e| warn("frames", e))),
+            Effect::FindTasks { tasks, question } => {
+                let found = self.search.find(tasks, &question, None, MAX_FOUND);
+                self.feed(Input::TasksFound { question, found });
+            }
+            Effect::OpenNotes { project } => self.open_notes(project),
+            Effect::AddNote { project, text } => self.add_note(project, text),
             Effect::CopyText { text } if self.clipboard => {
                 clipboard::write_text(&text).then(move |_: &mut SwApp, r| {
                     if let Err(e) = r {
@@ -143,6 +154,8 @@ impl App for SwApp {
             core: Core::new(context::ctx_of(&ctx), config::app_config(), HostMeasure),
             session: None,
             clipboard: ctx.is_granted(Capability::ClipboardWrite),
+            search: TaskSearch::new(),
+            folder: NotesFolder::new(ctx),
         })
     }
 

@@ -6,6 +6,7 @@ use super::{App, Effect};
 use crate::ctx::CanvasAbi;
 use crate::link;
 use crate::measure::HostText;
+use crate::panel::PanelKind;
 use crate::screen::{AppError, LinkScreen, NextAction, Screen};
 use crate::transport::Transport;
 
@@ -41,6 +42,10 @@ impl<M: HostText> App<M> {
             NextAction::Retry => self.retry(out),
             NextAction::EnterLinkCode => self.set(Screen::NeedsLink(LinkScreen::default())),
             NextAction::SubmitCode => self.submit(),
+            NextAction::FindTask => self.open_panel(PanelKind::Find),
+            NextAction::OpenNotes => self.open_panel(PanelKind::Notes),
+            NextAction::SaveNote => self.save_note(out),
+            NextAction::ClosePanel => self.close_panel(),
             NextAction::OpenSite => out.push(Effect::CopyText {
                 text: self.config.site_url.clone(),
             }),
@@ -95,6 +100,9 @@ impl<M: HostText> App<M> {
     }
 
     pub(super) fn key(&mut self, key: &str, out: &mut Vec<Effect>) {
+        if self.screen == Screen::Live && self.panel.is_some() {
+            return self.panel_key(key, out);
+        }
         if key == "Enter" {
             if let Some(primary) = self.screen.actions().first().copied() {
                 self.perform(primary, out);

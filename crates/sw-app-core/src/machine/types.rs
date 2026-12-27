@@ -1,12 +1,14 @@
 //! What the binding feeds the core and what the core asks of the host.
 
 use sw_model::Cid;
+use sw_model::search::{Entry, Found};
 
 use crate::command::DrawCommand;
 use crate::ctx::Size;
 use crate::fallback::HttpGet;
 use crate::notify::HostNotify;
 use crate::pace::Tier;
+use crate::panel::Note;
 use crate::session::HostSessionStatus;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +74,22 @@ pub enum Input {
     NotifyRefused {
         event_id: [u8; 32],
     },
+    /// The answer to [`Effect::FindTasks`].
+    TasksFound {
+        question: String,
+        found: Result<Vec<Found>, String>,
+    },
+    /// Every note of the Project, oldest first: when the folder opens and when it changes.
+    Notes {
+        notes: Vec<Note>,
+    },
+    NotesFailed {
+        reason: String,
+    },
+    /// The answer to [`Effect::AddNote`].
+    NoteSaved {
+        result: Result<(), String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -101,6 +119,21 @@ pub enum Effect {
     },
     /// `ClipboardWriteText` (the activation is the user gesture it needs).
     CopyText {
+        text: String,
+    },
+    /// Search `tasks`, answered by [`Input::TasksFound`]. No host call.
+    FindTasks {
+        tasks: Vec<Entry>,
+        question: String,
+    },
+    /// Open the Project's shared folder and answer with [`Input::Notes`], then again whenever
+    /// a member changes it.
+    OpenNotes {
+        project: String,
+    },
+    /// Write a note, answered by [`Input::NoteSaved`].
+    AddNote {
+        project: String,
         text: String,
     },
     /// A screen that is not the tree could not be drawn: a defect, for the host's log.

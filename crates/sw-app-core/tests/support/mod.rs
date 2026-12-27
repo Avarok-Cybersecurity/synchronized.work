@@ -40,6 +40,7 @@ pub fn granted(citadel_session: bool, net_host: bool) -> Granted {
         notifications: true,
         storage_user: true,
         storage_local: false,
+        topics: false,
     }
 }
 

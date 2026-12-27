@@ -35,6 +35,7 @@ pub fn granted_of(granted: &[Capability]) -> Granted {
         notifications: has(Capability::Notifications),
         storage_user: has(Capability::StorageUser),
         storage_local: has(Capability::StorageLocal),
+        topics: has(Capability::GroupTopicSubscribe) && has(Capability::GroupTopicPublish),
     }
 }
 

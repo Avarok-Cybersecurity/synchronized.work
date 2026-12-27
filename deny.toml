@@ -128,6 +128,8 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
     "https://github.com/Avarok-Cybersecurity/Citadel-Protocol",
     "https://github.com/Avarok-Cybersecurity/citadel-internal-service",
+    # Where that repository lives now: the Citadel App SDK and its files and database crate.
+    "https://github.com/Avarok-Cybersecurity/citadel-workspace",
     "https://github.com/Avarok-Cybersecurity/lattice-db",
     # The SDK's tokio for WASI targets. It is in Cargo.lock because the SDK names it, and is
     # never built here: this workspace targets wasm32-unknown-unknown, never WASI.
