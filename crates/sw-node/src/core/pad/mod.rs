@@ -6,6 +6,8 @@ mod ack;
 mod deliver;
 pub mod ledger;
 mod load;
+mod pending;
+pub mod proofs;
 
 use std::collections::BTreeSet;
 
@@ -42,6 +44,8 @@ pub enum PadRefusal {
     NotATarget,
     AlreadyAcked,
     NotTheOwner,
+    /// A Device signed in for the app may not write this.
+    NotForAnApp,
 }
 
 impl PadRefusal {
@@ -204,19 +208,7 @@ impl NodeCore {
         }
         self.pad_proof(v, &n.proof.0)?;
         let targets = self.pad_targets(v, n)?;
-        let max = self.rules.limits.pad_pending_max;
-        let full = self.pad.projects.get(&n.project).is_some_and(|project| {
-            targets.iter().any(|t| {
-                let live = |e: &&Entry| {
-                    e.exp > now_ms
-                        && e.devices.iter().any(|cid| {
-                            self.directory.endpoint(*cid).is_some_and(|(p, _)| p == t)
-                                && e.pending_for(t, *cid)
-                        })
-                };
-                project.notes.values().filter(live).count() >= max
-            })
-        });
+        let full = self.pad_full(&n.project, &targets, now_ms);
         if full {
             return Err(PadRefusal::PendingFull.into());
         }

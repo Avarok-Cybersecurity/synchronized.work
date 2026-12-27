@@ -12,6 +12,8 @@ use sw_protocol::signed::SwMessage;
 use sw_protocol::wire::{Bytes, MapIn, MapOut};
 use sw_protocol::{WireError, cbor};
 
+use super::proofs::Proofs;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub from_person: IdFp,
@@ -83,8 +85,7 @@ pub struct PadProject {
 #[derive(Debug, Default)]
 pub struct Ledger {
     pub projects: BTreeMap<String, PadProject>,
-    /// Each Device's ENROL-by-assertion bytes, by CID.
-    pub proofs: BTreeMap<Cid, Vec<u8>>,
+    pub proofs: Proofs,
     pub rate: Rate,
 }
 

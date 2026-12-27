@@ -13,7 +13,8 @@ impl NodeCore {
             self.pad.projects.entry(project).or_default().retention_ms = Some(retention);
         } else if let Some(cid) = key.strip_prefix("proof/") {
             let cid: u64 = cid.parse().map_err(|_| "bad proof cid")?;
-            self.pad.proofs.insert(cid, value.to_vec());
+            let kept = self.pad.proofs.put(cid, value.to_vec());
+            kept.ok_or("a stored proof is an ENROL by assertion")?;
         } else if let Some(rest) = key.strip_prefix("pad/") {
             let mut parts = rest.split('/');
             let project = project_of(parts.next().ok_or("no project")?)?;

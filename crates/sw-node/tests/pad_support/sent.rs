@@ -1,15 +1,15 @@
-//! Reading back what the node sent, and signing a Device out.
+//! Reading back what the node sent, acknowledging it, and signing a Device out.
 
 use std::collections::BTreeMap;
 
 use sw_crypto::kid_of;
 use sw_model::Cid;
 use sw_model::membership::{Stand, Statement};
-use sw_protocol::payload::{Members, Payload, SignOut};
+use sw_protocol::payload::{Members, PadAck, Payload, SignOut};
 use sw_protocol::signed::SwMessage;
 use sw_protocol::wire::Bytes;
 
-use super::Pad;
+use super::{HOUR, Pad};
 
 pub fn sw_node_cid(proof: &[u8]) -> Cid {
     let SwMessage::Signed { signed, .. } = SwMessage::from_bytes(proof).unwrap() else {
@@ -95,5 +95,19 @@ impl Pad {
             proof: Bytes(self.dev(by).proof.clone()),
         });
         self.signed(by, payload, 60_000)
+    }
+    pub fn ack(&mut self, who: u8, note_id: [u8; 32]) -> Vec<u8> {
+        self.ack_in("p", who, note_id)
+    }
+
+    pub fn ack_in(&mut self, project: &str, who: u8, note_id: [u8; 32]) -> Vec<u8> {
+        let proof = Bytes(self.dev(who).proof.clone());
+        let payload = Payload::PadAck(PadAck {
+            project: project.into(),
+            note_id,
+            reply: None,
+            proof,
+        });
+        self.signed(who, payload, HOUR)
     }
 }

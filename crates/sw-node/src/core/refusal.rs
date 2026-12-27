@@ -15,6 +15,8 @@ pub enum NodeRefusal {
     Unsupported(u8),
     /// Anything but `HELLO` before `HELLO`.
     NoHello,
+    /// A Device signed in for the app sent something other than what it may (`app_device`).
+    NotForAnApp,
     UnknownPerson,
     /// The key was signed out; it can never enrol again.
     SignedOut,

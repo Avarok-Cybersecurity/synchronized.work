@@ -2,6 +2,7 @@
 //! and Carol joined it; each has one Device enrolled by assertion from the testkit issuer.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+mod app;
 mod sent;
 
 use std::collections::BTreeMap;
@@ -16,6 +17,7 @@ use sw_protocol::wire::Bytes;
 use sw_testkit::LabelledEntropy;
 use sw_testkit::pad::{PadDevice, issuer};
 
+pub use app::*;
 pub use sent::*;
 
 pub const NOW: u64 = 1_795_000_000_000;
@@ -31,6 +33,8 @@ pub struct Pad {
     /// Alice's second and third machines, not enrolled until a test does it.
     pub e: PadDevice,
     pub f: PadDevice,
+    /// Alice's app, not enrolled either.
+    pub app: PadDevice,
     pub stored: BTreeMap<String, Vec<u8>>,
     nonce: u8,
 }
@@ -63,6 +67,7 @@ impl Pad {
             d: PadDevice::new(4, 14, 104, NOW),
             e: PadDevice::new(1, 15, 105, NOW),
             f: PadDevice::new(1, 16, 106, NOW),
+            app: app_device(),
             stored: BTreeMap::new(),
             nonce: 0,
         };
@@ -125,6 +130,7 @@ impl Pad {
             3 => &self.c,
             4 => &self.d,
             5 => &self.e,
+            APP => &self.app,
             _ => &self.f,
         }
     }
@@ -225,21 +231,6 @@ impl Pad {
             scope,
             to: targets,
             body,
-            proof,
-        });
-        self.signed(who, payload, HOUR)
-    }
-
-    pub fn ack(&mut self, who: u8, note_id: [u8; 32]) -> Vec<u8> {
-        self.ack_in("p", who, note_id)
-    }
-
-    pub fn ack_in(&mut self, project: &str, who: u8, note_id: [u8; 32]) -> Vec<u8> {
-        let proof = Bytes(self.dev(who).proof.clone());
-        let payload = Payload::PadAck(PadAck {
-            project: project.into(),
-            note_id,
-            reply: None,
             proof,
         });
         self.signed(who, payload, HOUR)
