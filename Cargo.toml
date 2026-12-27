@@ -67,7 +67,7 @@ citadel_user = { git = "https://github.com/Avarok-Cybersecurity/Citadel-Protocol
 # server key behind /.well-known/citadel. Pinned to the published batch-1116 commit.
 citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-internal-service", rev = "5b2374ec9958a31f7b4e2a45b37ca454e14911db" }
 # Files and LatticeDB as the Citadel App SDK has them (the same crate the App uses).
-citadel-app-data = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "0232936668a2c56158d8346c078683263f1b21b6", features = ["lattice"] }
+citadel-app-data = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "4bde846705d7a55da15fce0b935a08414aa15f28", features = ["lattice"] }
 # lattice-db main at 88b9084a (v0.5.0, untagged): the storage trait, the wasm DurableEngine and
 # the exported LatticeStorage conformance suite.
 latticedb-core = { git = "https://github.com/Avarok-Cybersecurity/lattice-db", rev = "88b9084a3ae45aa1c44617ffc605d2082c111b8e" }

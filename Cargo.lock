@@ -690,7 +690,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-data"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=0232936668a2c56158d8346c078683263f1b21b6#0232936668a2c56158d8346c078683263f1b21b6"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=4bde846705d7a55da15fce0b935a08414aa15f28#4bde846705d7a55da15fce0b935a08414aa15f28"
 dependencies = [
  "async-trait",
  "citadel-app-sdk-types",
@@ -704,7 +704,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-sdk-types"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=0232936668a2c56158d8346c078683263f1b21b6#0232936668a2c56158d8346c078683263f1b21b6"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=4bde846705d7a55da15fce0b935a08414aa15f28#4bde846705d7a55da15fce0b935a08414aa15f28"
 dependencies = [
  "ciborium",
  "serde",
