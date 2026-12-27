@@ -24,6 +24,8 @@ pub struct TaskView {
     pub tier: Option<String>,
     pub status: Option<String>,
     pub owner: Option<String>,
+    /// The task this one is in.
+    pub parent: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -235,5 +237,8 @@ fn apply_task_write(project: &mut ProjectView, w: TaskWrite) {
     }
     if let Some(o) = f.owner {
         task.owner = Some(o.as_str().to_owned());
+    }
+    if let Some(p) = f.parent {
+        task.parent = Some(p);
     }
 }

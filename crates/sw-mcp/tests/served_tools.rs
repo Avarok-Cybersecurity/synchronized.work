@@ -20,6 +20,7 @@ fn every_composed_router_is_served() {
         "attach",
         "sign_in_start",
         "project_status",
+        "task_search",
         "scratchpad_post",
         "project_create",
         "work_announce",

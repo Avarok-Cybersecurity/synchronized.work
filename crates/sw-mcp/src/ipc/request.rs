@@ -73,6 +73,12 @@ pub enum Request {
         project: String,
         task: String,
     },
+    TaskSearch {
+        project: String,
+        question: String,
+        within: Option<String>,
+        limit: usize,
+    },
     AgentStatus {
         agent_id: String,
     },

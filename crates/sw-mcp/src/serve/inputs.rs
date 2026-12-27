@@ -91,6 +91,17 @@ pub struct TaskInput {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskSearchInput {
+    pub project: String,
+    /// Words of the task looked for.
+    pub question: String,
+    /// Only tasks under this one, at any depth, when given.
+    pub within: Option<String>,
+    /// At most 64.
+    pub limit: usize,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct AgentInput {
     pub agent_id: String,
 }

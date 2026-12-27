@@ -8,6 +8,7 @@ pub mod embedding;
 mod ids;
 pub mod membership;
 pub mod readiness;
+pub mod search;
 pub mod space;
 pub mod tier;
 mod tree;

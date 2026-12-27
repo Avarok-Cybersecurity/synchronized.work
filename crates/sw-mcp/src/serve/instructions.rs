@@ -27,4 +27,5 @@ Your user decides who is let in: answer a join request, share a repository with 
 sign a device out only when they explicitly say so.
 
 attach, post_status, post_progress and await_signal are for tasks on a shared task tree and \
-prompts from your owner's trusted controllers; ordinary work needs none of them.";
+prompts from your owner's trusted controllers; ordinary work needs none of them. On such a tree, \
+task_search finds a task by its words, or among the tasks under one, once you are attached.";

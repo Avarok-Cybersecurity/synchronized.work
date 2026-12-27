@@ -89,6 +89,15 @@ async fn a_code_for_another_project_than_asked_is_refused_and_a_followed_project
     })
     .await;
     assert_eq!(fed["agents"]["agent-1"]["lane"], json!("running"));
+    let search = Request::TaskSearch {
+        project: project.clone(),
+        question: project.clone(),
+        within: None,
+        limit: 5,
+    };
+    let found = ask(&home, search, 0).await.unwrap();
+    assert_eq!(found["tasks"][0]["task_id"], json!(project), "{found}");
+    assert_eq!(found["tasks"][0]["agents"][0]["agent_id"], json!("agent-1"));
 
     let other = ask(
         &home,
