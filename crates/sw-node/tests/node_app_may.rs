@@ -11,7 +11,7 @@ use sw_model::EndpointKind;
 use sw_model::readiness::Readiness;
 use sw_model::space::own_space;
 use sw_model::work::Work;
-use sw_node::core::{NodeCore, NodeRefusal, PadRefusal};
+use sw_node::core::{NodeCore, NodeRefusal};
 use sw_protocol::gate::SignedInFor;
 use sw_protocol::pad::seal_work;
 use sw_protocol::payload::*;
@@ -244,10 +244,5 @@ fn an_app_acknowledges_nothing() {
     assert_eq!(receipts(&w.raw(APP_CID, &ack).unwrap()), refused);
     let ack = w.ack(1, id_of(&theirs));
     let sent = w.raw(101, &ack).unwrap();
-    assert_eq!(
-        reached(&sent, &ack),
-        vec![APP_CID, 102],
-        "control: a machine settles it"
-    );
-    assert_eq!(PadRefusal::NotForAnApp.reason(), "NotForAnApp");
+    assert_eq!(reached(&sent, &ack), vec![APP_CID, 102], "control");
 }

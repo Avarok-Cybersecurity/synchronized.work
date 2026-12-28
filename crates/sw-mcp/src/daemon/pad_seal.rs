@@ -1,5 +1,4 @@
-//! Sealing a note to the Devices chosen for it, and keeping what was sent. A note for one's
-//! own other Devices is chosen here too.
+//! Sealing a note to the Devices chosen for it, and keeping what was sent.
 
 use serde_json::json;
 use sw_protocol::body::Audience;
@@ -8,53 +7,11 @@ use sw_protocol::pad::{Recipient, seal_text};
 use sw_protocol::payload::{PadDirectory, PadNote, PadScope, PadText, Payload};
 use sw_protocol::wire::Bytes;
 
-use super::devices::{kid, name_among};
 use super::pad_in::signal_hex;
 use super::{Daemon, now_ms};
-use crate::pad::state::{Sent, device_party};
+use crate::pad::state::Sent;
 
 impl Daemon {
-    /// A note for this Person's own other Devices: all of them, or the ones named.
-    pub(super) fn post_own(
-        &mut self,
-        d: &PadDirectory,
-        to: Option<Vec<String>>,
-        text: PadText,
-    ) -> Result<serde_json::Value, String> {
-        let retention = d.retention_ms.ok_or("no retention for one's own notes")?;
-        let mine = self.own_roster().to_vec();
-        let devices: Vec<BoundDevice> = match &to {
-            None => mine
-                .iter()
-                .filter(|b| Some(b.cid) != self.cid)
-                .cloned()
-                .collect(),
-            Some(names) => names
-                .iter()
-                .map(|n| {
-                    let wanted = self.device_named(n)?;
-                    let there = mine.iter().find(|b| kid(b) == wanted).cloned();
-                    there.ok_or_else(|| format!("the node does not list {n:?} now"))
-                })
-                .collect::<Result<_, _>>()?,
-        };
-        if devices.is_empty() {
-            return Err(
-                "you are signed in on no other device yet; run the same setup there".into(),
-            );
-        }
-        if devices.iter().any(|b| Some(b.cid) == self.cid) {
-            return Err("that is this device".into());
-        }
-        let owed = devices
-            .iter()
-            .map(|b| device_party(b.id_fp.as_str(), b.cid))
-            .collect();
-        let names: Vec<String> = devices.iter().map(|b| name_among(b, &mine)).collect();
-        let scope = (PadScope::All, Vec::new());
-        self.store_note(d, scope, &devices, owed, text, json!(names), retention)
-    }
-
     #[allow(clippy::too_many_arguments)]
     pub(super) fn store_note(
         &mut self,

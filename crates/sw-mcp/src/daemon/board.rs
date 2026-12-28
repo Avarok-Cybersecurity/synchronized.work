@@ -14,6 +14,7 @@ use sw_protocol::payload::{PadReceipt, Payload, WorkBoard, WorkItem, WorkText};
 use sw_protocol::signed::SwMessage;
 use sw_protocol::wire::Bytes;
 
+use super::apps::is_app;
 use super::devices::name_among;
 use super::pad_in::signal_hex;
 use super::work::WORK_LEASE_S;
@@ -173,6 +174,9 @@ impl Daemon {
         let Payload::WorkBoard(b) = v.body.payload else {
             return Err("not a work board".into());
         };
+        if is_app(&device) {
+            return Err("an app announces no work".into());
+        }
         let roster = self.roster.get(&b.project).ok_or("an unknown project")?;
         // By its key: it may have enrolled again, with another proof, since the node listed it.
         let same = |d: &BoundDevice| (d.cid, &d.sign_pk) == (device.cid, &device.sign_pk);

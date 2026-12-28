@@ -10,6 +10,7 @@ use sw_protocol::payload::pad::STORAGE_FULL;
 use sw_protocol::payload::{PadReceipt, PadScope, Payload};
 use sw_protocol::signed::SwMessage;
 
+use super::apps::{device_kind, is_app};
 use super::{Daemon, now_ms};
 use crate::adapters::CitadelIdentity;
 use crate::pad::state::{AckRec, Received, Sender, device_party};
@@ -48,6 +49,9 @@ impl Daemon {
             log::info!("scratchpad: the node stored {id}");
         } else {
             log::warn!("scratchpad: the node refused {id}: {reason}");
+        }
+        if self.sent_without_copies(&id, r.stored, &reason) {
+            return;
         }
         if self.pad.receipt(&id, r.stored, reason, now_ms()).is_some() || r.stored {
             self.save_pad();
@@ -107,6 +111,7 @@ impl Daemon {
                 let from = Sender {
                     id_fp: device.id_fp.as_str().to_owned(),
                     device_cid: device.cid,
+                    device_kind: Some(device_kind(&device)),
                     device: Some(device.name),
                     seal_pk: BASE64URL_NOPAD.encode(&device.seal_pk),
                     kid: Some(HEXLOWER.encode(&v.kid)),
@@ -127,6 +132,7 @@ impl Daemon {
                     .map(Some)
                     .map_err(|e| format!("{e:?}"))
             }
+            Payload::PadAck(_) if is_app(&device) => Err("an ack from an app".into()),
             Payload::PadAck(a) => {
                 let note_id = HEXLOWER.encode(&a.note_id);
                 if v.body.iss == me && !self.pad.sent.contains_key(&note_id) {

@@ -11,7 +11,7 @@ use crate::cli_sign_in::{Issuer, account_of, grouped};
 use crate::config::Config;
 use crate::home::Home;
 use crate::ipc::{Request, call_async};
-use crate::setup::{ClaudeCode, Host, MCP_NAME, Machines};
+use crate::setup::{ClaudeCode, Host, Listed, MCP_NAME, Machines};
 use crate::signin::sign_in_of;
 use crate::terminal::{Stdio, Terminal};
 
@@ -153,13 +153,16 @@ impl Host for ThisMachine {
     async fn machines(&mut self) -> Result<Machines, String> {
         let v = call_async(self.home.ipc().clone(), Request::Devices, 0).await?;
         let device = |d: &Value| {
-            let name = d.get("name")?.as_str()?.to_owned();
-            Some((name, d.get("this_device")?.as_bool()?))
+            Some(Listed {
+                name: d.get("name")?.as_str()?.to_owned(),
+                this: d.get("this_device")?.as_bool()?,
+                app: d.get("kind").and_then(Value::as_str) == Some("app"),
+            })
         };
         let devices = v.get("devices").and_then(Value::as_array);
         Ok(Machines {
             online: v.get("online").and_then(Value::as_bool) == Some(true),
-            names: devices.into_iter().flatten().filter_map(device).collect(),
+            devices: devices.into_iter().flatten().filter_map(device).collect(),
         })
     }
 

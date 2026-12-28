@@ -6,7 +6,7 @@
 mod support;
 
 use support::typed::Typed;
-use sw_mcp::setup::{ClaudeCode, Host, Machines, run};
+use sw_mcp::setup::{ClaudeCode, Host, Listed, Machines, run};
 use sw_mcp::terminal::Terminal;
 
 struct Bench {
@@ -24,8 +24,15 @@ struct Bench {
 }
 
 fn machines(online: bool, names: &[(&str, bool)]) -> Machines {
-    let names = names.iter().map(|(n, t)| ((*n).to_owned(), *t)).collect();
-    Machines { online, names }
+    let listed = |(name, this): &(&str, bool)| Listed {
+        name: (*name).to_owned(),
+        this: *this,
+        app: false,
+    };
+    Machines {
+        online,
+        devices: names.iter().map(listed).collect(),
+    }
 }
 
 /// A machine nothing was done on yet.
@@ -202,4 +209,24 @@ async fn after_an_update_the_service_is_restarted_without_a_question() {
     run(&mut t, &mut host, false).await.unwrap();
     assert_eq!(host.did, ["service"]);
     assert!(t.said.contains("Service: restarted, to run this version."));
+}
+
+/// The app is one of the devices, but no second machine.
+#[tokio::test]
+async fn the_app_is_listed_as_what_it_is() {
+    let mut b = fresh();
+    let mut seen = machines(true, &[("build-box", true), ("phone", false)]);
+    seen.devices[1].app = true;
+    b.looks = vec![seen];
+    let mut t = Typed::person(&["n", "n", "n"]);
+    run(&mut t, &mut b, false).await.unwrap();
+    let said = &t.said;
+    assert!(
+        said.contains("  build-box  (this one)\n  phone  (the synchronized.work app: gets a copy"),
+        "{said}"
+    );
+    assert!(
+        said.contains("Run the same line on your next machine"),
+        "{said}"
+    );
 }

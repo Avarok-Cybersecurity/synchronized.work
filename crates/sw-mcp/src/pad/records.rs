@@ -13,6 +13,15 @@ pub fn person_of(party: &str) -> &str {
     party.split('/').next().unwrap_or(party)
 }
 
+/// What kind of Device a sender's is, by what it signed in for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceKind {
+    Machine,
+    /// The synchronized.work app. What it writes is never a hand-off.
+    App,
+}
+
 /// A sender as its proof bound it: Person, Device, and the Device's sealing key (base64url).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sender {
@@ -25,6 +34,9 @@ pub struct Sender {
     /// Its signing key's id, which a sign-out names.
     #[serde(default)]
     pub kid: Option<String>,
+    /// Absent in what 0.4.0 stored: not known to be a machine, so not trusted as one.
+    #[serde(default)]
+    pub device_kind: Option<DeviceKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

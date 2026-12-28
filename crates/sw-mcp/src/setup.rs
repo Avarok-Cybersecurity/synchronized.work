@@ -19,8 +19,15 @@ pub enum ClaudeCode {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Machines {
     pub online: bool,
-    /// Each machine's name, and whether it is this one.
-    pub names: Vec<(String, bool)>,
+    pub devices: Vec<Listed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub name: String,
+    pub this: bool,
+    /// The synchronized.work app, which gets a copy of what the machines write each other.
+    pub app: bool,
 }
 
 pub trait Host {
@@ -176,7 +183,7 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
         let now = host.machines().await;
         let here = now
             .as_ref()
-            .is_ok_and(|m| m.online && m.names.iter().any(|(_, this)| *this));
+            .is_ok_and(|m| m.online && m.devices.iter().any(|d| d.this));
         same = if here && now == last { same + 1 } else { 1 };
         last = now;
         if here && same >= SETTLED {
@@ -185,16 +192,20 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
         host.pause().await;
     }
     let machines = last?;
-    if !machines.online || !machines.names.iter().any(|(_, this)| *this) {
+    if !machines.online || !machines.devices.iter().any(|d| d.this) {
         return Err("the daemon runs but has not reached synchronized.work yet".into());
     }
-    for (name, this) in &machines.names {
-        t.say(&format!(
-            "  {name}{}",
-            if *this { "  (this one)" } else { "" }
-        ));
+    for d in &machines.devices {
+        let what = match d {
+            Listed { this: true, .. } => "  (this one)",
+            Listed { app: true, .. } => {
+                "  (the synchronized.work app: gets a copy of the notes between your machines)"
+            }
+            _ => "",
+        };
+        t.say(&format!("  {}{what}", d.name));
     }
-    if machines.names.len() == 1 {
+    if machines.devices.iter().filter(|d| !d.app).count() == 1 {
         t.say("Run the same line on your next machine, and it appears here.");
     }
     Ok(())
