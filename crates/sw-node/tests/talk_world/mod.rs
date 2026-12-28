@@ -59,6 +59,10 @@ pub struct TalkWorld {
     pub log: Vec<String>,
     pub sent: Vec<Vec<u8>>,
     pub boards: usize,
+    /// What became of each send.
+    pub answers: Vec<(u32, Option<String>)>,
+    /// What the app sends goes nowhere.
+    pub deaf: bool,
     /// What the issuer answers a code with, where that is not an assertion.
     pub refuse_code: Option<(u16, &'static str)>,
     pub issuer: ServerKey,
@@ -98,6 +102,8 @@ impl TalkWorld {
             log: Vec::new(),
             sent: Vec::new(),
             boards: 0,
+            answers: Vec::new(),
+            deaf: false,
             refuse_code: None,
             issuer: issuer_key(),
             own,
@@ -198,6 +204,9 @@ impl TalkWorld {
                 }
                 Out::Send(bytes) => {
                     self.sent.push(bytes.clone());
+                    if self.deaf {
+                        continue;
+                    }
                     match self.pad.raw(APP_CID, &bytes) {
                         Ok(sent) => self.deliver(sent),
                         Err(e) => self.log.push(format!("the node refused: {e:?}")),
@@ -211,7 +220,8 @@ impl TalkWorld {
                     }
                     self.rows.extend(put.into_iter().map(|r| (r.id.clone(), r)));
                 }
-                Out::Answer { .. } | Out::Reconnect => {}
+                Out::Answer { send, refused } => self.answers.push((send, refused)),
+                Out::Reconnect => {}
                 Out::Board => self.boards += 1,
                 Out::Log(why) => self.log.push(why),
             }
@@ -230,10 +240,6 @@ impl TalkWorld {
             ConversationFace::View(v) => v,
             ConversationFace::Card(c) => panic!("a card, not a conversation: {c:?}"),
         }
-    }
-
-    pub fn row(&self, note: &[u8]) -> &ConversationRow {
-        &self.rows[&hex(&id_of(note))]
     }
 
     pub fn name(&self, who: u8) -> String {

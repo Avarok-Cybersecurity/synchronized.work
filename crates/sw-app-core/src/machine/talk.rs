@@ -7,7 +7,7 @@ use super::{App, Effect};
 use crate::link::LinkRecord;
 use crate::measure::HostText;
 use crate::screen::{AppError, Screen};
-use crate::talk::{In, Out, System, Talk};
+use crate::talk::{In, Out, System, Talk, tasks};
 
 #[derive(Debug)]
 pub(super) struct Conversation {
@@ -18,6 +18,8 @@ pub(super) struct Conversation {
     /// What the app opens with is decided once.
     decided: bool,
     up: bool,
+    /// The project's tasks changed since it was told.
+    tasks_due: bool,
 }
 
 impl<M: HostText> App<M> {
@@ -30,6 +32,7 @@ impl<M: HostText> App<M> {
             on: false,
             decided: false,
             up: false,
+            tasks_due: false,
         });
         self
     }
@@ -99,8 +102,21 @@ impl<M: HostText> App<M> {
         }
     }
 
+    pub(super) fn tasks_changed(&mut self) {
+        if let Some(c) = &mut self.talk {
+            c.tasks_due = true;
+        }
+    }
+
     /// After every input: tells the conversation about the session, and opens with it.
     pub(super) fn talk_follows(&mut self, out: &mut Vec<Effect>) {
+        let due = self.talk.as_mut().map(|c| &mut c.tasks_due);
+        if due.is_some_and(std::mem::take)
+            && let Some(live) = &self.live
+        {
+            let tasks = tasks(live.state());
+            self.talk_input(In::Tasks(tasks), out);
+        }
         let Some(was_up) = self.talk.as_ref().map(|c| c.up) else {
             return;
         };

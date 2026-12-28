@@ -176,6 +176,10 @@ impl Talk {
                 self.listed(proof);
                 Ok(Heard::Kept)
             }
+            SwMessage::Unsigned(Payload::PadReceipt(r)) => {
+                self.receipt(r);
+                Ok(Heard::Kept)
+            }
             SwMessage::Unsigned(_) => return,
             SwMessage::Signed { .. } => reader.signed(m),
         };

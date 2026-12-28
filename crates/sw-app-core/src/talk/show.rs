@@ -1,6 +1,6 @@
 //! What changed since the page was last told, and nothing else.
 
-use citadel_app_sdk_types::calls::conversation::{ConversationComposer, ConversationFace};
+use citadel_app_sdk_types::calls::conversation::ConversationFace;
 
 use super::faces::{self, Around};
 use super::rows::row;
@@ -62,8 +62,11 @@ impl Talk {
                     since_ms: held.since_ms,
                     notice: self.notice(),
                     reconnect: self.line.down.is_some(),
-                    composer: ConversationComposer::Absent,
-                    asides: vec![self.boards.aside(&self.devices, self.now)],
+                    composer: self.composer(),
+                    asides: [self.boards.aside(&self.devices, self.now)]
+                        .into_iter()
+                        .chain(self.tasks.clone())
+                        .collect(),
                 }));
             }
         })

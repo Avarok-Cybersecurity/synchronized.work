@@ -16,17 +16,21 @@ mod ports;
 mod rows;
 mod show;
 mod steps;
+mod tasks;
 mod types;
 mod wire;
 mod words;
+mod writing;
 
 pub use faces::action;
 pub use ports::{DRAW_BYTES, Now, System};
 pub use types::{Answered, Call, In, Out, SignInConfig};
 
+pub use tasks::aside as tasks;
+
 use std::collections::VecDeque;
 
-use citadel_app_sdk_types::calls::conversation::ConversationFace;
+use citadel_app_sdk_types::calls::conversation::{ConversationAside, ConversationFace};
 use sw_device::pin::IssuerPin;
 use sw_protocol::signed::SwMessage;
 
@@ -61,7 +65,10 @@ pub struct Talk {
     devices: Devices,
     notes: Notes,
     boards: Boards,
+    /// The linked project's open tasks, where there is one.
+    tasks: Option<ConversationAside>,
     line: online::Line,
+    sending: Vec<writing::Sending>,
     /// Messages for the next frame: a burst is worked through at once, not one by one.
     queue: VecDeque<SwMessage>,
     /// One came since the last frame.
@@ -86,7 +93,9 @@ impl Talk {
             devices: Devices::default(),
             notes: Notes::default(),
             boards: Boards::default(),
+            tasks: None,
             line: online::Line::default(),
+            sending: Vec::new(),
             queue: VecDeque::new(),
             burst: false,
             save: keep::Save::default(),
@@ -113,7 +122,8 @@ impl Talk {
     }
 
     pub fn wants_frames(&self) -> bool {
-        self.burst || !self.queue.is_empty() || self.save.due() || self.awaits_the_node()
+        let waits = self.awaits_the_node() || self.awaits_a_receipt();
+        self.burst || !self.queue.is_empty() || self.save.due() || waits
     }
 
     fn finish(&mut self) -> Vec<Out> {

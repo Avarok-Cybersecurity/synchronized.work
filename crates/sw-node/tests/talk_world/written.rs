@@ -4,7 +4,7 @@ use super::*;
 
 impl TalkWorld {
     /// The keys the app enrolled, as another Device seals to them.
-    fn app(&self) -> sw_protocol::gate::BoundDevice {
+    pub fn app(&self) -> sw_protocol::gate::BoundDevice {
         let issuer = self.issuer.public_key().as_bytes().to_vec();
         let find = |b: &Vec<u8>| {
             sw_protocol::gate::verify_proof(b, &issuer, &sw_node::identity::CitadelIdentity).ok()
@@ -81,8 +81,13 @@ impl TalkWorld {
         };
         let text = self.text(who, body, by, None).bound(place).unwrap();
         let app = self.app();
-        let writer = if who == M1 { M2 } else { M1 };
-        let mut recipients = self.pad.recipients(&[writer]);
+        // The reply is for the note's writer: the app itself, or the other machine.
+        let writer: &[u8] = match (body_of(note).from, who) {
+            (APP_CID, _) => &[],
+            (_, M1) => &[M2],
+            _ => &[M1],
+        };
+        let mut recipients = self.pad.recipients(writer);
         if copy {
             recipients.push(sw_protocol::pad::Recipient {
                 cid: app.cid,
@@ -97,6 +102,32 @@ impl TalkWorld {
             proof: Bytes(self.pad.dev(who).proof.clone()),
         });
         let bytes = self.pad.signed(who, payload, HOUR);
+        self.send(who, &bytes);
+    }
+
+    pub fn row(&self, note: &[u8]) -> &ConversationRow {
+        &self.rows[&hex(&id_of(note))]
+    }
+
+    /// The person sends `text` to the machines `to`.
+    pub fn write(&mut self, send: u32, to: &[u8], text: &str) {
+        let kid = |who: &u8| hex(&sw_crypto::kid_of(self.pad.dev(*who).sign.public_key()));
+        let to = to.iter().map(kid).collect();
+        self.feed(In::Did(ConversationEvent::Send {
+            send,
+            to,
+            text: text.into(),
+        }));
+    }
+
+    /// `who` signs the machine `other` out, and the node says so to everyone.
+    pub fn sign_machine_out(&mut self, who: u8, other: u8) {
+        let payload = Payload::SignOut(SignOut {
+            kid: sw_crypto::kid_of(self.pad.dev(other).sign.public_key()),
+            target: Bytes(self.pad.dev(other).proof.clone()),
+            proof: Bytes(self.pad.dev(who).proof.clone()),
+        });
+        let bytes = self.pad.signed(who, payload, 60_000);
         self.send(who, &bytes);
     }
 

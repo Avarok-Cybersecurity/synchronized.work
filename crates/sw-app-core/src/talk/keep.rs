@@ -188,6 +188,7 @@ impl Talk {
         self.devices = Devices::default();
         self.boards = Boards::default();
         self.queue.clear();
+        self.sending.clear();
         self.save = Save::default();
         self.unkept = None;
         self.line = online::Line::at(self.line.cid());

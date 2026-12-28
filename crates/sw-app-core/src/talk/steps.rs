@@ -16,6 +16,7 @@ impl Talk {
                 self.work(system);
             }
             self.wait(ms, system);
+            self.wait_for_receipts(ms);
         } else if let In::Message(m) = input {
             self.queue.push_back(m);
             if !std::mem::replace(&mut self.burst, true) {
@@ -23,6 +24,9 @@ impl Talk {
             }
         } else if self.read_clock(system) {
             self.other(input, system);
+        } else if let In::Did(ConversationEvent::Send { send, .. }) = input {
+            let why = "This computer did not say what time it is. It was not sent.";
+            self.answer(send, Some(why.into()));
         }
         self.keep_if_due();
         self.finish()
@@ -53,7 +57,10 @@ impl Talk {
         match input {
             In::Kept { key, value } => self.kept(key, value, system),
             In::Online { cid } => self.online(cid, system),
-            In::Offline { why } => self.line.down(why),
+            In::Offline { why } => {
+                self.line.down(why);
+                self.connection_dropped();
+            }
             In::NotKept { key, reason } if key == keep::DEVICE => self.unkept = Some(reason),
             In::NotKept { key, reason } => {
                 self.out
@@ -81,10 +88,10 @@ impl Talk {
                 self.linked(outcome, system);
             }
             In::Did(ConversationEvent::Action { id, text }) => self.act(&id, text, system),
-            In::Did(ConversationEvent::Send { send, .. }) => self.out.push(Out::Answer {
-                send,
-                refused: Some("This version of the app only reads.".into()),
-            }),
+            In::Did(ConversationEvent::Send { send, to, text }) => {
+                self.write(send, &to, &text, system);
+            }
+            In::Tasks(tasks) => self.tasks = Some(tasks),
             In::Message(_) | In::Tick(_) => {}
         }
     }

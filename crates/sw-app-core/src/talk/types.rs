@@ -1,7 +1,7 @@
 //! What the conversation is told, and what it asks of the App.
 
 use citadel_app_sdk_types::calls::conversation::{
-    ConversationEvent, ConversationFace, ConversationRow,
+    ConversationAside, ConversationEvent, ConversationFace, ConversationRow,
 };
 use sw_model::Cid;
 use sw_protocol::signed::SwMessage;
@@ -51,6 +51,8 @@ pub enum In {
     NotForgotten {
         reason: String,
     },
+    /// The linked project's tasks changed.
+    Tasks(ConversationAside),
     /// Something [`Talk::takes`].
     Message(SwMessage),
     WellKnown(Answered),

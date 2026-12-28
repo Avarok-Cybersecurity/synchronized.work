@@ -104,6 +104,7 @@ impl<M: HostText> App<M> {
 
     /// The tree, or the empty state while no Task is visible; the graph follows the fold.
     pub(super) fn show_live(&mut self) {
+        self.tasks_changed();
         let Some(live) = &self.live else { return };
         let state = live.state();
         if state.tasks.is_empty() {

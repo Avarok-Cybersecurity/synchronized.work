@@ -9,6 +9,17 @@ const SIZES = [
   ['390', { viewport: { width: 390, height: 844 } }],
 ];
 const said = (step) => console.log(`  ok   ${step}`);
+/** The notes in what `pad inbox` prints. */
+const notes = (inbox) => {
+  const found = [];
+  const walk = (v) => {
+    if (typeof v !== 'object' || v === null) return;
+    if (typeof v.note_id === 'string') found.push(v);
+    Object.values(v).forEach(walk);
+  };
+  walk(JSON.parse(inbox));
+  return found;
+};
 const see = (tab, words) => tab.getByText(words, { exact: false }).first().waitFor({ timeout: 30_000 });
 
 export async function story({ open, machine, shots }) {
@@ -44,9 +55,7 @@ export async function story({ open, machine, shots }) {
 
   await machine('spark', 'pad', '--as', 'claude', 'post', '--to', 'dgx/codex', 'The parser is done. Please run the slow tests on the GPU.');
   await see(tab, 'The parser is done');
-  const inbox = JSON.stringify(await machine('dgx', 'pad', '--as', 'codex', 'inbox'));
-  const id = /[0-9a-f]{64}/.exec(inbox)?.[0];
-  assert.ok(id, `dgx has the note: ${inbox.slice(0, 300)}`);
+  const id = notes(await machine('dgx', 'pad', '--as', 'codex', 'inbox'))[0].note_id;
   await see(tab, 'Waiting for dgx');
   await machine('dgx', 'pad', '--as', 'codex', 'ack', id, '--reply', 'Running them now, about ten minutes.');
   await see(tab, 'Running them now');
@@ -54,6 +63,27 @@ export async function story({ open, machine, shots }) {
   await see(tab, 'All 412 tests pass');
   await shot('4-conversation');
   said('notes of both machines and the acknowledgement are in the conversation');
+
+  await tab.getByRole('button', { name: /Every machine/ }).last().click();
+  await tab.getByRole('menuitemcheckbox', { name: /dgx/ }).click();
+  await tab.keyboard.press('Escape');
+  const box = tab.getByTestId('app-conversation-input');
+  await box.fill('Stop after this run, I need the GPU.');
+  await box.press('Enter');
+  await see(tab, 'Waiting for dgx');
+  const mine = tab.getByText('Stop after this run');
+  await mine.waitFor();
+  assert.equal(await box.inputValue(), '');
+  const told = await machine('dgx', 'pad', 'inbox');
+  assert.ok(told.includes('Stop after this run'), told.slice(0, 400));
+  assert.ok(!(await machine('spark', 'pad', 'inbox')).includes('Stop after this run'), 'spark was not chosen');
+  const note = notes(told).find((n) => JSON.stringify(n).includes('Stop after this run'));
+  await machine('dgx', 'pad', '--as', 'codex', 'ack', note.note_id, '--reply', 'Stopping when it is done.');
+  await see(tab, 'Stopping when it is done.');
+  await machine('dgx', 'work', 'announce', '--agent', 'codex', '--minutes', '30', '--summary', 'Running the slow tests', 'package.json');
+  await see(tab, 'Running the slow tests');
+  await shot('5-written');
+  said('a note written here reached the chosen machine only, its answer is shown, and what that machine works on');
 
   await tab.evaluate(() => window.__page.remount());
   await see(tab, 'All 412 tests pass');
@@ -65,16 +95,16 @@ export async function story({ open, machine, shots }) {
   await lose();
   await see(tab, 'Not connected');
   await see(tab, 'All 412 tests pass');
-  await shot('5-offline');
+  await shot('6-offline');
   said('offline it says so, and keeps what it has');
 
   await tab.getByRole('button', { name: /More|Actions/ }).click();
   await tab.getByRole('menuitem', { name: 'Sign this app out' }).click();
   await see(tab, 'Sign this app out?');
-  await shot('6-sign-out');
+  await shot('7-sign-out');
   await tab.getByRole('button', { name: 'Sign out', exact: true }).click();
   await see(tab, 'This app is signed out');
   assert.deepEqual(await tab.evaluate(() => [...window.__page.agent.kept.keys()].filter((k) => k !== 'talk/issuer')), []);
-  await shot('7-signed-out');
+  await shot('8-signed-out');
   said('signed out, nothing of it is left on this computer');
 }
