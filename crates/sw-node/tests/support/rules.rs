@@ -19,6 +19,7 @@ pub fn rules(issuer: &SigningKey) -> Rules {
             tasks_per_person: 12,
             pad_rate_per_min: 10,
             pad_pending_max: 50,
+            pad_pending_per_writer: 20,
             work_rate_per_min: 30,
             pad_bytes_per_person: 4 * 1024 * 1024,
             pad_bytes_total: 40 << 20,

@@ -87,6 +87,8 @@ pub struct Ledger {
     pub projects: BTreeMap<String, PadProject>,
     pub proofs: Proofs,
     pub rate: Rate,
+    /// Acks, counted apart: whoever is written to a lot can still answer.
+    pub answers: Rate,
 }
 
 /// When each Person's recent messages were accepted (in memory: a restart forgets at most one

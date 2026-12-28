@@ -88,10 +88,11 @@ SW_INBOX_MAX_BYTES = "4194304"
 SW_MAX_PERSONS = "200"
 SW_MAX_TASKS = "5000"
 SW_TASKS_PER_PERSON = "500"
-# The developer scratchpad (owner decision 2026-11-16): 10 notes or acks a minute per Person,
-# 50 notes pending per target per project. Retention is each project's PAD_POLICY.
+# The developer scratchpad (owner decision 2026-11-16): 10 notes and 10 acks a minute per
+# Person, 50 notes pending per target per project, 20 of them from one writer. Retention is each project's PAD_POLICY.
 SW_PAD_RATE_PER_MIN = "10"
 SW_PAD_PENDING_MAX = "50"
+SW_PAD_PENDING_PER_WRITER = "20"
 # What one Person's Devices may have stored in live notes, acks and work boards (4 MiB: about
 # 160 notes to three Devices); the node holds it in memory, in a 128 MB isolate.
 SW_PAD_BYTES_PER_PERSON = "4194304"

@@ -208,7 +208,7 @@ impl NodeCore {
         }
         self.pad_proof(v, &n.proof.0)?;
         let targets = self.pad_targets(v, n)?;
-        let full = self.pad_full(&n.project, &targets, now_ms);
+        let full = self.pad_full(&n.project, &v.body.iss, &targets, now_ms);
         if full {
             return Err(PadRefusal::PendingFull.into());
         }

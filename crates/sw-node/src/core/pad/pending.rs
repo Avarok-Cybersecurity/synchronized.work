@@ -9,15 +9,25 @@ use super::ledger::{Acker, Entry};
 use crate::core::NodeCore;
 
 impl NodeCore {
-    /// Whether one of `targets` already has as many waiting notes in `project` as it may.
-    pub(super) fn pad_full(&self, project: &str, targets: &BTreeSet<IdFp>, now_ms: u64) -> bool {
-        let max = self.rules.limits.pad_pending_max;
+    /// Whether one of `targets` already has as many waiting notes in `project` as it may, in
+    /// all or from `writer`. One's own machines share the whole list.
+    pub(super) fn pad_full(
+        &self,
+        project: &str,
+        writer: &IdFp,
+        targets: &BTreeSet<IdFp>,
+        now_ms: u64,
+    ) -> bool {
+        let limits = self.rules.limits;
         self.pad.projects.get(project).is_some_and(|p| {
             targets.iter().any(|t| {
                 let waiting = |e: &&Entry| {
                     e.exp > now_ms && e.devices.iter().any(|cid| self.pad_waits(e, t, *cid))
                 };
-                p.notes.values().filter(waiting).count() >= max
+                let all = p.notes.values().filter(waiting);
+                let theirs = all.clone().filter(|e| e.from_person == *writer);
+                all.count() >= limits.pad_pending_max
+                    || (t != writer && theirs.count() >= limits.pad_pending_per_writer)
             })
         })
     }

@@ -75,7 +75,7 @@ impl NodeCore {
         // It is kept with the note, and counts against the note's author like the note does.
         self.pad_room(&author, bytes.len(), now_ms)?;
         let rate = self.rules.limits.pad_rate_per_min;
-        if !self.pad.rate.take(&by, now_ms, rate) {
+        if !self.pad.answers.take(&by, now_ms, rate) {
             return Err(PadRefusal::RateLimited.into());
         }
         let mut effects = vec![Effect::Put {
