@@ -1,11 +1,11 @@
 //! `SUBSCRIBE` / `UNSUBSCRIBE`, and the marks and live `EVENT`s each change makes.
 
 use sw_model::{Cid, IdFp};
-use sw_protocol::payload::{StatusUpdate, Subscribe, SubscribeOp};
+use sw_protocol::payload::{Subscribe, SubscribeOp};
 
 use super::render::{Lens, digest, render};
 use super::task_to_bytes;
-use super::{AgentMark, Author, Entry, TaskMark, agent_mark_key, agent_to_bytes, task_mark_key};
+use super::{Author, Entry, TaskMark, task_mark_key};
 use crate::core::tree::Change;
 use crate::core::{Effect, NodeCore, NodeRefusal};
 
@@ -65,7 +65,7 @@ impl NodeCore {
 
     /// The first time a Project is fed, its Tasks written before the feed existed (none of
     /// `except`) get marks, oldest first, so a viewer's first catch-up includes them.
-    fn adopt_unmarked(
+    pub(super) fn adopt_unmarked(
         &mut self,
         project: &str,
         except: &[String],
@@ -155,34 +155,9 @@ impl NodeCore {
             };
             effects.extend(self.put_task_marks(vec![mark])?);
             effects.extend(self.fan_out_task(id)?);
+            let gone = self.feed.drop_agents_of(id).into_iter();
+            effects.extend(gone.map(|key| Effect::Delete { key }));
         }
-        Ok(effects)
-    }
-
-    /// Marks and sends an Agent's new `STATUS_UPDATE`.
-    pub(in crate::core) fn feed_status(
-        &mut self,
-        by: Author,
-        s: &StatusUpdate,
-    ) -> Result<Vec<Effect>, NodeRefusal> {
-        let Some(task) = self.tree.get(&s.task_id) else {
-            return Ok(Vec::new());
-        };
-        let project = task.project.clone();
-        let mut effects = self.adopt_unmarked(&project, &[])?;
-        let cursor = self.feed.next_cursor(&project);
-        let mark = AgentMark {
-            project: project.clone(),
-            cursor,
-            by,
-            status: s.clone(),
-        };
-        effects.push(Effect::Put {
-            key: agent_mark_key(&project, &s.agent_id),
-            value: agent_to_bytes(&mark)?,
-        });
-        self.feed.put_agent(mark.clone());
-        effects.extend(self.fan_out(&project, Entry::Agent(&mark))?);
         Ok(effects)
     }
 
@@ -194,7 +169,11 @@ impl NodeCore {
     }
 
     /// One `EVENT` per subscribed session whose Person may see something of `entry`.
-    fn fan_out(&self, project: &str, entry: Entry<'_>) -> Result<Vec<Effect>, NodeRefusal> {
+    pub(super) fn fan_out(
+        &self,
+        project: &str,
+        entry: Entry<'_>,
+    ) -> Result<Vec<Effect>, NodeRefusal> {
         let mut effects = Vec::new();
         for cid in self.feed.subscribers(project) {
             let Ok(person) = self.viewer_of(cid, project) else {

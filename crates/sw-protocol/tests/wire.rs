@@ -67,8 +67,9 @@ fn unknown_and_missing_keys_are_refused() {
 
 #[test]
 fn unknown_type_and_both_slots_are_refused() {
+    // The first type nobody has been given.
     let bytes = encode(&Value::Map(vec![
-        (1.into(), 25.into()),
+        (1.into(), 29.into()),
         (2.into(), hello().to_value()),
     ]))
     .unwrap();

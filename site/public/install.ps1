@@ -61,6 +61,7 @@
         } else {
             $slug = ($env:COMPUTERNAME.ToLowerInvariant() -replace '[^a-z0-9-]', '-').TrimStart('-')
             if ($slug.Length -gt 64) { $slug = $slug.Substring(0, 64) }
+            $slug = $slug.TrimEnd('-')
             if (-not $slug) { $slug = 'device' }
             New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
             $text = (Get-Content -Raw (Join-Path $x 'config.toml')).Replace('DEVICE_SLUG', $slug)
@@ -75,7 +76,7 @@
             Write-Host "Added $dest to your user PATH; open a new terminal for it to take effect."
         }
         if (($env:Path -split ';') -notcontains $dest) { $env:Path = "$env:Path;$dest" }
-        Write-Host "Next: run 'sw-mcp daemon' in a terminal you keep open, then 'sw-mcp sign-in' in another."
+        Write-Host 'Next: sw-mcp setup'
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }

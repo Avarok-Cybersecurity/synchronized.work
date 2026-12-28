@@ -1,0 +1,33 @@
+{
+  "client": [
+    ["claude-code", "claude"],
+    ["cursor-vscode", "cursor"],
+    ["codex-mcp-client", "codex"],
+    ["gemini-cli-mcp-client", "gemini"],
+    ["opencode", "opencode"],
+    ["Grok Build", "grok-build"],
+    ["my_tool 2.0", "my_tool-2-0"],
+    ["--x--", "x"],
+    ["", "agent"],
+    ["  ", "agent"],
+    ["\u202egrok\u200b", "grok"],
+    ["\u0433rok", "rok"],
+    ["dgx/claude\n", "dgx-claude"],
+    ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+    ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+  ],
+  "refused": ["", "Claude", "-claude", "_claude", "cl aude", "claude/2", "claude#2", "gr\u00f6k", "\u202eclaude", "claude\u200b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+  "kept": ["claude", "claude-2", "my_tool", "7", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+  "writer_kid": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "refs": [
+    {"refs": ["PR 9", "sw-from:nologik-m3#01234567/claude", "sw-to:dgx#89abcdef/codex"],
+     "left": ["PR 9"], "from": "nologik-m3#01234567/claude", "to": ["dgx#89abcdef/codex"]},
+    {"refs": ["sw-to:dgx#89abcdef/codex", "sw-to:dgx#89abcdef/claude"],
+     "left": [], "from": null, "to": ["dgx#89abcdef/codex", "dgx#89abcdef/claude"]},
+    {"refs": ["sw-from:nologik-m3#89abcdef/claude"], "left": [], "from": null, "to": []},
+    {"refs": ["sw-from:nologik-m3#01234567/Claude Code", "sw-to:dgx/codex", "sw-to:dgx#89ABCDEF/codex", "sw-to:#89abcdef/codex"],
+     "left": [], "from": null, "to": []},
+    {"refs": ["sw-from:a#01234567/one", "sw-from:a#01234567/two"], "left": [], "from": "a#01234567/one", "to": []},
+    {"refs": ["see sw-to:dgx#89abcdef/codex"], "left": ["see sw-to:dgx#89abcdef/codex"], "from": null, "to": []}
+  ]
+}

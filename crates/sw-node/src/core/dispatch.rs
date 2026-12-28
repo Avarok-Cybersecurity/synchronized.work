@@ -1,14 +1,16 @@
 //! One inbound message: decode, gate, apply.
 
 use sw_model::{Cid, EndpointKind};
+use sw_protocol::WireError;
 use sw_protocol::body::Audience;
 use sw_protocol::gate::{Verified, Verifier, accept_unsigned, verify};
 use sw_protocol::payload::Payload;
+use sw_protocol::payload::limits::MESSAGE_BYTES;
 use sw_protocol::signed::SwMessage;
 
 use super::feed::Author;
 use super::inbox::{self, Queued};
-use super::{Effect, NodeCore, NodeRefusal, enrol};
+use super::{Effect, NodeCore, NodeRefusal};
 use crate::identity::CitadelIdentity;
 
 pub fn seq_key(kid: &[u8; 32]) -> String {
@@ -33,6 +35,9 @@ impl NodeCore {
         bytes: &[u8],
         now_ms: u64,
     ) -> Result<Vec<Effect>, NodeRefusal> {
+        if bytes.len() > MESSAGE_BYTES {
+            return Err(NodeRefusal::Wire(WireError::Length("message")));
+        }
         if let Some(answered) = self.identity_challenge(cid, bytes, now_ms) {
             return answered;
         }
@@ -58,7 +63,7 @@ impl NodeCore {
             verifier,
             now_ms,
         )?;
-        let receipted = self.receipt_project(&verified.body.payload);
+        let receipted = self.receipt_project(&verified.body.iss, &verified.body.payload);
         let mut effects = match self.signed(cid, &verified, bytes, now_ms) {
             Ok(effects) => effects,
             Err(NodeRefusal::Pad(r)) => return self.pad_refused(&verified, r),
@@ -84,6 +89,7 @@ impl NodeCore {
         bytes: &[u8],
         now_ms: u64,
     ) -> Result<Vec<Effect>, NodeRefusal> {
+        self.app_may_ask(cid, &payload)?;
         match payload {
             Payload::Hello(_) => {
                 self.greeted.insert(cid);
@@ -112,6 +118,7 @@ impl NodeCore {
         bytes: &[u8],
         now_ms: u64,
     ) -> Result<Vec<Effect>, NodeRefusal> {
+        self.app_may_sign(v)?;
         let iss = &v.body.iss;
         let limits = self.rules.limits;
         let by = Author {
@@ -119,37 +126,23 @@ impl NodeCore {
             from: v.body.from,
         };
         let change = match &v.body.payload {
-            Payload::Enrol(e) => {
-                let policy = self.rules.new_person_policy;
-                let record = enrol::apply(&self.directory, v, e, policy, limits.max_persons)?;
-                let value = sw_protocol::record::record_to_bytes(&record)?;
-                let key = person_key(&record.id_fp);
-                self.directory.put(record);
-                let mut effects = vec![Effect::Put { key, value }];
-                if v.sign_in.is_some() && e.kind == Some(EndpointKind::Device) {
-                    self.pad.proofs.insert(v.body.from, bytes.to_vec());
-                    effects.push(Effect::Put {
-                        key: super::pad::ledger::proof_key(v.body.from),
-                        value: bytes.to_vec(),
-                    });
-                }
-                return Ok(effects);
-            }
+            Payload::Enrol(e) => return self.enrol(v, e, bytes),
             Payload::TaskWrite(w) => {
                 let dir = &self.directory;
-                self.tree.write(iss, w, now_ms, limits.max_tasks, &|p| {
-                    dir.person(p).is_some()
-                })?
+                self.tree
+                    .write(iss, w, now_ms, &limits, &|p| dir.person(p).is_some())?
             }
             Payload::JoinRequest(r) => return self.join(&by, r, v.signal_id, now_ms),
             Payload::Invite(i) => return self.invite(v, i, now_ms),
-            Payload::JoinAnswer(a) => self.tree.join_answer(iss, a, now_ms)?,
+            Payload::JoinAnswer(a) => return self.join_answer(iss, a, &by, now_ms),
             Payload::StatusUpdate(s) => {
+                self.agent_is_free(iss, s)?;
                 let change = self.tree.status(iss, cid, s, now_ms)?;
                 let mut effects = self.apply_change(change, &by, now_ms)?;
                 effects.extend(self.feed_status(by, s)?);
                 return Ok(effects);
             }
+            Payload::ProgressEvent(p) => return self.progress(cid, by, p, now_ms),
             Payload::Link(l) => return self.link_mint(cid, v, l, now_ms),
             Payload::Prompt(_) | Payload::Control(_) => {
                 return self.relay(v, bytes, EndpointKind::Device, true, now_ms);
@@ -167,6 +160,10 @@ impl NodeCore {
             Payload::PadNote(n) => return self.pad_note(v, n, bytes, now_ms),
             Payload::PadAck(a) => return self.pad_ack(v, a, bytes, now_ms),
             Payload::PadPolicy(p) => return self.pad_policy(v, p),
+            Payload::WorkBoard(b) => return self.work_board(v, b, bytes, now_ms),
+            Payload::SignOut(s) => return self.sign_out(v, s, bytes),
+            Payload::Members(m) => return self.member_list(v, m, bytes, now_ms),
+            Payload::Joined(j) => return self.joined(v, j, bytes, now_ms),
             p => return Err(NodeRefusal::Unsupported(p.typ())),
         };
         self.apply_change(change, &by, now_ms)
@@ -211,15 +208,5 @@ impl NodeCore {
             });
         }
         Ok(effects)
-    }
-
-    /// A scratchpad refusal is answered to its writer; nothing was stored or burnt.
-    fn pad_refused(&self, v: &Verified, r: super::PadRefusal) -> Result<Vec<Effect>, NodeRefusal> {
-        let project = match &v.body.payload {
-            Payload::PadNote(n) => &n.project,
-            Payload::PadAck(a) => &a.project,
-            _ => return Err(NodeRefusal::Pad(r)),
-        };
-        Ok(vec![Self::pad_receipt(v.body.from, project, v, Some(r))?])
     }
 }

@@ -28,8 +28,18 @@ fn the_full_config_parses_and_names_the_device_account() {
     assert_eq!(c.rate.per_kid_per_min, 10);
     let fp = sw_model::IdFp::parse("3foriftckvpoy2rh").unwrap();
     assert_eq!(
-        c.device_username(&fp).unwrap(),
+        c.device_username(&fp, "0a1b2c3d").unwrap(),
+        "3foriftckvpoy2rh.macbook-pro-0a1b2c3d@synchronized.work"
+    );
+    assert_eq!(
+        c.legacy_username(&fp).unwrap(),
         "3foriftckvpoy2rh.macbook-pro@synchronized.work"
+    );
+    let long = format!("device_slug = \"{}\"", "a".repeat(64));
+    let c = Config::parse(&FULL.replace("device_slug = \"macbook-pro\"", &long)).unwrap();
+    assert!(
+        c.device_username(&fp, "0a1b2c3d").is_ok(),
+        "the longest slug"
     );
 }
 

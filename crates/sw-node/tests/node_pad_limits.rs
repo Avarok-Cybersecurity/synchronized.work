@@ -41,6 +41,37 @@ fn the_eleventh_message_in_a_minute_is_refused() {
 }
 
 #[test]
+fn answers_are_counted_apart_from_notes() {
+    let mut w = Pad::standard();
+    let notes: Vec<_> = (0..10)
+        .map(|_| {
+            let note = w.note(2, &[1], PadScope::Members);
+            assert!(receipts(&w.raw(102, &note).unwrap())[0].1);
+            id_of(&note)
+        })
+        .collect();
+    for _ in 0..10 {
+        let note = w.note(1, &[2], PadScope::Members);
+        assert!(receipts(&w.raw(101, &note).unwrap())[0].1);
+    }
+    for id in &notes {
+        let ack = w.ack(1, *id);
+        let sent = w.raw(101, &ack).unwrap();
+        assert!(receipts(&sent).contains(&(101, true, None)), "{id:?}");
+    }
+    let more = w.note(3, &[1], PadScope::Members);
+    w.raw(103, &more).unwrap();
+    let ack = w.ack(1, id_of(&more));
+    let refused = vec![(101, false, Some("RateLimited".into()))];
+    let sent = w.raw(101, &ack).unwrap();
+    assert_eq!(
+        receipts(&sent),
+        refused,
+        "answers have a limit of their own"
+    );
+}
+
+#[test]
 fn a_target_with_too_many_pending_notes_is_refused_more() {
     let mut rules = support::rules(&issuer());
     rules.limits.pad_rate_per_min = 1000;

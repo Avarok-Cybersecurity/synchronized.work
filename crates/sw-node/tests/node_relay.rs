@@ -28,6 +28,10 @@ fn prompt(w: &World) -> Payload {
     Payload::Prompt(Sealed::seal(ek, &inner, &mut LabelledEntropy::new("relay")).unwrap())
 }
 
+fn copies(sent: &[(u64, Vec<u8>)], bytes: &[u8]) -> usize {
+    sent.iter().filter(|(_, b)| b == bytes).count()
+}
+
 #[test]
 fn an_offline_device_gets_its_prompt_on_connect_until_it_acknowledges() {
     let mut w = World::enrolled();
@@ -54,9 +58,9 @@ fn an_offline_device_gets_its_prompt_on_connect_until_it_acknowledges() {
     );
 
     let delivered = w.connect(device);
-    assert_eq!(delivered, vec![(device, bytes.clone())]);
+    assert_eq!(copies(&delivered, &bytes), 1);
     let again = w.connect(device);
-    assert_eq!(again, vec![(device, bytes)], "kept until acknowledged");
+    assert_eq!(copies(&again, &bytes), 1, "kept until acknowledged");
 
     let ack = Payload::Ack(Ack {
         signal_id,

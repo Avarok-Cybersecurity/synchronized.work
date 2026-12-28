@@ -22,7 +22,7 @@ const PROJECT: &str = "p";
 
 fn post(to: Option<&str>, body: &str) -> Request {
     Request::PadPost {
-        project: PROJECT.into(),
+        project: Some(PROJECT.into()),
         to: to.map(|t| vec![t.to_owned()]),
         body: body.into(),
         refs: vec!["https://github.com/o/r/pull/9".into()],
@@ -33,6 +33,7 @@ fn wait(after: u64, secs: u64) -> Request {
     Request::PadWait {
         after,
         max_wait_s: secs,
+        agent: None,
     }
 }
 
@@ -55,6 +56,12 @@ async fn a_note_wakes_its_target_whose_ack_wakes_the_sender_and_an_offline_targe
         home_for("b", &ib).await,
         home_for("c", &ic).await,
     );
+    // Bob and Carol know the owner from their invites, and nobody has a signed member list yet.
+    for (home, role) in [(&ha, "owner"), (&hb, "requested"), (&hc, "requested")] {
+        let known = json!({ "projects": { PROJECT: { "name": "Acme", "role": role,
+            "owner": alice.as_str(), "at": 1 } } });
+        sw_mcp::home::write_private(&home.projects(), known.to_string().as_bytes()).unwrap();
+    }
     let _ = sw_mcp::logging::init(&ha, sw_mcp::config::LogLevel::Info);
     let _a = Running::start(&ha, port);
     let b = Running::start(&hb, port);
@@ -66,14 +73,30 @@ async fn a_note_wakes_its_target_whose_ack_wakes_the_sender_and_an_offline_targe
     };
     until(&ha, 180, policy, |_| true).await;
     let members = Request::PadMembers {
-        project: PROJECT.into(),
+        project: Some(PROJECT.into()),
     };
-    until(&ha, 180, members, |v| {
+    let shown = until(&ha, 180, members, |v| {
         v["members"]
             .as_array()
             .is_some_and(|m| m.len() == 3 && m.iter().all(|x| x["verified_devices"] == json!(1)))
     })
     .await;
+    let limits = shown["limits"].to_string();
+    assert!(limits.contains("hold back") && limits.contains("still reaches"));
+
+    // Alice's user confirms, once, the members the node lists.
+    let confirm = |ids: &[&str]| Request::ProjectMembers {
+        project: PROJECT.into(),
+        confirm: ids.iter().map(|i| (*i).to_owned()).collect(),
+        remove: vec![],
+    };
+    let unconfirmed = ask(&ha, post(None, "to nobody"), 30).await;
+    assert!(unconfirmed.unwrap_err().contains("confirmed member"));
+    let partly = ask(&ha, confirm(&[bob.as_str()]), 30).await;
+    assert!(partly.unwrap_err().contains(carol.as_str()));
+    ask(&ha, confirm(&[bob.as_str(), carol.as_str()]), 30)
+        .await
+        .unwrap();
 
     // A → B: B wakes, C does not.
     let sent = ask(

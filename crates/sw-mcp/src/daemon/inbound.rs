@@ -54,38 +54,18 @@ impl Daemon {
         }
         log::info!("connected to the node as CID {cid}");
         self.cid = Some(cid);
-        let outbound = self
-            .outbound
+        self.connected_ms = Some(now_ms());
+        self.outbound
             .get_or_insert_with(|| Outbound::new(signed_in.id_fp.clone(), cid));
         let mut first = Vec::new();
         match Outbound::hello() {
             Ok(b) => first.push(b),
             Err(e) => log::error!("HELLO: {e:?}"),
         }
-        let mut enrol = None;
-        let current = crate::home::read_private(&self.home.enrol_proof())
-            .ok()
-            .flatten()
-            .is_some_and(|p| {
-                crate::outbound::proof_is_current(
-                    &p,
-                    self.keys.sign.public_key(),
-                    self.keys.kem.encapsulation_key(),
-                )
-            });
-        if !current {
-            match outbound.enrol(
-                &self.keys.sign,
-                self.keys.kem.encapsulation_key(),
-                &signed_in.blob,
-                now_ms(),
-                &mut self.entropy,
-            ) {
-                Ok(b) => {
-                    enrol = Some(b.clone());
-                    first.push(b);
-                }
-                Err(e) => log::error!("ENROL: {e:?}"),
+        if !self.enrolled() {
+            match self.enrol_message(&signed_in.blob) {
+                Ok(b) => first.push(b),
+                Err(e) => log::error!("ENROL: {e}"),
             }
         }
         for rec in self.agents.values() {
@@ -99,12 +79,7 @@ impl Daemon {
         for bytes in first.into_iter().chain(backlog) {
             self.send(bytes);
         }
-        if let Some(proof) = enrol {
-            match crate::home::write_private(&self.home.enrol_proof(), &proof) {
-                Ok(()) => log::info!("sent ENROL by assertion"),
-                Err(e) => log::error!("the enrolment proof: {e}"),
-            }
-        }
+        self.send_decided();
         self.pad_connected();
     }
 
@@ -154,6 +129,12 @@ impl Daemon {
             self.on_signal(bytes);
         } else if matches!(typ, 18 | 19) {
             self.on_pad_signed(bytes);
+        } else if typ == 25 {
+            self.on_board(bytes);
+        } else if typ == 26 {
+            self.on_sign_out(bytes);
+        } else if matches!(typ, 27 | 28) {
+            self.on_membership(bytes);
         } else {
             log::debug!("ignored a signed typ {typ} from the node");
         }

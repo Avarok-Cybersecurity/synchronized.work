@@ -43,7 +43,8 @@ test('the landing explains the tree, the tiers, the MCP and post-quantum securit
   for (const heading of ['One live tree, many people', 'Three tiers', 'The MCP', 'Post-quantum, end to end']) {
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
   }
-  await expect(page.getByText('claude mcp add synchronized-work -- sw-mcp serve')).toBeVisible();
+  const line = 'curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup';
+  await expect(page.getByLabel('Set each machine up command')).toHaveText(line);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

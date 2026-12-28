@@ -6,11 +6,15 @@ mod ack;
 mod deliver;
 pub mod ledger;
 mod load;
+mod pending;
+pub mod proofs;
 
 use std::collections::BTreeSet;
 
+use sw_model::space::owner_of;
 use sw_model::{Cid, EndpointKind, IdFp};
 use sw_protocol::gate::{Verified, verify_proof};
+use sw_protocol::payload::pad::{STORAGE_FULL, pad_limits};
 use sw_protocol::payload::{PadNote, PadPolicy, PadReceipt, PadScope, Payload};
 use sw_protocol::signed::SwMessage;
 
@@ -34,15 +38,22 @@ pub enum PadRefusal {
     BadRecipients,
     RateLimited,
     PendingFull,
+    /// The sender's stored notes and boards are at `SW_PAD_BYTES_PER_PERSON`.
+    StorageFull,
     NoSuchNote,
     NotATarget,
     AlreadyAcked,
     NotTheOwner,
+    /// A Device signed in for the app may not write this.
+    NotForAnApp,
 }
 
 impl PadRefusal {
     pub fn reason(self) -> String {
-        format!("{self:?}")
+        match self {
+            Self::StorageFull => STORAGE_FULL.to_owned(),
+            r => format!("{r:?}"),
+        }
     }
 }
 
@@ -53,8 +64,12 @@ impl From<PadRefusal> for NodeRefusal {
 }
 
 impl NodeCore {
-    /// The members of a project ([`super::tree::Tree::members`]); `None` if no such project.
+    /// The members of a private space (its Person) or of a project ([`super::tree::Tree::members`]); `None` if no such project.
     pub fn pad_members(&self, project: &str) -> Option<BTreeSet<IdFp>> {
+        if let Some(person) = owner_of(project) {
+            let known = self.directory.person(&person).is_some();
+            return known.then(|| BTreeSet::from([person]));
+        }
         self.tree.members(project)
     }
 
@@ -76,7 +91,7 @@ impl NodeCore {
     }
 
     /// The carried proof must be the very Device that signed.
-    fn pad_proof(&self, v: &Verified, proof: &[u8]) -> Result<(), PadRefusal> {
+    pub(super) fn pad_proof(&self, v: &Verified, proof: &[u8]) -> Result<(), PadRefusal> {
         let issuer = &self.rules.sign_in_issuer;
         let bound =
             verify_proof(proof, issuer, &CitadelIdentity).map_err(|_| PadRefusal::BadProof)?;
@@ -86,7 +101,12 @@ impl NodeCore {
         same.then_some(()).ok_or(PadRefusal::BadProof)
     }
 
+    /// The owner's policy; a private space has nobody to set one and keeps notes for as long
+    /// as the protocol allows.
     pub(super) fn pad_retention(&self, project: &str) -> Result<u64, PadRefusal> {
+        if owner_of(project).is_some() {
+            return Ok(pad_limits::LIFETIME_MS);
+        }
         self.pad
             .projects
             .get(project)
@@ -117,7 +137,11 @@ impl NodeCore {
         }])
     }
 
-    fn pad_targets(&self, iss: &IdFp, n: &PadNote) -> Result<BTreeSet<IdFp>, PadRefusal> {
+    /// Whom a note is for. In a private space `All` is the sender's own other Devices; in a
+    /// project it is everybody else, and one's own Devices are written to in the private space.
+    fn pad_targets(&self, v: &Verified, n: &PadNote) -> Result<BTreeSet<IdFp>, PadRefusal> {
+        let iss = &v.body.iss;
+        let own = owner_of(&n.project).is_some();
         let members = self
             .pad_members(&n.project)
             .ok_or(PadRefusal::NoSuchProject)?;
@@ -125,10 +149,11 @@ impl NodeCore {
             return Err(PadRefusal::NotAMember);
         }
         let targets: BTreeSet<IdFp> = match n.scope {
+            PadScope::All if own => members.clone(),
             PadScope::All => members.iter().filter(|m| *m != iss).cloned().collect(),
             PadScope::Members => n.to.iter().cloned().collect(),
         };
-        if targets.is_empty() || targets.contains(iss) {
+        if targets.is_empty() || targets.contains(iss) != own {
             return Err(PadRefusal::NoTargets);
         }
         if !targets.is_subset(&members) {
@@ -137,7 +162,11 @@ impl NodeCore {
         let mut covered = BTreeSet::new();
         for key in &n.body.keys {
             match self.directory.endpoint(key.cid) {
-                Some((p, EndpointKind::Device)) if targets.contains(p) => covered.insert(p.clone()),
+                Some((p, EndpointKind::Device))
+                    if targets.contains(p) && key.cid != v.body.from =>
+                {
+                    covered.insert(p.clone())
+                }
                 _ => return Err(PadRefusal::BadRecipients),
             };
         }
@@ -145,6 +174,25 @@ impl NodeCore {
             return Err(PadRefusal::BadRecipients);
         }
         Ok(targets)
+    }
+
+    /// Whether `more` bytes from `person` still fit what one Person, and all of them together,
+    /// may have stored.
+    pub(super) fn pad_room(
+        &self,
+        person: &IdFp,
+        more: usize,
+        now_ms: u64,
+    ) -> Result<(), PadRefusal> {
+        let notes = || self.pad.projects.values().flat_map(|p| p.notes.values());
+        let live = notes().filter(|e| e.from_person == *person && e.exp > now_ms);
+        let theirs = live.map(Entry::size).sum::<usize>()
+            + self.board_bytes(&self.directory.endpoints_of(person));
+        let all: usize = notes().map(Entry::size).sum();
+        let limits = self.rules.limits;
+        (theirs + more <= limits.pad_bytes_per_person && all + more <= limits.pad_bytes_total)
+            .then_some(())
+            .ok_or(PadRefusal::StorageFull)
     }
 
     pub(super) fn pad_note(
@@ -159,19 +207,14 @@ impl NodeCore {
             return Err(PadRefusal::TooLong.into());
         }
         self.pad_proof(v, &n.proof.0)?;
-        let targets = self.pad_targets(&v.body.iss, n)?;
-        let max = self.rules.limits.pad_pending_max;
-        let full = self.pad.projects.get(&n.project).is_some_and(|project| {
-            targets.iter().any(|t| {
-                let live = |e: &&Entry| e.exp > now_ms && e.pending_for(t);
-                project.notes.values().filter(live).count() >= max
-            })
-        });
+        let targets = self.pad_targets(v, n)?;
+        let full = self.pad_full(&n.project, &v.body.iss, &targets, now_ms);
         if full {
             return Err(PadRefusal::PendingFull.into());
         }
+        self.pad_room(&v.body.iss, bytes.len(), now_ms)?;
         let rate = self.rules.limits.pad_rate_per_min;
-        if !self.pad.take_rate(&v.body.iss, now_ms, rate) {
+        if !self.pad.rate.take(&v.body.iss, now_ms, rate) {
             return Err(PadRefusal::RateLimited.into());
         }
         let mut effects = self.pad_prune(&n.project, now_ms);
@@ -186,9 +229,12 @@ impl NodeCore {
                 bytes: bytes.to_vec(),
             });
         }
-        if let Some(project) = self.pad.projects.get_mut(&n.project) {
-            project.notes.insert(v.signal_id, entry);
-        }
+        self.pad
+            .projects
+            .entry(n.project.clone())
+            .or_default()
+            .notes
+            .insert(v.signal_id, entry);
         effects.push(Self::pad_receipt(v.body.from, &n.project, v, None)?);
         Ok(effects)
     }

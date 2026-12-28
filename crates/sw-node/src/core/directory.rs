@@ -77,6 +77,14 @@ impl Directory {
             .is_some_and(|(owner, _)| owner != id)
     }
 
+    /// The signing key `kid` is enrolled for another CID: one key, one Device, one account, or
+    /// signing the Device out would leave it a second way in.
+    pub fn key_at_another_cid(&self, kid: &Kid, cid: Cid) -> bool {
+        self.keys
+            .get(kid)
+            .is_some_and(|e| !matches!(e.role, KeyRole::Endpoint { cid: at, .. } if at == cid))
+    }
+
     /// A signing key enrolled under any other Person.
     pub fn key_taken_by_other(&self, kid: &Kid, id: &IdFp) -> bool {
         self.keys.get(kid).is_some_and(|entry| entry.owner != *id)

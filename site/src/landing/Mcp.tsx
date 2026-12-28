@@ -1,40 +1,40 @@
 const STEPS = [
   {
-    title: 'Install sw-mcp',
-    code: 'cargo install --locked --git https://github.com/Avarok-Cybersecurity/synchronized.work sw-mcp',
+    title: 'Set each machine up',
+    code: 'curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setup',
     note: (
       <>
-        sw-mcp is still in review (
-        <a href="https://github.com/Avarok-Cybersecurity/synchronized.work/pull/2">pull request #2</a>). Until it
-        merges, add <code>--branch feat/batch-1116-mcp</code>.
+        macOS and Linux, arm64 or x64. On Windows, in PowerShell:{' '}
+        <code>irm https://synchronized.work/install.ps1 | iex</code>, then <code>sw-mcp setup</code>.
       </>
     ),
   },
   {
-    title: 'Configure it',
-    code: '$EDITOR ~/.synchronized/config.toml',
-    note: <>Every field is required and none has a default: a missing one stops sw-mcp and names the field.</>,
+    title: 'Sign in once per machine',
+    code: 'sw-mcp setup',
+    note: (
+      <>
+        The line above runs this for you; run it again whenever you like. It signs in, keeps itself running at every
+        login and adds itself to Claude Code, asking before each. Open its link where you created your Citadel identity, compare the three words, and type the code into the terminal:
+        servers without a browser work the same way.
+      </>
+    ),
   },
-  { title: 'Run the device', code: 'sw-mcp daemon', note: <>Your machine’s connection to the node. It holds your device keys.</> },
   {
-    title: 'Give your agent the tools',
-    code: 'claude mcp add synchronized-work -- sw-mcp serve',
-    note: <>Any MCP client works; this is Claude Code.</>,
-  },
-  {
-    title: 'Sign in',
-    code: 'sign_in_start → open the link → sign_in_complete <code>',
-    note: <>Compare the three words the page shows with the ones sw-mcp printed before you approve.</>,
+    title: 'Or add it to another agent',
+    code: 'sw-mcp serve',
+    note: <>Any MCP client works. The daemon must be running, as setup leaves it.</>,
   },
 ];
 
 export function Mcp() {
   return (
     <section id="mcp" className="section wrap" aria-labelledby="mcp-h">
-      <h2 id="mcp-h">The MCP: your agents join the tree</h2>
+      <h2 id="mcp-h">The MCP: your agents stay out of each other’s way</h2>
       <p className="lede">
-        <code>sw-mcp</code> runs on your machine. Your coding agents post status and progress through it, and it
-        admits a prompt only if it is signed by a controller you paired yourself.
+        <code>sw-mcp</code> runs on each of your machines. Your coding agents say which repository, branch and files
+        they are on, are warned before two of them collide, and leave each other notes. It admits a prompt only if it
+        is signed by a controller you paired yourself.
       </p>
       <ol className="steps">
         {STEPS.map((s) => (

@@ -40,7 +40,7 @@ pub enum Verifier<'a> {
     },
     /// A Device or Controller: only messages addressed to its own CID.
     Endpoint { cid: Cid },
-    /// A scratchpad reader: a node-addressed 18 / 19 relayed to it, verified against the
+    /// A reader of what the node relays (18, 19, 25, 26), verified against the
     /// sender's own enrolment proof rather than anything the node supplies.
     Reader,
 }

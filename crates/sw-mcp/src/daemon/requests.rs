@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use sw_model::Lane;
-use sw_model::readiness::Blocker;
+use sw_protocol::agent::AgentName;
 use sw_protocol::payload::{AckResult, ProgressItem, limits};
 use tokio::sync::oneshot;
 
@@ -15,13 +15,25 @@ use crate::outbound::Outbound;
 /// `await_signal` blocks for at most this long (design §9.1: `max_wait_s ≤ 25`).
 pub const MAX_WAIT_S: u64 = 25;
 
+/// Who asks, where the request says so, and what.
+fn asked_as(request: Request) -> Result<(Option<AgentName>, Request), String> {
+    match request {
+        Request::As { name, request } => Ok((Some(name.parse()?), *request)),
+        r => Ok((None, r)),
+    }
+}
+
 impl Daemon {
     pub(crate) fn handle(&mut self, request: Request, reply: oneshot::Sender<Reply>) {
+        let (who, request) = match asked_as(request) {
+            Ok(r) => r,
+            Err(e) => return drop(reply.send(Reply::Error(e))),
+        };
         if matches!(
             request,
             Request::PadWait { .. } | Request::PadPost { .. } | Request::PadMembers { .. }
         ) {
-            return self.pad_deferred(request, reply);
+            return self.pad_deferred(who, request, reply);
         }
         if request.waits_for_the_node() {
             return self.onboard_deferred(request, reply);
@@ -44,49 +56,14 @@ impl Daemon {
             self.wake_waiters();
             return;
         }
-        let answer = match self.answer(request) {
+        let answer = match self.answer(who, request) {
             Ok(v) => Reply::Ok(v),
             Err(e) => Reply::Error(e),
         };
         let _ = reply.send(answer);
     }
 
-    fn agent(&self, agent_id: &str) -> Result<AgentRec, String> {
-        self.agents
-            .get(agent_id)
-            .cloned()
-            .ok_or_else(|| "call attach first".to_owned())
-    }
-
-    fn status_now(
-        &mut self,
-        agent_id: &str,
-        lane: Lane,
-        blockers: Vec<Blocker>,
-    ) -> Result<(), String> {
-        let rec = self.agent(agent_id)?;
-        let harness = format!("{:?}", self.config.harness).to_ascii_lowercase();
-        let outbound = self
-            .outbound
-            .as_mut()
-            .ok_or("not connected to the node yet")?;
-        let bytes = outbound
-            .status(
-                &self.keys.sign,
-                agent_id,
-                &rec.task,
-                lane,
-                blockers,
-                &harness,
-                now_ms(),
-                &mut self.entropy,
-            )
-            .map_err(|e| format!("{e:?}"))?;
-        self.send(bytes);
-        Ok(())
-    }
-
-    fn answer(&mut self, request: Request) -> Result<Value, String> {
+    fn answer(&mut self, who: Option<AgentName>, request: Request) -> Result<Value, String> {
         match request {
             Request::WhoAmI => Ok(self.whoami()),
             Request::Attach {
@@ -179,7 +156,6 @@ impl Daemon {
                     json!({ "frame": frame(&items).map_err(|e| e.to_string())?, "next_since": next }),
                 )
             }
-            Request::AwaitSignal { .. } => Err("await_signal is answered by handle".into()),
             Request::AckSignal {
                 agent_id,
                 signal_id,
@@ -226,17 +202,32 @@ impl Daemon {
                 Ok(json!({ "refused": signal_id }))
             }
             Request::Reload => self.reload(),
+            Request::AgentHere {
+                agent_id,
+                name,
+                had,
+            } => self.agent_here(&agent_id, &name, had.as_deref()),
+            Request::AgentGone { agent_id } => {
+                self.here.leave(&agent_id);
+                Ok(json!({ "gone": true }))
+            }
             r @ (Request::PadInbox { .. }
             | Request::PadAck { .. }
             | Request::PadPolicy { .. }
-            | Request::PadTrust { .. }) => self.pad_answer(r),
+            | Request::PadTrust { .. }
+            | Request::PadTrustOwn { .. }) => self.pad_answer(who, r),
+            r @ (Request::WorkAnnounce { .. }
+            | Request::WorkCheck { .. }
+            | Request::WorkList
+            | Request::WorkRelease { .. }
+            | Request::WorkProgress { .. }
+            | Request::ShowPreview(_)
+            | Request::ShowList
+            | Request::ProjectLink { .. }) => self.work_answer(r),
+            Request::Devices => Ok(self.device_list()),
             Request::ProjectList => Ok(self.project_list()),
-            r
-            @ (Request::PadWait { .. } | Request::PadPost { .. } | Request::PadMembers { .. }) => {
-                Err(format!("answered by handle: {r:?}"))
-            }
-            r if r.waits_for_the_node() => Err("answered by handle".into()),
-            r => Err(format!("not a daemon request: {r:?}")),
+            Request::ProjectOwner { project, owner } => self.name_owner(&project, &owner),
+            r => Err(format!("answered by handle: {r:?}")),
         }
     }
 }

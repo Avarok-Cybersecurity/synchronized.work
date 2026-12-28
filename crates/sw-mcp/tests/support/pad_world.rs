@@ -27,7 +27,7 @@ use sw_testkit::LabelledEntropy;
 use super::device::{PinOnly, config};
 
 #[path = "../../../sw-node/tests/support/vars.rs"]
-mod vars;
+pub mod vars;
 
 #[derive(Default, Clone)]
 pub struct MemStore(pub Arc<Mutex<BTreeMap<String, Vec<u8>>>>);
@@ -107,7 +107,11 @@ pub fn project(store: &MemStore, owner: &IdFp, coworkers: &[&IdFp]) {
 
 /// Starts the node on its own thread; returns its WebSocket port and its core.
 pub fn start_node(store: MemStore) -> (u16, Arc<Mutex<NodeCore>>) {
-    let mut v = vars::complete();
+    start_node_with(store, vars::complete())
+}
+
+/// The same with other variables.
+pub fn start_node_with(store: MemStore, mut v: vars::Vars) -> (u16, Arc<Mutex<NodeCore>>) {
     v.0.insert(
         sw_node::provision::VAR_SIGN_IN_ISSUER_PK,
         issuer().public_key().to_base64url(),
@@ -150,6 +154,11 @@ pub fn start_node(store: MemStore) -> (u16, Arc<Mutex<NodeCore>>) {
 
 /// A signed-in Device home for `identity` (pinned issuer, fresh keys, an assertion for them).
 pub async fn home_for(name: &str, identity: &Identity) -> Home {
+    home_named(name, "e2e", identity).await
+}
+
+/// The same for a Device called `slug`.
+pub async fn home_named(name: &str, slug: &str, identity: &Identity) -> Home {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pad-e2e-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     let home = Home::locate(Some(dir)).unwrap();
@@ -169,19 +178,22 @@ pub async fn home_for(name: &str, identity: &Identity) -> Home {
     sw_mcp::signin::pin_issuer(&port, &home, "work.avarok.net")
         .await
         .unwrap();
+    signed_in_for(&home, slug, identity, 86_400);
+    home
+}
+
+/// Stores a sign-in of `identity` on `home` that runs out after `secs`.
+pub fn signed_in_for(home: &Home, slug: &str, identity: &Identity, secs: u64) {
+    let keys = sw_mcp::store::load_keys(home).unwrap();
     let assertion = SignInAssertion {
         identity: MlDsa65Pk::from_bytes(identity.public_key().as_bytes()).unwrap(),
-        device: keys.device_label("e2e"),
+        device: keys.device_label(slug),
         aud: "sw-mcp".into(),
-        exp_s: now_ms() / 1000 + 86_400,
+        exp_s: now_ms() / 1000 + secs,
         nonce: [0x42; 32],
     };
-    write_private(
-        &home.assertion(),
-        &issuer.sign_assertion(&assertion).unwrap(),
-    )
-    .unwrap();
-    home
+    let blob = issuer().sign_assertion(&assertion).unwrap();
+    write_private(&home.assertion(), &blob).unwrap();
 }
 
 /// A daemon on its own runtime; dropping the handle stops it and closes its session.

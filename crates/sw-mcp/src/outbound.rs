@@ -187,17 +187,21 @@ impl Outbound {
 /// Whether a stored ENROL still announces this Device's keys. A proof from before a key or
 /// envelope change (or one that no longer decodes) is stale, and the Device enrols again.
 pub fn proof_is_current(proof: &[u8], sign_pk: &[u8], seal_pk: &[u8]) -> bool {
+    enrolled_at_ms(proof, sign_pk, seal_pk).is_some()
+}
+
+/// When this Device enrolled the keys it still has.
+pub fn enrolled_at_ms(proof: &[u8], sign_pk: &[u8], seal_pk: &[u8]) -> Option<u64> {
     let Ok(SwMessage::Signed { signed, .. }) = SwMessage::from_bytes(proof) else {
-        return false;
+        return None;
     };
-    let Ok(body) = Body::from_bytes(&signed.body.0) else {
-        return false;
-    };
-    matches!(
+    let body = Body::from_bytes(&signed.body.0).ok()?;
+    let current = matches!(
         body.payload,
         Payload::Enrol(Enrol {
             pubkeys: Some(PubKeys { sign, seal: Some(seal) }),
             ..
         }) if sign.0 == sign_pk && seal.0 == seal_pk
-    )
+    );
+    current.then_some(body.iat)
 }

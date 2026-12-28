@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::config::Config;
 use crate::home::Home;
 use crate::ipc::{Request, call};
-use crate::signin::load_assertion;
+use crate::signin::sign_in_of;
 use crate::trust::{fingerprint_words, kid_prefix};
 
 #[derive(Debug, Subcommand)]
@@ -80,7 +80,7 @@ pub fn trust(home: &Home, config: &Config, cmd: TrustCmd) -> Result<(), String> 
         }
         TrustCmd::Add { cid, key, label } => {
             let assertion =
-                load_assertion(home, crate::daemon::now_ms() / 1000).map_err(|e| e.to_string())?;
+                sign_in_of(home, &keys, crate::daemon::now_ms()).map_err(|e| e.to_string())?;
             let owner = crate::adapters::CitadelIdentity;
             let owner = sw_protocol::ports::IdentityPort::id_fp(&owner, &assertion.identity_pk)
                 .map_err(|e| format!("{e:?}"))?;

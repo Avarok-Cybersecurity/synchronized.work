@@ -6,6 +6,7 @@ use data_encoding::BASE64URL_NOPAD;
 use sw_crypto::{KemSecretKey, SigningKey, kid_of};
 use sw_model::{Cid, EndpointKind, IdFp};
 use sw_protocol::body::{Audience, Body};
+use sw_protocol::gate::SignedInFor;
 use sw_protocol::payload::{Enrol, EnrolOp, Payload, PubKeys};
 use sw_protocol::ports::{MessageSigner, SignInClaims};
 use sw_protocol::signed::SwMessage;
@@ -33,6 +34,17 @@ impl PadDevice {
     /// A Device of the Person `person_seed`, enrolled at `now_ms` with an assertion valid
     /// for an hour after it.
     pub fn new(person_seed: u8, device_seed: u8, cid: Cid, now_ms: u64) -> Self {
+        Self::signed_in_for(SignedInFor::Machine, person_seed, device_seed, cid, now_ms)
+    }
+
+    /// The same for a Device whose assertion is for `what`.
+    pub fn signed_in_for(
+        what: SignedInFor,
+        person_seed: u8,
+        device_seed: u8,
+        cid: Cid,
+        now_ms: u64,
+    ) -> Self {
         let mut device = Self {
             identity: StandInIdentity::from_seed(&[person_seed; 32]),
             sign: SigningKey::from_seed(&[device_seed; 32]),
@@ -40,17 +52,28 @@ impl PadDevice {
             cid,
             proof: Vec::new(),
         };
-        device.proof = device.enrol_at(now_ms, 255 - device_seed);
+        device.proof = device.enrol_as(what, EndpointKind::Device, now_ms, 255 - device_seed);
         device
     }
 
     /// This Device's ENROL by assertion as signed at `now_ms` (a re-enrol uses a new nonce).
     pub fn enrol_at(&self, now_ms: u64, nonce: u8) -> Vec<u8> {
+        self.enrol_as(SignedInFor::Machine, EndpointKind::Device, now_ms, nonce)
+    }
+
+    /// Its ENROL as a `kind`, by an assertion for `what`.
+    pub fn enrol_as(
+        &self,
+        what: SignedInFor,
+        kind: EndpointKind,
+        now_ms: u64,
+        nonce: u8,
+    ) -> Vec<u8> {
         let kid = BASE64URL_NOPAD.encode(&kid_of(self.sign.public_key()));
         let claims = SignInClaims {
             identity: self.identity.public_key().to_vec(),
             device: format!("dev#{kid}"),
-            aud: "sw-mcp".into(),
+            aud: what.audience().into(),
             exp_s: now_ms / 1000 + 3600,
         };
         let assertion = sign_assertion(&issuer(), &claims, &[nonce; 32]);
@@ -66,10 +89,11 @@ impl PadDevice {
                 op: EnrolOp::Enrol,
                 epoch: 1,
                 endpoint_cid: Some(self.cid),
-                kind: Some(EndpointKind::Device),
+                kind: Some(kind),
                 pubkeys: Some(PubKeys {
                     sign: Bytes(self.sign.public_key().to_vec()),
-                    seal: Some(Bytes(self.kem.encapsulation_key().to_vec())),
+                    seal: (kind == EndpointKind::Device)
+                        .then(|| Bytes(self.kem.encapsulation_key().to_vec())),
                 }),
                 kid: None,
                 assertion: Some(Bytes(assertion)),

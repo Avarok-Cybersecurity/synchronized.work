@@ -36,7 +36,11 @@ impl IssuerPort for StandInIssuer {
         let (status, body) = if r["code"] != self.code.as_str() {
             (400, b"unknown_code".to_vec())
         } else if r["verifier"] != self.verifier.as_str() {
-            (400, b"verifier_mismatch".to_vec())
+            (
+                400,
+                br#"{"error":"verifier_mismatch","detail":"the verifier does not answer"}"#
+                    .to_vec(),
+            )
         } else {
             (200, self.answer.clone())
         };
@@ -90,13 +94,8 @@ fn kat_seed(j: &Json) -> [u8; 32] {
     hex32(&j["issuer"]["key"]["seed_hex"])
 }
 
-fn pending(j: &Json, verifier: &Json) -> signin::PendingSignIn {
-    let state: [u8; 16] = BASE64URL_NOPAD
-        .decode(j["state_b64url"].as_str().unwrap().as_bytes())
-        .unwrap()
-        .try_into()
-        .unwrap();
-    signin::start(hex32(verifier), state, "work.avarok.net").0
+fn pending(verifier: &Json) -> signin::PendingSignIn {
+    signin::start(hex32(verifier), "work.avarok.net", "macbook-pro").0
 }
 
 fn now_s(j: &Json) -> u64 {
@@ -109,7 +108,7 @@ async fn a_good_code_stores_the_assertion_and_pins_the_issuer() {
     let home = fresh_home("flow-good");
     let port = issuer(&j, kat_seed(&j));
     let device = j["device"]["value"].as_str().unwrap();
-    let p = pending(&j, &j["verifier_hex"]);
+    let p = pending(&j["verifier_hex"]);
     let a = signin::complete_sign_in(
         &port,
         &home,
@@ -134,7 +133,7 @@ async fn the_issuers_refusal_is_reported_and_nothing_is_stored() {
     let port = issuer(&j, kat_seed(&j));
     let wrong = &j["must_fail"][1]["verifier_hex"];
     assert_eq!(j["must_fail"][1]["case"], "wrong verifier");
-    let p = pending(&j, wrong);
+    let p = pending(wrong);
     let device = j["device"]["value"].as_str().unwrap();
     let out = signin::complete_sign_in(
         &port,
@@ -157,7 +156,7 @@ async fn a_malformed_code_never_reaches_the_issuer() {
     let j = kat();
     let home = fresh_home("flow-code");
     let port = issuer(&j, kat_seed(&j));
-    let p = pending(&j, &j["verifier_hex"]);
+    let p = pending(&j["verifier_hex"]);
     let out = signin::complete_sign_in(
         &port,
         &home,
@@ -177,7 +176,7 @@ async fn a_changed_issuer_key_is_refused_after_the_first_pin() {
     let j = kat();
     let home = fresh_home("flow-pin");
     let device = j["device"]["value"].as_str().unwrap();
-    let p = pending(&j, &j["verifier_hex"]);
+    let p = pending(&j["verifier_hex"]);
     let first = issuer(&j, kat_seed(&j));
     signin::complete_sign_in(
         &first,

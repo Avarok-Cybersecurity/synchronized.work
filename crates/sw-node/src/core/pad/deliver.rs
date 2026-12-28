@@ -34,33 +34,31 @@ impl NodeCore {
         effects
     }
 
-    /// A Device came online: every note still pending for its Person and sealed to it, and
-    /// every ack of a note it sent. At least once; readers de-duplicate by id.
+    /// A Device came online: every note still pending for its Person and sealed to it, every
+    /// ack of a note it sent, and its Person's own ack of one it may still be showing; the app is
+    /// sent everything kept that is sealed to it. At
+    /// least once; readers de-duplicate by id.
     pub(crate) fn pad_connected(&mut self, cid: Cid, now_ms: u64) -> Vec<Effect> {
         let projects: Vec<String> = self.pad.projects.keys().cloned().collect();
         let mut effects = Vec::new();
         for project in &projects {
             effects.extend(self.pad_prune(project, now_ms));
         }
-        let person = self.directory.endpoint(cid).map(|(p, _)| p.clone());
-        for p in self.pad.projects.values() {
-            for e in p.notes.values() {
-                let for_me = person.as_ref().is_some_and(|me| e.pending_for(me));
-                if for_me && e.devices.contains(&cid) {
-                    effects.push(Effect::Send {
-                        to: cid,
-                        bytes: e.bytes.clone(),
-                    });
-                }
-                if e.from_cid == cid {
-                    for bytes in e.acks.values() {
-                        effects.push(Effect::Send {
-                            to: cid,
-                            bytes: bytes.clone(),
-                        });
-                    }
-                }
+        // A Device that is not enrolled (any more) is owed nothing, not even answers.
+        let Some(me) = self.directory.endpoint(cid).map(|(p, _)| p.clone()) else {
+            return effects;
+        };
+        let send = |bytes: &Vec<u8>| Effect::Send {
+            to: cid,
+            bytes: bytes.clone(),
+        };
+        for e in self.pad.projects.values().flat_map(|p| p.notes.values()) {
+            if self.pad_owed(e, &me, cid) {
+                effects.push(send(&e.bytes));
             }
+            let acks = e.acks.iter();
+            let owed = acks.filter(|(by, _)| self.pad_ack_owed(e, by, &me, cid));
+            effects.extend(owed.map(|(_, bytes)| send(bytes)));
         }
         effects
     }
@@ -73,9 +71,9 @@ impl NodeCore {
     ) -> Result<Vec<Effect>, NodeRefusal> {
         let members = self.pad_members(project).ok_or(PadRefusal::NoSuchProject)?;
         let asker = self.directory.endpoint(cid).map(|(p, _)| p.clone());
-        if !asker.is_some_and(|p| members.contains(&p)) {
+        let Some(asker) = asker.filter(|p| members.contains(p)) else {
             return Err(PadRefusal::NotAMember.into());
-        }
+        };
         let limit = sw_protocol::payload::pad::pad_limits::PROOFS_PER_MEMBER;
         let list = members
             .iter()
@@ -87,7 +85,8 @@ impl NodeCore {
                     .endpoints
                     .iter()
                     .filter(|e| e.kind == EndpointKind::Device)
-                    .filter_map(|e| self.pad.proofs.get(&e.cid))
+                    .filter_map(|e| self.pad.proofs.of(e.cid))
+                    .rev()
                     .take(limit)
                     .map(|b| Bytes(b.clone()))
                     .collect(),
@@ -99,6 +98,8 @@ impl NodeCore {
             retention_ms: Some(self.pad_retention(project)?),
         };
         let bytes = SwMessage::Unsigned(Payload::PadDirectory(answer)).to_bytes()?;
-        Ok(vec![Effect::Send { to: cid, bytes }])
+        let mut effects = self.membership_for(cid, &asker, project);
+        effects.push(Effect::Send { to: cid, bytes });
+        Ok(effects)
     }
 }

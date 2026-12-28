@@ -47,10 +47,7 @@ pub enum SignInError {
 impl std::fmt::Display for SignInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Code(e) => write!(
-                f,
-                "the code is not XXXX-XXXX in the sign-in alphabet ({e:?})"
-            ),
+            Self::Code(e) => write!(f, "{e}"),
             Self::Transport(e) => write!(f, "could not reach the issuer: {e}"),
             Self::WellKnown(e) => write!(f, "the issuer's /.well-known/citadel: {e}"),
             Self::Refused { status, reason } => {
@@ -72,6 +69,18 @@ fn store_err(e: impl std::fmt::Display) -> SignInError {
 /// Bytes a refusal body may show, after which it is cut (it is the issuer's text).
 const REASON_BYTES: usize = 120;
 
+/// The issuer's reason code from its `{"error", "detail"}`, or as much of another body as fits.
+fn refusal_reason(body: &[u8]) -> String {
+    let code = serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("error")?.as_str().map(str::to_owned));
+    let text = code.unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());
+    crate::frame::sanitize(&text)
+        .chars()
+        .take(REASON_BYTES)
+        .collect()
+}
+
 pub async fn complete_sign_in<P: IssuerPort>(
     port: &P,
     home: &Home,
@@ -86,11 +95,7 @@ pub async fn complete_sign_in<P: IssuerPort>(
     let json = serde_json::to_vec(&request).map_err(store_err)?;
     let reply = port.complete(json).await.map_err(SignInError::Transport)?;
     if reply.status != 200 {
-        let text = String::from_utf8_lossy(&reply.body);
-        let reason = crate::frame::sanitize(&text)
-            .chars()
-            .take(REASON_BYTES)
-            .collect();
+        let reason = refusal_reason(&reply.body);
         return Err(SignInError::Refused {
             status: reply.status,
             reason,
