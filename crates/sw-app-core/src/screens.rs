@@ -40,6 +40,11 @@ pub fn ops(
             own(copy::EMPTY_NO_PROJECT_BODY),
             theme.muted,
         ),
+        Screen::Empty(EmptyReason::SignedIn) => (
+            copy::EMPTY_SIGNED_IN_TITLE,
+            own(copy::EMPTY_SIGNED_IN_BODY),
+            theme.muted,
+        ),
         Screen::Empty(EmptyReason::NothingYet) => (
             copy::EMPTY_NOTHING_TITLE,
             own(copy::EMPTY_NOTHING_BODY),

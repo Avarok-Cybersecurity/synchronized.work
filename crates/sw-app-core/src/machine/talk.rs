@@ -41,6 +41,12 @@ impl<M: HostText> App<M> {
         self.talk.as_ref().is_some_and(|c| c.on)
     }
 
+    /// The link screen, while the node would take no code: a signed-in app may only read and write.
+    pub(super) fn is_link_shut(&self) -> bool {
+        let signed_in = self.talk.as_ref().and_then(|c| c.talk.is_signed_in());
+        matches!(self.screen, Screen::NeedsLink(_)) && signed_in == Some(true)
+    }
+
     pub(super) fn has_talk(&self) -> bool {
         self.talk.is_some()
     }

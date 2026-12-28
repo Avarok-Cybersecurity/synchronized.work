@@ -90,10 +90,7 @@ impl TalkWorld {
             pad,
             talk: Talk::new(config()),
             computer: Computer {
-                now: Now {
-                    ms: NOW,
-                    offset_min: 60,
-                },
+                now: Now { ms: NOW },
                 entropy: LabelledEntropy::new("app"),
             },
             kept: BTreeMap::new(),

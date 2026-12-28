@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use citadel_app_sdk_types::calls::conversation::{
-    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationItem,
+    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationItem, ConversationLine,
 };
 use sw_protocol::payload::WorkItem;
 
@@ -42,7 +42,7 @@ impl Boards {
             .filter(|(kid, b)| b.exp_ms > now.ms && !devices.is_signed_out(kid));
         let items = current.flat_map(|(kid, b)| {
             let machine = devices.name(kid);
-            b.items.iter().map(move |i| item(&machine, i, now))
+            b.items.iter().map(move |i| item(&machine, i))
         });
         ConversationAside {
             heading: "Work".into(),
@@ -52,12 +52,12 @@ impl Boards {
     }
 }
 
-fn item(machine: &str, i: &WorkItem, now: Now) -> ConversationItem {
+fn item(machine: &str, i: &WorkItem) -> ConversationItem {
     let place = match &i.branch {
         Some(branch) => format!("{}, {branch}", i.repo),
         None => i.repo.clone(),
     };
-    let mut lines = vec![line(&i.summary), line(&place)];
+    let mut lines = vec![line(&i.summary).into(), line(&place).into()];
     if !i.files.is_empty() {
         let named: Vec<String> = i.files.iter().take(FILES).cloned().collect();
         let more = i.files.len() - named.len();
@@ -66,10 +66,10 @@ fn item(machine: &str, i: &WorkItem, now: Now) -> ConversationItem {
         } else {
             String::new()
         };
-        lines.push(line(&format!("{}{more}", named.join(", "))));
+        lines.push(line(&format!("{}{more}", named.join(", "))).into());
     }
-    lines.push(format!("since {}", words::when(i.since, now)));
-    lines.retain(|l| !l.is_empty());
+    lines.push(words::when("since", i.since));
+    lines.retain(|l: &ConversationLine| !l.text.is_empty());
     ConversationItem {
         title: line(&format!("{machine} · {}", i.agent)),
         lines,

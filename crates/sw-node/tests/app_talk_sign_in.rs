@@ -138,7 +138,7 @@ fn opened_again_the_app_is_still_signed_in_and_enrols_no_second_time() {
     let mut w = TalkWorld::signed_in();
     w.reopen();
     assert_eq!(w.talk.is_signed_in(), Some(true));
-    assert_eq!(w.view().notice.as_deref(), Some("Not connected."));
+    assert_eq!(w.view().notice, Some("Not connected.".into()));
     let before = w.sent.len();
     w.connect();
     assert_eq!(w.view().notice, None);

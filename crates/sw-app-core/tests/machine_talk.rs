@@ -18,7 +18,6 @@ impl System for Computer {
     fn now(&mut self) -> Result<Now, String> {
         Ok(Now {
             ms: 1_795_000_000_000,
-            offset_min: 0,
         })
     }
     fn random(&mut self, len: usize) -> Result<Vec<u8>, String> {

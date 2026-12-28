@@ -32,6 +32,8 @@ pub struct LinkScreen {
 pub enum EmptyReason {
     /// The link bound no Project to this node.
     NoProject,
+    /// Not linked, and signed in for the conversation: the node takes no code from the app then.
+    SignedIn,
     /// Subscribed; no Task is visible yet.
     NothingYet,
 }
@@ -178,7 +180,9 @@ impl Screen {
             Self::Empty(EmptyReason::NoProject) => {
                 vec![NextAction::EnterLinkCode, NextAction::OpenSite]
             }
-            Self::Empty(EmptyReason::NothingYet) => vec![NextAction::OpenSite],
+            Self::Empty(EmptyReason::SignedIn | EmptyReason::NothingYet) => {
+                vec![NextAction::OpenSite]
+            }
             Self::Error(e) => e.actions(),
         }
     }

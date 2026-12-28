@@ -13,7 +13,7 @@ use crate::fit::Area;
 use crate::measure::HostText;
 use crate::pace::Tier;
 use crate::painter::{CitadelPainter, Frame, FrameError, RectOnlyPainter};
-use crate::screen::{AppError, NextAction, Screen};
+use crate::screen::{AppError, EmptyReason, NextAction, Screen};
 use crate::screens;
 use crate::toolbar;
 
@@ -21,15 +21,15 @@ impl<M: HostText> App<M> {
     fn ops(&self) -> Result<Vec<DrawOp>, AppError> {
         let (theme, size) = (&self.ctx.theme, self.ctx.size);
         if self.screen != Screen::Live {
-            let mut actions = self.screen.actions();
+            let shut = Screen::Empty(EmptyReason::SignedIn);
+            let screen = if self.is_link_shut() {
+                &shut
+            } else {
+                &self.screen
+            };
+            let mut actions = screen.actions();
             actions.extend(self.has_talk().then_some(NextAction::OpenTalk));
-            return Ok(screens::ops(
-                &self.screen,
-                &actions,
-                theme,
-                size,
-                &self.text,
-            ));
+            return Ok(screens::ops(screen, &actions, theme, size, &self.text));
         }
         if let Some(panel) = &self.panel {
             return Ok(panel.ops(&self.notes, theme, size, &self.text));

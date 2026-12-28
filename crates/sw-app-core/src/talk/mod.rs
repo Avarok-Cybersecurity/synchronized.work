@@ -85,10 +85,7 @@ impl Talk {
         Self {
             config,
             phase: Phase::Reading,
-            now: Now {
-                ms: 0,
-                offset_min: 0,
-            },
+            now: Now { ms: 0 },
             pin: None,
             devices: Devices::default(),
             notes: Notes::default(),

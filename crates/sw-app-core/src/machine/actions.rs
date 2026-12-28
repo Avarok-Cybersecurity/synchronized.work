@@ -104,6 +104,9 @@ impl<M: HostText> App<M> {
         if self.screen == Screen::Live && self.panel.is_some() {
             return self.panel_key(key, out);
         }
+        if self.is_link_shut() {
+            return;
+        }
         if key == "Enter" {
             if let Some(primary) = self.screen.actions().first().copied() {
                 self.perform(primary, out);

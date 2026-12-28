@@ -16,10 +16,7 @@ pub struct HostSystem;
 impl System for HostSystem {
     fn now(&mut self) -> Result<Now, String> {
         let now = system::now().map_err(|e| reason_of(&e))?;
-        Ok(Now {
-            ms: now.unix_ms,
-            offset_min: now.offset_min,
-        })
+        Ok(Now { ms: now.unix_ms })
     }
 
     fn random(&mut self, len: usize) -> Result<Vec<u8>, String> {

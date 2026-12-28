@@ -57,7 +57,7 @@ fn a_note_between_two_machines_is_a_row_until_it_is_acknowledged_and_after() {
     let party = &w.view().parties;
     let machine = party.iter().find(|p| p.name == two).unwrap();
     assert_eq!(machine.lines, ["codex"]);
-    assert!(machine.state.starts_with("last heard "));
+    assert!(machine.state.text == "last heard" && machine.state.at_ms.is_some());
     assert!(w.log.is_empty(), "{:?}", w.log);
 }
 
@@ -108,10 +108,8 @@ fn what_was_read_is_there_without_a_connection_and_not_twice_with_one() {
     w.send(M1, &note);
     w.disconnect();
     let notice = w.view().notice.clone().unwrap();
-    assert!(
-        notice.starts_with("Not connected. Last updated "),
-        "{notice}"
-    );
+    assert_eq!(notice.text, "Not connected. Last updated");
+    assert!(notice.at_ms.is_some());
     w.reopen();
     assert_eq!(w.row(&note).text, "kept");
     w.connect();
@@ -164,7 +162,7 @@ fn a_machine_that_signed_out_keeps_its_name_and_owes_nothing() {
     );
     let party = w.view().parties.iter().find(|p| p.name == two).cloned();
     let party = party.expect("a machine that signed out stays listed");
-    assert!(party.state.starts_with("signed out ") && !party.writable);
+    assert!(party.state.text == "signed out" && !party.writable);
 }
 
 #[test]

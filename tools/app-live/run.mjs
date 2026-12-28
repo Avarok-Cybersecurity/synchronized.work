@@ -60,6 +60,29 @@ async function machine(name, ...args) {
   }
 }
 
+/** A coding agent on one machine, as Claude Code is one: `sw-mcp serve` over stdio. Calls its tools. */
+async function codingAgent(name) {
+  const answers = new Map();
+  let last = 0;
+  const child = start('sw-mcp', ['--home', join(work, name), 'serve'], (l) => {
+    log(`agent on ${name}`, l);
+    const said = JSON.parse(l);
+    answers.get(said.id)?.(said);
+  });
+  const tell = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+  const ask = (method, params) => new Promise((done) => {
+    answers.set(++last, done);
+    tell({ id: last, method, params });
+  });
+  await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'app-live', version: '1' } });
+  tell({ method: 'notifications/initialized' });
+  return async (tool, input) => {
+    const { result, error } = await ask('tools/call', { name: tool, arguments: input });
+    if (error !== undefined || result.isError) throw new Error(`${name}: ${tool}: ${JSON.stringify(error ?? result.content)}`);
+    return JSON.parse(result.content[0].text);
+  };
+}
+
 async function network() {
   const port = await freePort();
   await new Promise((ready) => start('sw-devnode', ['serve', String(port)], (l) => l.startsWith('ready') && ready()));
@@ -109,7 +132,7 @@ try {
     return { tab, lose };
   };
   try {
-    await story({ open, machine, shots });
+    await story({ open, machine, codingAgent, shots });
   } catch (e) {
     for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: join(shots, `failed-${i}.png`) });
     throw e;

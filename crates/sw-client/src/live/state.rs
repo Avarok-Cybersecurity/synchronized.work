@@ -36,6 +36,8 @@ pub struct AgentView {
     pub lane: Lane,
     pub blockers: Vec<Blocker>,
     pub last_line: Option<String>,
+    /// When its sender says it wrote that, in milliseconds since 1970.
+    pub last_line_ms: Option<u64>,
     /// From `PRESENCE`; `None` until the node has said.
     pub online: Option<bool>,
 }
@@ -137,6 +139,7 @@ impl ProjectState {
                 lane: s.lane,
                 blockers: s.blockers,
                 last_line: previous.as_ref().and_then(|a| a.last_line.clone()),
+                last_line_ms: previous.as_ref().and_then(|a| a.last_line_ms),
                 online: previous.and_then(|a| a.online),
             },
         );
@@ -147,6 +150,7 @@ impl ProjectState {
             return Folded::Ignored;
         };
         agent.last_line = Some(last.body.clone());
+        agent.last_line_ms = Some(last.at);
         Folded::Applied
     }
 

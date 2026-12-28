@@ -23,6 +23,12 @@ pub const EMPTY_NO_PROJECT_BODY: &[&str] = &[
     "Get a code for a project with sw-mcp link-code,",
     "then link again with the new code.",
 ];
+pub const EMPTY_SIGNED_IN_TITLE: &str = "No project is linked to this page";
+pub const EMPTY_SIGNED_IN_BODY: &[&str] = &[
+    "synchronized.work takes a link code only while this app is signed out.",
+    "Under Your machines, choose Sign this app out. Then choose Project board,",
+    "type the code there, and sign in again.",
+];
 pub const EMPTY_NOTHING_TITLE: &str = "Nothing to show yet";
 pub const EMPTY_NOTHING_BODY: &[&str] = &[
     "This project has no tasks you can see.",

@@ -4,12 +4,12 @@
 use citadel_app_sdk_types::calls::DialogAction;
 use citadel_app_sdk_types::calls::conversation::{
     CONVERSATION_MAX_ENTRIES, CONVERSATION_MAX_LINE_CHARS, ConversationAside, ConversationCard,
-    ConversationComposer, ConversationCopy, ConversationField, ConversationParty, ConversationView,
+    ConversationComposer, ConversationCopy, ConversationField, ConversationLine, ConversationParty,
+    ConversationView,
 };
 
 use super::devices::{Device, Devices};
 use super::linking::Linking;
-use super::ports::Now;
 use super::words;
 
 /// Longer than any code, so that a pasted one with spaces fits.
@@ -169,9 +169,8 @@ pub fn leaving(name: &str, notes: usize) -> ConversationCard {
 /// What is known beside the rows.
 pub struct Around<'a> {
     pub devices: &'a Devices,
-    pub now: Now,
     pub since_ms: u64,
-    pub notice: Option<String>,
+    pub notice: Option<ConversationLine>,
     /// Whether the person can ask for the session again.
     pub reconnect: bool,
     pub composer: ConversationComposer,
@@ -183,16 +182,15 @@ pub fn view(a: Around<'_>) -> ConversationView {
         .devices
         .machines()
         .take(CONVERSATION_MAX_ENTRIES)
-        .map(|(kid, d)| party(kid, d, a.devices, a.now))
+        .map(|(kid, d)| party(kid, d, a.devices))
         .collect();
     let empty = if parties.is_empty() {
         "None of your machines is signed in to synchronized.work yet. Set up sw-mcp on one, signed in as yourself, and it appears here."
             .into()
     } else {
-        format!(
-            "No notes since {}, {}. Earlier notes cannot be read here.",
-            words::day(a.since_ms, a.now),
-            words::clock(a.since_ms, a.now)
+        words::when(
+            "Earlier notes cannot be read here. No notes since",
+            a.since_ms,
         )
     };
     let actions = [
@@ -203,7 +201,7 @@ pub fn view(a: Around<'_>) -> ConversationView {
     let actions = actions.iter().filter(|(_, _, offered)| *offered);
     let actions = actions.map(|(id, label, _)| act(id, label)).collect();
     ConversationView {
-        notice: a.notice.as_deref().map(line),
+        notice: a.notice,
         audience: "Only you see this.".into(),
         empty,
         parties,
@@ -214,10 +212,10 @@ pub fn view(a: Around<'_>) -> ConversationView {
     }
 }
 
-fn party(kid: &str, d: &Device, all: &Devices, now: Now) -> ConversationParty {
+fn party(kid: &str, d: &Device, all: &Devices) -> ConversationParty {
     let state = match (d.signed_out_ms, d.heard_ms) {
-        (Some(at), _) => format!("signed out {}", words::day(at, now)),
-        (None, Some(at)) => format!("last heard {}", words::when(at, now)),
+        (Some(at), _) => words::when("signed out", at),
+        (None, Some(at)) => words::when("last heard", at),
         (None, None) => "not heard from yet".into(),
     };
     let agents: Vec<&str> = d.agents.iter().map(String::as_str).collect();

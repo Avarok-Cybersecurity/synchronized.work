@@ -1,10 +1,10 @@
 //! What changed since the page was last told, and nothing else.
 
-use citadel_app_sdk_types::calls::conversation::ConversationFace;
+use citadel_app_sdk_types::calls::conversation::{ConversationFace, ConversationLine};
 
-use super::faces::{self, Around};
+use super::faces::{self, Around, line};
 use super::rows::row;
-use super::{Out, Phase, Talk, words};
+use super::{Out, Phase, Talk};
 
 /// Rows the page takes at once, puts and removals alike, and few enough for one message.
 const ROWS_AT_ONCE: usize = 25;
@@ -58,7 +58,6 @@ impl Talk {
             Phase::Signed { held, .. } => {
                 return ConversationFace::View(faces::view(Around {
                     devices: &self.devices,
-                    now: self.now,
                     since_ms: held.since_ms,
                     notice: self.notice(),
                     reconnect: self.line.down.is_some(),
@@ -72,18 +71,20 @@ impl Talk {
         })
     }
 
-    fn notice(&self) -> Option<String> {
+    fn notice(&self) -> Option<ConversationLine> {
         if self.line.cid().is_none() {
-            let last = self.line.updated_ms;
-            let last = last.map(|at| format!("Last updated {}.", words::when(at, self.now)));
-            let said = ["Not connected.".to_owned()].into_iter();
-            let said: Vec<String> = said.chain(self.line.down.clone()).chain(last).collect();
-            return Some(said.join(" "));
+            let at_ms = self.line.updated_ms;
+            let last = at_ms.map(|_| "Last updated");
+            let said = [Some("Not connected."), self.line.down.as_deref(), last];
+            let said: Vec<&str> = said.into_iter().flatten().collect();
+            let text = line(&said.join(" "));
+            return Some(ConversationLine { text, at_ms });
         }
         if let Some(why) = &self.unkept {
-            return Some(format!(
+            let said = format!(
                 "This computer did not keep the sign-in ({why}). Closing the app signs it out."
-            ));
+            );
+            return Some(line(&said).into());
         }
         self.is_unknown().then(|| {
             "synchronized.work does not know this app now. Sign it out, then in again.".into()

@@ -113,6 +113,7 @@ fn every_screen() -> Vec<Screen> {
             }),
         }),
         Screen::Empty(EmptyReason::NoProject),
+        Screen::Empty(EmptyReason::SignedIn),
         Screen::Empty(EmptyReason::NothingYet),
     ];
     screens.extend(every_error().into_iter().map(Screen::Error));

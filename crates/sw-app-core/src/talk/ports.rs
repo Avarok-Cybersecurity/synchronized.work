@@ -8,8 +8,6 @@ use zeroize::Zeroizing;
 pub struct Now {
     /// Milliseconds since 1970.
     pub ms: u64,
-    /// How far local time is ahead of UTC, in minutes.
-    pub offset_min: i32,
 }
 
 pub trait System: std::fmt::Debug {

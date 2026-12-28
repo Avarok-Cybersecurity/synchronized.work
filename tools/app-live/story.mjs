@@ -20,9 +20,21 @@ const notes = (inbox) => {
   walk(JSON.parse(inbox));
   return found;
 };
+/** The first answer that is one, asked for up to 30 s. */
+const until = async (ask) => {
+  for (let left = 60; ; left--) {
+    const answer = await ask();
+    if (answer !== undefined) return answer;
+    if (left === 0) throw new Error('no answer in 30 s');
+    await new Promise((f) => setTimeout(f, 500));
+  }
+};
 const see = (tab, words) => tab.getByText(words, { exact: false }).first().waitFor({ timeout: 30_000 });
 
-export async function story({ open, machine, shots }) {
+/** A control the app drew on its board. */
+const region = (tab, name) => tab.getByTestId('app-region-overlay').getByRole('button', { name, exact: true });
+
+export async function story({ open, machine, codingAgent, shots }) {
   const { tab, lose } = await open(SIZES[0][1]);
   /** One state at every size, in light and dark. */
   const shot = async (name) => {
@@ -38,6 +50,18 @@ export async function story({ open, machine, shots }) {
   await see(tab, 'Whoever controls this computer account can read them');
   await shot('1-first-visit');
   said('the app opens on what signing in does');
+
+  const project = JSON.parse(await machine('spark', 'project', 'create', 'Acme')).project;
+  const { code } = JSON.parse(await machine('spark', 'link-code', '--project', project));
+  await tab.getByRole('button', { name: 'Project board' }).click();
+  await region(tab, 'Link').waitFor();
+  await tab.getByTestId('app-zone-canvas').focus();
+  await tab.keyboard.type(code, { delay: 60 });
+  await tab.keyboard.press('Enter');
+  await region(tab, 'Link').waitFor({ state: 'detached' });
+  await region(tab, 'Your machines').focus();
+  await tab.keyboard.press('Enter');
+  said('a link code joins the page to a project');
 
   await tab.getByRole('button', { name: 'Sign in', exact: true }).click();
   await see(tab, 'Approve this app');
@@ -84,6 +108,28 @@ export async function story({ open, machine, shots }) {
   await see(tab, 'Running the slow tests');
   await shot('5-written');
   said('a note written here reached the chosen machine only, its answer is shown, and what that machine works on');
+
+  await see(tab, 'Tasks in ');
+  await see(tab, 'No open task.');
+  // One machine shows its checkout as a task; an agent on the other attaches to that task.
+  await machine('spark', 'project', 'show', project, '--as', 'The parser', '--board', 'Acme', '--yes');
+  await see(tab, 'Tasks in Acme: 1');
+  await machine('spark', 'work', 'announce', '--agent', 'claude', '--minutes', '30', '--summary', 'Error messages', 'package.json');
+  await machine('spark', 'work', 'progress', '--agent', 'claude', '--done', '3', '--total', '7');
+  const codex = await codingAgent('dgx');
+  await codex('attach', { project, task: project });
+  const task = await until(async () => Object.entries((await codex('project_status', { project }))?.tasks ?? {}).find(([, t]) => t.title === 'The parser')?.[0]);
+  await codex('attach', { project, task });
+  await codex('post_progress', { line: 'The slow tests run on the GPU' });
+  await see(tab, /3 of 7 done \(42%\)/);
+  await see(tab, /^last active /);
+  await see(tab, 'The slow tests run on the GPU');
+  assert.equal(await tab.getByText(/UTC/).count(), 0, 'a time is the browser’s');
+  await shot('5b-tasks');
+  await machine('spark', 'work', 'progress', '--agent', 'claude', '--done', '7', '--total', '7');
+  await see(tab, /7 of 7 done \(100%\)/);
+  assert.equal(await tab.getByText(/3 of 7 done/).count(), 0);
+  said('linked to a project, a machine’s task, how far it is and what the agent of the other says of it are beside the notes');
 
   await tab.evaluate(() => window.__page.remount());
   await see(tab, 'All 412 tests pass');
