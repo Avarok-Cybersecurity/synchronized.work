@@ -15,6 +15,8 @@ pub mod pad_world;
 pub mod says;
 pub mod setup_bench;
 pub mod sign_in;
+#[cfg(unix)]
+pub mod stand_ins;
 #[cfg(target_os = "linux")]
 pub mod tmux;
 pub mod typed;

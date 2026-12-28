@@ -12,8 +12,10 @@ use std::path::Path;
 use data_encoding::BASE64;
 use support::device::config_text;
 use support::pad_world::{MemStore, home_named, person, start_node};
+use support::stand_ins::only_stand_ins;
 use support::tmux::Tmux;
 use sw_mcp::cli_sign_in::{Attempts, run};
+use sw_mcp::setup_agents_host::Place;
 use sw_mcp::signin::{self, AcceptedAssertion, PendingSignIn, SignInError, SignInLink, SignedIn};
 use sw_mcp::terminal::Stdio;
 
@@ -195,6 +197,13 @@ async fn setup_finishes_a_signed_in_machine_and_does_nothing_the_second_time() {
         &format!("case \"$*\" in 'mcp get '*) test -e {up}.claude;; *) touch {up}.claude;; esac"),
     );
     let command = format!("{BIN} --home {root} setup");
+    let inherited = std::env::var("PATH").unwrap();
+    let place = Place {
+        home: Tmux::home("setup"),
+        path: Some(format!("{}:{inherited}", bin.display()).into()),
+        others: sw_mcp::programs::for_everyone(),
+    };
+    only_stand_ins(&place, &bin);
     let screen = {
         let t = Tmux::start("setup", 80, &command, Some(&bin));
         for question in [

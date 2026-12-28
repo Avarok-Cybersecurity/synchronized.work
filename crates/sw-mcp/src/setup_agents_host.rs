@@ -25,16 +25,20 @@ pub struct Place {
     pub others: Vec<PathBuf>,
 }
 
-/// Succeeds if the command did; else says what it printed.
-async fn quiet(program: &Path, args: &[&str], home: &Path) -> Result<(), String> {
-    let run = tokio::process::Command::new(program)
-        .args(args)
+/// Succeeds if the command did; else says what it printed. It runs with the home and the path
+/// of `at`, so that it changes the settings that are looked at here.
+async fn quiet(program: &Path, args: &[&str], at: &Place) -> Result<(), String> {
+    let mut run = tokio::process::Command::new(program);
+    run.args(args)
+        .env("HOME", &at.home)
         // An agent may add to a project's settings if it is started in one.
-        .current_dir(home)
+        .current_dir(&at.home)
         .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    let out = tokio::time::timeout(PATIENCE, run)
+        .kill_on_drop(true);
+    if let Some(path) = &at.path {
+        run.env("PATH", path);
+    }
+    let out = tokio::time::timeout(PATIENCE, run.output())
         .await
         .map_err(|_| format!("{} did not finish", program.display()))?
         .map_err(|e| e.to_string())?;
@@ -102,7 +106,7 @@ impl Place {
             return Standing::Missing;
         }
         let there = match (agent.look(), agent.settings(), program) {
-            (Some(look), _, Some(p)) => Ok(quiet(&p.file, &look, &self.home).await.is_ok()),
+            (Some(look), _, Some(p)) => Ok(quiet(&p.file, &look, self).await.is_ok()),
             (_, Some(s), _) => self.listed(s),
             _ => return Standing::Missing,
         };
@@ -124,7 +128,7 @@ impl Place {
             (Some(args), _) => {
                 let program = self.program(agent).ok_or("its command is gone")?;
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
-                quiet(&program.file, &args, &self.home).await?;
+                quiet(&program.file, &args, self).await?;
             }
             (None, Some(s)) => {
                 let written = self.write(s, server);
