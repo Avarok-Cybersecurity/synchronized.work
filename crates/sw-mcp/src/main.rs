@@ -11,6 +11,7 @@ use sw_mcp::cli_work::{DeviceCmd, WorkCmd};
 use sw_mcp::config::{CONFIG_EXIT, Config, KeyStoreKind};
 use sw_mcp::home::Home;
 use sw_mcp::hook::HookKind;
+use sw_protocol::agent::AgentName;
 
 #[derive(Debug, Parser)]
 #[command(name = "sw-mcp", version, about = "The synchronized.work MCP")]
@@ -32,9 +33,17 @@ enum Command {
         /// with `--dangerously-load-development-channels server:<this server's name>`).
         #[arg(long)]
         channel: bool,
+        /// What this agent is called here, for notes to it alone (`machine/name`); otherwise
+        /// what its client calls itself.
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<AgentName>,
     },
     /// The developer scratchpad: wait for events, read the inbox, ack, trust senders.
     Pad {
+        /// Do this as the agent of this name on this device: `post`, `ack`, `inbox`, `wait` and
+        /// `follow`. Without it, as you.
+        #[arg(long = "as", value_name = "NAME", global = true)]
+        name: Option<AgentName>,
         #[command(subcommand)]
         cmd: sw_mcp::cli_pad::PadCmd,
     },
@@ -133,9 +142,11 @@ fn main() -> ExitCode {
     };
     let result = match args.command {
         Command::Daemon => run_async(daemon(home, config)),
-        Command::Serve { channel } => run_async(sw_mcp::serve::run(home, config, channel)),
-        Command::Pad { cmd } => {
-            return match sw_mcp::cli_pad::run(&home, cmd) {
+        Command::Serve { channel, name } => {
+            run_async(sw_mcp::serve::run(home, config, channel, name))
+        }
+        Command::Pad { name, cmd } => {
+            return match sw_mcp::cli_pad::run(&home, name.as_ref(), cmd) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("sw-mcp: {e}");

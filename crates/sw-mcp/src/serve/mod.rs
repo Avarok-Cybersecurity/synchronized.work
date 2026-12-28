@@ -5,21 +5,25 @@
 pub mod channel;
 mod inputs;
 pub mod instructions;
+mod names;
 mod onboard_tools;
 mod pad_inputs;
 mod pad_tools;
+mod run;
 mod sign_in;
 mod status_tools;
 pub mod work_tools;
 
-use std::path::PathBuf;
+pub use run::run;
+
 use std::sync::Arc;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig};
-use rmcp::{ErrorData as McpError, ServiceExt as _, tool, tool_handler, tool_router};
+use rmcp::{ErrorData as McpError, tool, tool_handler, tool_router};
 use serde_json::Value;
+use sw_protocol::agent::AgentName;
 use tokio::sync::Mutex;
 
 use crate::adapters::OsEntropy;
@@ -40,6 +44,7 @@ pub struct SwServer {
     pending: Arc<Mutex<Option<PendingSignIn>>>,
     /// This session's current announcement, renewed until it is released.
     announced: Arc<Mutex<Option<WorkIn>>>,
+    name: names::Name,
     tool_router: ToolRouter<Self>,
 }
 
@@ -65,15 +70,42 @@ impl SwServer {
     async fn ask(&self, request: Request, blocks_for_s: u64) -> Result<CallToolResult, McpError> {
         reply(call_async(self.home.ipc().clone(), request, blocks_for_s).await)
     }
+
+    /// The same, asked by this session's agent; the answer says what it goes by.
+    async fn ask_as(
+        &self,
+        request: Request,
+        blocks_for_s: u64,
+    ) -> Result<CallToolResult, McpError> {
+        let (request, name) = match self.name.asking(request).await {
+            Ok(r) => r,
+            Err(e) => return reply(Err(e)),
+        };
+        let answer = call_async(self.home.ipc().clone(), request, blocks_for_s).await;
+        reply(answer.map(|mut v| {
+            if let (Some(said), Some(name)) = (v.as_object_mut(), name) {
+                said.insert("you_are".into(), name.into());
+            }
+            v
+        }))
+    }
 }
 
 #[tool_router]
 impl SwServer {
-    pub fn new(home: Home, config: Config, cwd: String, channel: bool) -> Self {
+    pub fn new(
+        home: Home,
+        config: Config,
+        cwd: String,
+        channel: bool,
+        name: Option<AgentName>,
+    ) -> Self {
         let mut entropy = OsEntropy;
         let tag = crate::daemon::hex(&entropy.array::<4>());
+        let agent_id = format!("{}-{tag}", config.device_slug);
         Self {
-            agent_id: format!("{}-{tag}", config.device_slug),
+            name: names::Name::new(home.ipc().clone(), agent_id.clone(), name),
+            agent_id,
             home,
             config,
             cwd,
@@ -214,27 +246,4 @@ impl rmcp::handler::server::ServerHandler for SwServer {
         }
         ServerConfig::new(capabilities).with_instructions(instructions::TEXT)
     }
-}
-
-pub async fn run(home: Home, config: Config, push: bool) -> Result<(), String> {
-    let cwd: PathBuf = std::env::current_dir().map_err(|e| e.to_string())?;
-    let socket = home.ipc().clone();
-    let server = SwServer::new(home, config, cwd.to_string_lossy().into_owned(), push);
-    let (agent, announced) = (server.agent_id.clone(), server.announced.clone());
-    let service = server
-        .serve(rmcp::transport::io::stdio())
-        .await
-        .map_err(|e| e.to_string())?;
-    if push {
-        let peer = service.peer().clone();
-        tokio::spawn(channel::push_loop(peer, socket.clone(), agent.clone()));
-    }
-    tokio::spawn(work_tools::renew_loop(socket.clone(), announced));
-    let ended = service.waiting().await.map_err(|e| e.to_string());
-    // The session is over, so its work is released now rather than when the lease ends. The
-    // daemon may be stopped; then there is nothing to release.
-    if let Err(e) = call_async(socket, Request::WorkRelease { agent }, 0).await {
-        eprintln!("sw-mcp serve: releasing this session's work: {e}");
-    }
-    ended.map(|_| ())
 }

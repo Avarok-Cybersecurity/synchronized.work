@@ -2,7 +2,9 @@
 //! ([`state`]) and the one event shape both wake-up paths deliver ([`event`]).
 
 pub mod event;
+pub mod here;
 pub mod notice;
 pub mod records;
 pub mod state;
+pub mod wake;
 mod words;

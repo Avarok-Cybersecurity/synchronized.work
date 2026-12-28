@@ -219,7 +219,7 @@ impl Daemon {
             })
             .collect();
         let mut list = json!({
-            "id_fp": self.own_id(), "online": self.online, "devices": devices, "version": VERSION
+            "id_fp": self.own_id(), "online": self.online, "devices": devices, "agents_here": self.names_here(), "version": VERSION
         });
         if let Some(said) = reads_along(all) {
             list["reads_along"] = json!(said);

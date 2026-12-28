@@ -11,6 +11,7 @@ use rmcp::model::{CustomNotification, JsonObject, ServerNotification};
 use rmcp::service::{Peer, RoleServer};
 use serde_json::{Value, json};
 
+use super::names::Name;
 use crate::ipc::{Request, call_async};
 
 pub const CAPABILITY: &str = "claude/channel";
@@ -53,7 +54,12 @@ pub fn params(event: &Value) -> Value {
 
 /// Streams events to the client until the transport closes. Starts at cursor 0, so every
 /// note still waiting for an ack is pushed again when a session starts.
-pub async fn push_loop(peer: Peer<RoleServer>, socket: crate::ipc::Endpoint, agent: String) {
+pub(super) async fn push_loop(
+    peer: Peer<RoleServer>,
+    socket: crate::ipc::Endpoint,
+    agent: String,
+    name: Name,
+) {
     let mut after = 0u64;
     loop {
         let request = Request::PadWait {
@@ -61,7 +67,11 @@ pub async fn push_loop(peer: Peer<RoleServer>, socket: crate::ipc::Endpoint, age
             max_wait_s: PUSH_WAIT_S,
             agent: Some(agent.clone()),
         };
-        match call_async(socket.clone(), request, PUSH_WAIT_S).await {
+        let answer = match name.asking(request).await {
+            Ok((request, _)) => call_async(socket.clone(), request, PUSH_WAIT_S).await,
+            Err(e) => Err(e),
+        };
+        match answer {
             Ok(v) if v.get("timeout").and_then(Value::as_bool) == Some(true) => {}
             Ok(v) => {
                 after = v.get("cursor").and_then(Value::as_u64).unwrap_or(after);

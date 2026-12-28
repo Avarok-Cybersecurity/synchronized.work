@@ -150,6 +150,29 @@ pub fn bound_note(project: &str, a: &Alice, cid: u64, ek: &[u8], nonce: u8) -> V
     note_of(project, a, None, (cid, ek), nonce, &text)
 }
 
+/// A note in one's own space from and for the agents `named`; its bytes and id.
+pub fn own_note(
+    space: &str,
+    a: &Alice,
+    to: (u64, &[u8]),
+    nonce: u8,
+    named: &sw_protocol::agent::Named,
+) -> (Vec<u8>, String) {
+    let text = PadText {
+        body: "look at PR 9".into(),
+        refs: vec![],
+    };
+    let place = Place {
+        project: space,
+        writer: &a.kid(),
+        about: None,
+    };
+    let text = text.naming(named).bound(place).unwrap();
+    let note = note_of(space, a, None, to, nonce, &text);
+    let id = data_encoding::HEXLOWER.encode(&super::says::id_of(&note));
+    (note, id)
+}
+
 fn note_of(
     project: &str,
     a: &Alice,

@@ -19,7 +19,9 @@ mod onboard;
 mod onboard_in;
 mod pad;
 mod pad_ack;
+mod pad_here;
 mod pad_in;
+mod pad_inbox;
 mod pad_own;
 mod pad_post;
 mod pad_req;
@@ -101,7 +103,8 @@ pub struct Daemon {
     pub(crate) waiters: Vec<Waiter>,
     pub(crate) pad: crate::pad::state::PadState,
     /// The replies on their way to the node with a copy for the app, by ack id.
-    pub(crate) copied_replies: BTreeMap<String, Option<String>>,
+    pub(crate) copied_replies: BTreeMap<String, pad_ack::Answer>,
+    pub(crate) here: crate::pad::here::Here,
     pub(crate) pad_waiters: Vec<pad::PadWaiter>,
     pub(crate) pad_asks: Vec<pad::PadAsk>,
     pub(crate) onboard: Vec<onboard::OnboardWait>,
@@ -160,6 +163,7 @@ impl Daemon {
             waiters: Vec::new(),
             pad: pad_state,
             copied_replies: BTreeMap::new(),
+            here: Default::default(),
             pad_waiters: Vec::new(),
             pad_asks: Vec::new(),
             onboard: Vec::new(),

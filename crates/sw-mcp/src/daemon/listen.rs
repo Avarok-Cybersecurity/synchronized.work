@@ -7,7 +7,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, Buf
 use tokio::sync::{mpsc, oneshot};
 
 use crate::ipc::transport::Conn;
-use crate::ipc::{Listener, Reply, Request, Transport};
+use crate::ipc::{Listener, NOT_A_REQUEST, Reply, Request, Transport};
 
 /// The longest request line accepted (a progress line or a feed request is far shorter).
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
@@ -61,7 +61,7 @@ async fn serve_one(stream: impl Conn, to_daemon: Inbound) -> Result<(), String> 
                 _ = reader.read(&mut probe) => return Ok(()),
             }
         }
-        Err(e) => Reply::Error(format!("not a request: {e}")),
+        Err(e) => Reply::Error(format!("{NOT_A_REQUEST}: {e}")),
     };
     let mut out = serde_json::to_string(&reply).map_err(|e| e.to_string())?;
     out.push('\n');

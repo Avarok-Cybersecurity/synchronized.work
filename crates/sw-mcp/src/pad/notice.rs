@@ -39,6 +39,9 @@ impl PadState {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use super::super::wake::Waiting;
     use super::*;
 
     #[test]
@@ -57,10 +60,11 @@ mod tests {
             s.notice_in(EventKind::JoinRequested, "ab", "Acme", "x", 10)
                 .is_none()
         );
-        let e = s.next_event(0).unwrap();
+        let mut next = || s.next_for(0, Waiting::default(), &BTreeSet::new());
+        let e = next().unwrap();
         assert_eq!((e.cursor, e.kind), (c, EventKind::JoinRequested));
         assert_eq!(e.subject.as_deref(), Some("Acme"));
         // Handed out once: the next waiter after 0 gets nothing.
-        assert!(s.next_event(0).is_none());
+        assert!(next().is_none());
     }
 }

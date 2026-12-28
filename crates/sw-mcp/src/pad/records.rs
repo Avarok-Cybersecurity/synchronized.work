@@ -18,6 +18,8 @@ pub fn person_of(party: &str) -> &str {
 #[serde(rename_all = "snake_case")]
 pub enum DeviceKind {
     Machine,
+    /// This one: another agent here wrote it.
+    ThisMachine,
     /// The synchronized.work app. What it writes is never a hand-off.
     App,
 }
@@ -54,6 +56,15 @@ pub struct Received {
     /// The project's owner is known to have let the sender in. Otherwise the node alone says so.
     #[serde(default)]
     pub confirmed: bool,
+    /// The agents here it is for alone; empty: whoever runs here.
+    #[serde(default)]
+    pub for_agents: Vec<String>,
+    /// What the agent that wrote it calls itself.
+    #[serde(default)]
+    pub from_agent: Option<String>,
+    /// The agent here that acknowledged it.
+    #[serde(default)]
+    pub answered_by: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +73,12 @@ pub struct AckRec {
     pub by: String,
     #[serde(default)]
     pub device: Option<String>,
+    /// Absent: a machine's, as every acknowledgement is.
+    #[serde(default)]
+    pub device_kind: Option<DeviceKind>,
+    /// What the agent that acknowledged calls itself.
+    #[serde(default)]
+    pub agent: Option<String>,
     pub at: u64,
     pub reply: Option<String>,
 }
@@ -77,6 +94,9 @@ pub struct Sent {
     pub at: u64,
     pub exp: u64,
     pub acks: Vec<AckRec>,
+    /// The agent here that wrote it.
+    #[serde(default)]
+    pub agent: Option<String>,
     /// The node's receipt: `None` until it arrives.
     pub stored: Option<bool>,
 }
@@ -116,6 +136,9 @@ pub struct EventRec {
     /// The one agent this event is for; absent for all of them.
     #[serde(default)]
     pub agent: Option<String>,
+    /// The name of the agent whose note or acknowledgement it is about.
+    #[serde(default)]
+    pub about: Option<String>,
     /// An `Ack` or `Refused` already handed to a waiter. A `Note` stays live until acked.
     pub consumed: bool,
     pub exp: u64,

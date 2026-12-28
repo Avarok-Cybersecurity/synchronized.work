@@ -31,6 +31,8 @@ pub struct Party {
     pub device: Option<String>,
     /// Absent where it is not known.
     pub device_kind: Option<DeviceKind>,
+    /// The agent's own word for itself: only the Device is proven.
+    pub calls_itself: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -48,6 +50,8 @@ pub struct PadEvent {
     pub trust: Trust,
     pub body: String,
     pub refs: Vec<String>,
+    /// For a note: the agents on this Device it is for alone.
+    pub to_agents: Vec<String>,
     pub reply: Option<String>,
     pub reason: Option<String>,
     pub at: u64,
@@ -64,7 +68,7 @@ pub(super) fn by_the_node(kind: EventKind) -> bool {
 }
 
 fn trust_of(state: &PadState, id_fp: &str, kind: Option<DeviceKind>, own: &str) -> Trust {
-    if id_fp == own && state.own_handoffs && kind == Some(DeviceKind::Machine) {
+    if id_fp == own && state.own_handoffs && kind.is_some_and(|k| k != DeviceKind::App) {
         Trust::SelfPerson
     } else if id_fp == own {
         Trust::OwnDevice
@@ -78,15 +82,23 @@ fn trust_of(state: &PadState, id_fp: &str, kind: Option<DeviceKind>, own: &str) 
 /// Renders `rec` from the state, or `None` if what it refers to is gone.
 pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEvent> {
     let clean = |t: &str| sanitize_bounded(t, TEXT_BYTES);
+    let party = |id: &str, device: &Option<String>, device_kind, agent: &Option<String>| Party {
+        id_fp: id.to_owned(),
+        label: state.trusted.get(id).map(|l| clean(l)),
+        device: device.as_deref().map(clean),
+        device_kind,
+        calls_itself: agent.as_deref().map(clean),
+    };
     let (project, from, body, refs, reply, at) = match rec.kind {
         EventKind::Note => {
             let n = state.received.get(&rec.note_id)?;
             (
                 n.project.clone(),
-                Some((
-                    n.from.id_fp.clone(),
-                    n.from.device.clone(),
+                Some(party(
+                    &n.from.id_fp,
+                    &n.from.device,
                     n.from.device_kind,
+                    &n.from_agent,
                 )),
                 n.body.clone(),
                 n.refs.clone(),
@@ -99,11 +111,11 @@ pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEv
             let a = s.acks.iter().find(|a| Some(&a.by) == rec.detail.as_ref())?;
             (
                 s.project.clone(),
-                Some((
-                    person_of(&a.by).to_owned(),
-                    a.device.clone(),
-                    // An app acknowledges nothing.
-                    Some(DeviceKind::Machine),
+                Some(party(
+                    person_of(&a.by),
+                    &a.device,
+                    a.device_kind.or(Some(DeviceKind::Machine)),
+                    &a.agent,
                 )),
                 s.body.clone(),
                 s.refs.clone(),
@@ -141,26 +153,23 @@ pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEv
     let confirmed_member = note
         .filter(|_| rec.kind == EventKind::Note)
         .map(|n| n.confirmed);
-    let trust = from.as_ref().map_or(Trust::Untrusted, |(f, _, kind)| {
-        trust_of(state, f, *kind, own_id_fp)
+    let trust = from.as_ref().map_or(Trust::Untrusted, |p| {
+        trust_of(state, &p.id_fp, p.device_kind, own_id_fp)
     });
-    let party = from.map(|(id_fp, device, device_kind)| Party {
-        device_kind,
-        label: state.trusted.get(&id_fp).map(|l| clean(l)),
-        device: device.map(|d| clean(&d)),
-        id_fp,
-    });
+    let to_agents = note.filter(|_| rec.kind == EventKind::Note);
+    let to_agents = to_agents.map(|n| n.for_agents.clone()).unwrap_or_default();
     let mut event = PadEvent {
         cursor: rec.cursor,
         kind: rec.kind,
         project: clean(&project),
         note_id: rec.note_id.clone(),
-        from: party,
+        from,
         verified: !by_the_node(rec.kind),
         confirmed_member,
         trust,
         body: clean(&body),
         refs: refs.iter().map(|r| clean(r)).collect(),
+        to_agents,
         reply: reply.as_deref().map(clean),
         reason: (rec.kind == EventKind::Refused).then(|| rec.detail.clone().unwrap_or_default()),
         at,

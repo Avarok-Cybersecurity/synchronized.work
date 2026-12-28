@@ -81,6 +81,7 @@ impl PadState {
             detail,
             subject: None,
             agent: None,
+            about: None,
             consumed: false,
             exp,
         });
@@ -135,23 +136,30 @@ impl PadState {
         }
         let by = ack.by.clone();
         sent.acks.push(ack);
+        let writer = sent.agent.clone();
         self.seen.insert(ack_id.to_owned(), exp);
-        Ok(self.append(EventKind::Ack, note_id, Some(by), exp))
+        let cursor = self.append(EventKind::Ack, note_id, Some(by), exp);
+        self.last_is_about(writer);
+        Ok(cursor)
     }
 
     /// The node's receipt for `id`, a note or an ack this Device sent. A refused ack puts its
     /// note back among the pending, so it wakes the agent again. `None` if `id` is unknown.
     pub fn receipt(&mut self, id: &str, stored: bool, reason: String, now_ms: u64) -> Option<u64> {
-        let note_id = match self.acks_out.remove(id) {
+        let (note_id, about) = match self.acks_out.remove(id) {
             Some(note_id) => {
                 let n = self.received.get_mut(&note_id)?;
                 n.acked = n.acked && stored;
-                note_id
+                let by = n.answered_by.clone();
+                if !stored {
+                    n.answered_by = None;
+                }
+                (note_id, by)
             }
             None => {
                 let s = self.sent.get_mut(id)?;
                 s.stored = Some(stored);
-                id.to_owned()
+                (id.to_owned(), s.agent.clone())
             }
         };
         let exp = self
@@ -160,31 +168,17 @@ impl PadState {
             .map(|n| n.exp)
             .or_else(|| self.sent.get(&note_id).map(|s| s.exp))
             .unwrap_or(now_ms);
-        (!stored).then(|| self.append(EventKind::Refused, &note_id, Some(reason), exp))
+        (!stored).then(|| {
+            let cursor = self.append(EventKind::Refused, &note_id, Some(reason), exp);
+            self.last_is_about(about);
+            cursor
+        })
     }
 
-    /// [`Self::next_for`] a waiter that is no particular agent.
-    pub fn next_event(&mut self, after: u64) -> Option<EventRec> {
-        self.next_for(after, None)
-    }
-
-    /// The first live event after `after` for `agent`. A `Note` is handed to every waiter
-    /// until this Device's Person acks it, any other event once; one meant for a particular
-    /// agent waits for that agent.
-    pub fn next_for(&mut self, after: u64, agent: Option<&str>) -> Option<EventRec> {
-        let received = &self.received;
-        let event = self.events.iter_mut().find(|e| {
-            e.cursor > after
-                && (e.agent.is_none() || e.agent.as_deref() == agent)
-                && match e.kind {
-                    EventKind::Note => received.get(&e.note_id).is_some_and(|n| !n.acked),
-                    _ => !e.consumed,
-                }
-        })?;
-        if event.kind != EventKind::Note {
-            event.consumed = true;
+    fn last_is_about(&mut self, agent: Option<String>) {
+        if let Some(e) = self.events.last_mut() {
+            e.about = agent;
         }
-        Some(event.clone())
     }
 
     /// Forgets everything past its `exp`.

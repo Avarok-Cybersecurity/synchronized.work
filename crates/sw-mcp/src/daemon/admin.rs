@@ -6,7 +6,7 @@ use sw_model::Lane;
 use sw_model::readiness::{Blocker, BlockerKind};
 use sw_protocol::payload::AckResult;
 
-use super::Daemon;
+use super::{AgentRec, Daemon, now_ms};
 use crate::frame::MAX_ITEMS;
 use crate::ipc::{BlockerIn, Request};
 use crate::trust::{fingerprint_words, kid_prefix};
@@ -50,6 +50,41 @@ pub(super) fn blocker(b: BlockerIn) -> Result<Blocker, String> {
 }
 
 impl Daemon {
+    pub(super) fn agent(&self, agent_id: &str) -> Result<AgentRec, String> {
+        self.agents
+            .get(agent_id)
+            .cloned()
+            .ok_or_else(|| "call attach first".to_owned())
+    }
+
+    pub(super) fn status_now(
+        &mut self,
+        agent_id: &str,
+        lane: Lane,
+        blockers: Vec<Blocker>,
+    ) -> Result<(), String> {
+        let rec = self.agent(agent_id)?;
+        let harness = format!("{:?}", self.config.harness).to_ascii_lowercase();
+        let outbound = self
+            .outbound
+            .as_mut()
+            .ok_or("not connected to the node yet")?;
+        let bytes = outbound
+            .status(
+                &self.keys.sign,
+                agent_id,
+                &rec.task,
+                lane,
+                blockers,
+                &harness,
+                now_ms(),
+                &mut self.entropy,
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        self.send(bytes);
+        Ok(())
+    }
+
     pub(super) fn query(&self, request: Request) -> Result<Value, String> {
         match request {
             Request::ProjectStatus { project } => Ok(json!(self.projection.project(&project))),

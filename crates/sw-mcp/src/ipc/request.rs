@@ -99,6 +99,21 @@ pub enum Request {
         body: String,
         refs: Vec<String>,
     },
+    /// `request` (a scratchpad one) asked by the agent that goes by `name` here.
+    As {
+        name: String,
+        request: Box<Request>,
+    },
+    /// A session runs here and wants to go by `name`; answers with the name it holds, for a
+    /// few minutes. `had` is the one it was given before.
+    AgentHere {
+        agent_id: String,
+        name: String,
+        had: Option<String>,
+    },
+    AgentGone {
+        agent_id: String,
+    },
     PadMembers {
         project: Option<String>,
     },

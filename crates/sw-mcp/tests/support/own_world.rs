@@ -79,6 +79,50 @@ impl Own {
         ask(&self.v.home, ask_for, 5).await.unwrap()
     }
 
+    /// `request` asked by the agent `name`.
+    pub async fn as_agent(&self, name: &str, request: Request) -> Result<Value, String> {
+        let request = Request::As {
+            name: name.to_owned(),
+            request: Box::new(request),
+        };
+        ask(&self.v.home, request, 10).await
+    }
+
+    /// The next event after `after` for the agent `name`, or for nobody by name.
+    pub async fn next(&self, name: Option<&str>, after: u64, secs: u64) -> Value {
+        let wait = Request::PadWait {
+            after,
+            max_wait_s: secs,
+            agent: None,
+        };
+        match name {
+            Some(n) => self.as_agent(n, wait).await.unwrap(),
+            None => ask(&self.v.home, wait, secs + 5).await.unwrap(),
+        }
+    }
+
+    /// Posts to one's own devices as `name` while the node lists them, the app too if `app`.
+    pub async fn post(&self, name: Option<&str>, to: &[&str], app: bool) -> Result<Value, String> {
+        let post = Request::PadPost {
+            project: None,
+            to: Some(to.iter().map(|t| (*t).to_owned()).collect()),
+            body: "look at PR 9".into(),
+            refs: vec!["PR 9".into()],
+        };
+        let post = match name {
+            Some(n) => Request::As {
+                name: n.to_owned(),
+                request: Box::new(post),
+            },
+            None => post,
+        };
+        let home = self.v.home.clone();
+        let asked = tokio::spawn(async move { ask(&home, post, 30).await });
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        self.v.tell(self.directory(app));
+        asked.await.unwrap()
+    }
+
     /// The ack the daemon sends next, and its bytes; the node answers `refused`.
     pub async fn acks(&mut self, refused: Option<&str>) -> (PadAck, Vec<u8>) {
         let bytes = self.v.sent_bytes(19).await;

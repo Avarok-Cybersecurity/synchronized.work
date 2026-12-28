@@ -1,36 +1,22 @@
 //! The scratchpad requests answered at once: inbox, policy and trust.
 
 use serde_json::{Value, json};
+use sw_protocol::agent::AgentName;
 use sw_protocol::body::Audience;
 use sw_protocol::payload::{PadPolicy, Payload};
 
 use super::{Daemon, now_ms};
-use crate::pad::event::render;
 
 impl Daemon {
-    pub(super) fn pad_answer(&mut self, request: crate::ipc::Request) -> Result<Value, String> {
+    pub(super) fn pad_answer(
+        &mut self,
+        who: Option<AgentName>,
+        request: crate::ipc::Request,
+    ) -> Result<Value, String> {
         use crate::ipc::Request as R;
         match request {
-            R::PadInbox { project } => {
-                let keep = |p: &str| project.as_deref().is_none_or(|want| want == p);
-                let own = self.own_id();
-                let mut pending = Vec::new();
-                for rec in self.pad.events.clone() {
-                    let live = self
-                        .pad
-                        .received
-                        .get(&rec.note_id)
-                        .is_some_and(|n| !n.acked && keep(&n.project));
-                    if live && let Some(e) = render(&self.pad, &rec, &own) {
-                        pending.push(e);
-                    }
-                }
-                let sent: Vec<Value> = self.pad.sent.iter().filter(|(_, s)| keep(&s.project))
-                    .map(|(id, s)| json!({"note_id": id, "project": s.project, "to": s.to, "stored": s.stored, "acks": s.acks, "body": s.body}))
-                    .collect();
-                Ok(json!({ "pending": pending, "sent": sent, "cursor": self.pad.next_cursor }))
-            }
-            R::PadAck { note_id, reply } => self.pad_ack(&note_id, reply),
+            R::PadInbox { project } => Ok(self.pad_inbox(project.as_deref(), who.as_ref())),
+            R::PadAck { note_id, reply } => self.pad_ack(&note_id, reply, who),
             R::PadPolicy {
                 project,
                 retention_hours,

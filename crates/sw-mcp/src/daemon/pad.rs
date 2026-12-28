@@ -3,6 +3,7 @@
 //! `serve`'s channel push and `sw-mcp pad wait` both use it.
 
 use serde_json::json;
+use sw_protocol::agent::AgentName;
 use sw_protocol::pad::Place;
 use sw_protocol::payload::PadText;
 use sw_protocol::wire::Wire as _;
@@ -13,6 +14,7 @@ use crate::home::{Home, read_private, write_private};
 use crate::ipc::Reply;
 use crate::pad::event::render;
 use crate::pad::state::{PadLimits, PadState};
+use crate::pad::wake::Waiting;
 
 /// How long a post or members request waits for the node's directory.
 pub const ASK_TIMEOUT_MS: u64 = 30_000;
@@ -28,6 +30,7 @@ pub(crate) enum AskKind {
     Post {
         to: Option<Vec<String>>,
         text: PadText,
+        by: Option<AgentName>,
     },
     Members,
 }
@@ -42,6 +45,7 @@ pub(crate) struct PadAsk {
 pub(crate) struct PadWaiter {
     pub(crate) after: u64,
     pub(crate) agent: Option<String>,
+    pub(crate) name: Option<AgentName>,
     pub(crate) deadline_ms: u64,
     pub(crate) reply: oneshot::Sender<Reply>,
 }
@@ -127,8 +131,17 @@ impl Daemon {
         let own = self.own_id();
         let mut changed = false;
         self.pad_waiters.retain(|w| !w.reply.is_closed());
+        let here = self.names_here();
         for w in std::mem::take(&mut self.pad_waiters) {
-            let event = self.pad.next_for(w.after, w.agent.as_deref());
+            let event = {
+                let known = |id: &String| self.here.name_of(id, now);
+                let name = w.name.clone().or_else(|| w.agent.as_ref().and_then(known));
+                let who = Waiting {
+                    agent: w.agent.as_deref(),
+                    name: name.as_ref().map(AgentName::as_str),
+                };
+                self.pad.next_for(w.after, who, &here)
+            };
             changed |= event.is_some();
             match event.and_then(|rec| render(&self.pad, &rec, &own)) {
                 Some(e) => match serde_json::to_value(&e) {
@@ -160,6 +173,7 @@ impl Daemon {
     /// The requests answered later: a post or members list (after the directory) and a wait.
     pub(super) fn pad_deferred(
         &mut self,
+        who: Option<AgentName>,
         request: crate::ipc::Request,
         reply: oneshot::Sender<Reply>,
     ) {
@@ -175,6 +189,7 @@ impl Daemon {
                 self.pad_waiters.push(PadWaiter {
                     after,
                     agent,
+                    name: who,
                     deadline_ms,
                     reply,
                 });
@@ -190,6 +205,7 @@ impl Daemon {
                 AskKind::Post {
                     to,
                     text: PadText { body, refs },
+                    by: who,
                 },
             ),
             R::PadMembers { project } => (
@@ -204,13 +220,16 @@ impl Daemon {
             ));
             return;
         }
-        if let AskKind::Post { text, .. } = &kind
-            && let Err(e) = self.bound(text.clone(), &project, None)
-        {
-            let _ = reply.send(Reply::Error(format!(
-                "the note is over the scratchpad's limits: {e}"
-            )));
-            return;
+        if let AskKind::Post { text, by, .. } = &kind {
+            let said = if text.names_agents() {
+                Err("a reference may not begin with sw-from: or sw-to:".to_owned())
+            } else {
+                self.bound(self.naming(text, by.as_ref(), &[]), &project, None)
+                    .map_err(|e| format!("the note is over the scratchpad's limits: {e}"))
+            };
+            if let Err(e) = said {
+                return drop(reply.send(Reply::Error(e)));
+            }
         }
         self.ask_directory(&project);
         let deadline_ms = now_ms() + ASK_TIMEOUT_MS;

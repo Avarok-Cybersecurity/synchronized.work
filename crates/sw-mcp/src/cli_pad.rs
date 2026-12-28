@@ -6,9 +6,10 @@ use std::process::ExitCode;
 
 use clap::Subcommand;
 use serde_json::Value;
+use sw_protocol::agent::AgentName;
 
 use crate::home::Home;
-use crate::ipc::{Request, call};
+use crate::ipc::{NOT_A_REQUEST, Request, call};
 
 /// The exit status of a `wait` that timed out with no event (re-arm with the same cursor).
 pub const WAIT_TIMEOUT_EXIT: u8 = 3;
@@ -42,7 +43,8 @@ pub enum PadCmd {
         body: String,
         #[arg(long)]
         project: Option<String>,
-        /// A device name, or a member; repeat it for several. Omit it for everyone.
+        /// A device, one agent on a device (`machine/agent`, also on this one), or a member; repeat
+        /// it for several. Omit it for everyone.
         #[arg(long)]
         to: Vec<String>,
     },
@@ -73,6 +75,29 @@ pub enum PadCmd {
     Untrust { id_fp: String },
 }
 
+/// Asks the daemon, as the agent `name` if there is one.
+fn ask(
+    home: &Home,
+    name: Option<&AgentName>,
+    request: Request,
+    blocks_for_s: u64,
+) -> Result<Value, String> {
+    let request = match name {
+        Some(n) => Request::As {
+            name: n.to_string(),
+            request: Box::new(request),
+        },
+        None => request,
+    };
+    call(home.ipc(), &request, blocks_for_s).map_err(|e| {
+        if name.is_some() && e.starts_with(NOT_A_REQUEST) {
+            "the daemon that runs is an older version, without names for agents; `sw-mcp setup` restarts it".into()
+        } else {
+            e
+        }
+    })
+}
+
 fn print(v: &Value) -> Result<(), String> {
     println!("{}", serde_json::to_string(v).map_err(|e| e.to_string())?);
     Ok(())
@@ -82,7 +107,12 @@ fn print(v: &Value) -> Result<(), String> {
 const FOLLOW_WAIT_S: u64 = 600;
 const FOLLOW_REST: std::time::Duration = std::time::Duration::from_secs(5);
 
-fn follow(home: &Home, mut after: u64, agent: Option<String>) -> Result<(), String> {
+fn follow(
+    home: &Home,
+    name: Option<&AgentName>,
+    mut after: u64,
+    agent: Option<String>,
+) -> Result<(), String> {
     let mut away = false;
     loop {
         let request = Request::PadWait {
@@ -90,7 +120,7 @@ fn follow(home: &Home, mut after: u64, agent: Option<String>) -> Result<(), Stri
             max_wait_s: FOLLOW_WAIT_S,
             agent: agent.clone(),
         };
-        match call(home.ipc(), &request, FOLLOW_WAIT_S) {
+        match ask(home, name, request, FOLLOW_WAIT_S) {
             Ok(v) => {
                 away = false;
                 if v.get("timeout").and_then(Value::as_bool) == Some(true) {
@@ -113,7 +143,7 @@ fn follow(home: &Home, mut after: u64, agent: Option<String>) -> Result<(), Stri
     }
 }
 
-pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
+pub fn run(home: &Home, name: Option<&AgentName>, cmd: PadCmd) -> Result<ExitCode, String> {
     let socket = home.ipc();
     match cmd {
         PadCmd::Wait {
@@ -121,9 +151,10 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
             timeout_s,
             agent,
         } => {
-            let v = call(
-                socket,
-                &Request::PadWait {
+            let v = ask(
+                home,
+                name,
+                Request::PadWait {
                     after,
                     max_wait_s: timeout_s,
                     agent,
@@ -135,7 +166,7 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
                 return Ok(ExitCode::from(WAIT_TIMEOUT_EXIT));
             }
         }
-        PadCmd::Follow { after, agent } => follow(home, after, agent)?,
+        PadCmd::Follow { after, agent } => follow(home, name, after, agent)?,
         PadCmd::Post { body, project, to } => {
             let request = Request::PadPost {
                 project,
@@ -143,7 +174,12 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
                 body,
                 refs: Vec::new(),
             };
-            print(&call(socket, &request, crate::daemon::pad_ask_timeout_s())?)?
+            print(&ask(
+                home,
+                name,
+                request,
+                crate::daemon::pad_ask_timeout_s(),
+            )?)?
         }
         PadCmd::TrustOwnDevices => print(&call(socket, &Request::PadTrustOwn { on: true }, 0)?)?,
         PadCmd::UntrustOwnDevices => print(&call(socket, &Request::PadTrustOwn { on: false }, 0)?)?,
@@ -152,9 +188,9 @@ pub fn run(home: &Home, cmd: PadCmd) -> Result<ExitCode, String> {
             &Request::PadMembers { project },
             crate::daemon::pad_ask_timeout_s(),
         )?)?,
-        PadCmd::Inbox { project } => print(&call(socket, &Request::PadInbox { project }, 0)?)?,
+        PadCmd::Inbox { project } => print(&ask(home, name, Request::PadInbox { project }, 0)?)?,
         PadCmd::Ack { note_id, reply } => {
-            print(&call(socket, &Request::PadAck { note_id, reply }, 0)?)?
+            print(&ask(home, name, Request::PadAck { note_id, reply }, 0)?)?
         }
         PadCmd::Trust { id_fp, label } => {
             let words = crate::trust::fingerprint_words(&sw_crypto::sha3_256(id_fp.as_bytes()));

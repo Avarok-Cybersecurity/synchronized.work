@@ -50,7 +50,7 @@ impl Daemon {
         } else {
             log::warn!("scratchpad: the node refused {id}: {reason}");
         }
-        if self.sent_without_copies(&id, r.stored, &reason) {
+        if self.copy_receipt(&id, r.stored) || self.sent_without_copies(&id, r.stored, &reason) {
             return;
         }
         if self.pad.receipt(&id, r.stored, reason, now_ms()).is_some() || r.stored {
@@ -107,7 +107,12 @@ impl Daemon {
                     writer: &v.kid,
                     about: None,
                 };
-                let text = text.unbound(place).ok_or(COPIED)?;
+                let (text, named) = text.unbound(place).ok_or(COPIED)?.named(&v.kid);
+                let here = named.to.iter().filter(|a| a.tag == self.keys.tag());
+                let for_agents: Vec<String> = here.map(|a| a.agent.to_string()).collect();
+                if for_agents.is_empty() && !named.to.is_empty() {
+                    return Err("for an agent on another device".into());
+                }
                 let from = Sender {
                     id_fp: device.id_fp.as_str().to_owned(),
                     device_cid: device.cid,
@@ -126,6 +131,9 @@ impl Daemon {
                     received_at: now,
                     acked: false,
                     confirmed,
+                    for_agents,
+                    from_agent: named.from.map(|a| a.agent.to_string()),
+                    answered_by: None,
                 };
                 self.pad
                     .note_in(&id, r, self.pad_limits())
@@ -151,15 +159,17 @@ impl Daemon {
                         about: Some(&a.note_id),
                     },
                 );
-                let reply = match &a.reply {
-                    Some(sealed) => Some(
-                        open_text(sealed, own_cid, &self.keys.kem)
-                            .map_err(|e| format!("{e:?}"))?
-                            .unbound(place)
-                            .ok_or(COPIED)?
-                            .body,
-                    ),
-                    None => None,
+                let (reply, agent) = match &a.reply {
+                    Some(sealed) => {
+                        let text = open_text(sealed, own_cid, &self.keys.kem)
+                            .map_err(|e| format!("{e:?}"))?;
+                        let (text, named) = text.unbound(place).ok_or(COPIED)?.named(&v.kid);
+                        let agent = named.from.map(|a| a.agent.to_string());
+                        // One that only says who acknowledged has no text.
+                        let said = agent.is_none() || !text.body.is_empty();
+                        (said.then_some(text.body), agent)
+                    }
+                    None => (None, None),
                 };
                 let ack = AckRec {
                     by: if v.body.iss == me {
@@ -167,7 +177,9 @@ impl Daemon {
                     } else {
                         v.body.iss.as_str().to_owned()
                     },
+                    device_kind: Some(device_kind(&device)),
                     device: Some(device.name),
+                    agent,
                     at: v.body.iat,
                     reply,
                 };
