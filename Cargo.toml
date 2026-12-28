@@ -5,6 +5,7 @@ members = [
     "crates/sw-protocol",
     "crates/sw-crypto",
     "crates/sw-client",
+    "crates/sw-device",
     "crates/sw-graph",
     "crates/sw-testkit",
     "crates/sw-mcp",
@@ -39,6 +40,7 @@ sw-model = { path = "crates/sw-model", version = "0.5.0" }
 sw-protocol = { path = "crates/sw-protocol", version = "0.5.0" }
 sw-crypto = { path = "crates/sw-crypto", version = "0.5.0" }
 sw-client = { path = "crates/sw-client", version = "0.5.0" }
+sw-device = { path = "crates/sw-device", version = "0.5.0" }
 sw-graph = { path = "crates/sw-graph", version = "0.5.0" }
 sw-view = { path = "crates/sw-view", version = "0.5.0" }
 sw-app-core = { path = "crates/sw-app-core", version = "0.5.0" }

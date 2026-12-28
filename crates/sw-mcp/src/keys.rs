@@ -114,9 +114,6 @@ impl DeviceKeys {
 
     /// `<slug>#<base64url(SHA3-256(signing pk))>`: the `device` the sign-in assertion binds.
     pub fn device_label(&self, slug: &str) -> String {
-        format!(
-            "{slug}#{}",
-            BASE64URL_NOPAD.encode(&kid_of(self.sign.public_key()))
-        )
+        sw_device::naming::device_label(slug, self.sign.public_key())
     }
 }
