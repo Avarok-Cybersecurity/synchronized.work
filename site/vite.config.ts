@@ -20,6 +20,8 @@ export default defineConfig(({ command }) => ({
     modulePreload: { polyfill: false },
     sourcemap: false,
     target: 'es2022',
+    // The home page, and the shell of every other page (crates/sw-worker/src/fallback.rs).
+    rolldownOptions: { input: ['index.html', 'app.html'] },
   },
 }));
 

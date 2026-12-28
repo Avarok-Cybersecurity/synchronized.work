@@ -54,11 +54,11 @@ test('a missing file is 404; an app route still gets the shell', async ({ reques
     expect(r.status(), path).toBe(404);
     expect(r.headers()['content-type'] ?? '', path).not.toContain('text/html');
   }
-  for (const path of ['/p/demo', '/auth/return', '/no-such-page']) {
+  for (const path of ['/p/demo', '/sign-in', '/auth/return', '/no-such-page']) {
     const r = await request.get(path);
     expect(r.status(), path).toBe(200);
     expect(r.headers()['content-type'], path).toContain('text/html');
-    expect(await r.text(), path).toContain('<div id="root">');
+    expect(await r.text(), path).toContain('<div id="root"></div>');
   }
 });
 

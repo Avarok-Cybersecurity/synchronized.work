@@ -1,6 +1,9 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
-import { navigate, DEMO_PATH } from './router';
-import { choose, effectiveTheme } from './theme';
+import type { MouseEvent, ReactNode } from 'react';
+import { navigate, DEMO_PATH, HOME_PATH, SIGN_IN_PATH } from './router';
+import { switchTheme } from './theme';
+import { Icon } from './look/Icon';
+import { Landscape } from './look/Landscape';
+import { REPOSITORY } from './home/content';
 
 export function Link({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -16,64 +19,57 @@ export function Link({ to, children, className }: { to: string; children: ReactN
   );
 }
 
-function ThemeToggle() {
-  const [dark, setDark] = useState(() => effectiveTheme() === 'dark');
-  const flip = () => {
-    choose(dark ? 'light' : 'dark');
-    setDark(!dark);
-  };
-  return (
-    <button type="button" className="icon-btn" aria-pressed={dark} onClick={flip}>
-      <span aria-hidden="true">{dark ? '☾' : '☀'}</span>
-      <span className="sr-only">Dark theme</span>
-    </button>
-  );
-}
-
 export function Header() {
   return (
-    <header className="site-header">
-      <div className="wrap header-inner">
-        <Link to="/" className="brand">
-          <img src="/favicon.svg" alt="" width="28" height="28" />
-          <span>synchronized.work</span>
-        </Link>
-        <nav aria-label="Main">
-          <ul className="nav-links">
-            <li>
-              <a href="/#how">How it works</a>
-            </li>
-            <li>
-              <a href="/#mcp">MCP</a>
-            </li>
-            <li>
-              <Link to={DEMO_PATH}>Demo</Link>
-            </li>
-          </ul>
-        </nav>
-        <ThemeToggle />
-      </div>
+    <header className="topnav wrap glass glass-strong">
+      <Link to={HOME_PATH} className="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28" />
+        synchronized.work
+      </Link>
+      <nav aria-label="Main">
+        <ul className="nav-links">
+          <li>
+            <a href="/#start">Start</a>
+          </li>
+          <li>
+            <a href="/#does">What it does</a>
+          </li>
+          <li>
+            <a href="/#protected">Protection</a>
+          </li>
+        </ul>
+      </nav>
+      <button type="button" className="btn btn-round needs-script" onClick={switchTheme}>
+        <Icon name="sun" />
+        <span className="sr-only">Switch between light and dark</span>
+      </button>
+      <a href="/#start" className="btn btn-primary">
+        Get started
+      </a>
     </header>
   );
 }
 
 export function Footer() {
   return (
-    <footer className="site-footer">
-      <div className="wrap footer-inner">
+    <footer className="site-footer scene">
+      <Landscape shore={false} />
+      <div className="wrap footer-inner glass glass-strong">
         <p>
-          synchronized.work is open source, by <a href="https://avarok.net">Avarok Cybersecurity</a>. No
-          trackers, no analytics.
+          <b>synchronized.work</b> · open source, by <a href="https://avarok.net">Avarok Cybersecurity</a>
         </p>
         <ul className="footer-links">
           <li>
-            <a href="https://github.com/Avarok-Cybersecurity/synchronized.work">Source on GitHub</a>
+            <a href={REPOSITORY}>Source</a>
           </li>
           <li>
-            <a href="https://avarok.net">avarok.net</a>
+            <a href={`${REPOSITORY}#licence`}>Licence</a>
           </li>
           <li>
-            <a href="https://github.com/tbraun96/tbraun96">Thomas Braun</a>
+            <Link to={DEMO_PATH}>Demo</Link>
+          </li>
+          <li>
+            <Link to={SIGN_IN_PATH}>Sign in</Link>
           </li>
         </ul>
       </div>

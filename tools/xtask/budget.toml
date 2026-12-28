@@ -50,4 +50,6 @@ max_gzip_bytes = 400_000
 # 2026-11-17, the identity and PWA files added (icons, favicon.ico, og-image, manifest, sw.js,
 # offline page): 326_011, under the unchanged ceiling. PNGs barely gzip, so they count nearly
 # at their size (~65 KB in all, the og-image 34 KB of it).
-gzip_bytes = 326_011
+# 2026-12-28, the home page rendered into index.html, app.html and theme.js: 349_882, under the
+# unchanged ceiling (vite 8.4.4).
+gzip_bytes = 349_882

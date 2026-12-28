@@ -1,6 +1,6 @@
 // Starts "Sign in with Citadel" (sign-in contract §5): a fresh verifier and state from web
 // crypto, kept in sessionStorage for the return, and the issuer link from the Rust core.
-import { signInLink } from './wasm/core';
+import { signInLink } from '../wasm/core';
 
 export const PENDING_KEY = 'sw.sign-in.pending';
 const STATE_BYTES = 16;
