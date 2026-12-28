@@ -10,6 +10,7 @@ use crate::notify::HostNotify;
 use crate::pace::Tier;
 use crate::panel::Note;
 use crate::session::HostSessionStatus;
+use crate::talk;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Input {
@@ -88,6 +89,8 @@ pub enum Input {
     NotesFailed {
         reason: String,
     },
+    /// For the conversation: a reply to one of its effects, or what the member did in it.
+    Talk(talk::In),
     /// The answer to [`Effect::AddNote`].
     NoteSaved {
         result: Result<(), String>,
@@ -138,6 +141,8 @@ pub enum Effect {
         project: String,
         text: String,
     },
+    /// The conversation's; [`talk::Out::Board`] takes it off the page.
+    Talk(talk::Out),
     /// A screen that is not the tree could not be drawn: a defect, for the host's log.
     Fault {
         reason: String,

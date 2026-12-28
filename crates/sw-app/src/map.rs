@@ -7,7 +7,10 @@ use citadel_app_sdk_types::calls::{
 };
 use citadel_app_sdk_types::{AppEvent, Bytes, PointerKind, Refused};
 use sw_app_core::fallback::{self, HttpGet, PlanError};
+use sw_app_core::talk::{Call, In};
 use sw_app_core::{DrawCommand, HostSessionStatus, Input, RegionRole, Size};
+
+use crate::config::ISSUER;
 
 pub fn region_role_of(role: RegionRole) -> SdkRole {
     match role {
@@ -161,6 +164,7 @@ pub fn input_of(event: AppEvent, session: Option<u32>) -> Option<Input> {
             Some(Input::PointerUp { x: p.x, y: p.y })
         }
         AppEvent::Key(k) if k.down => Some(Input::Key { key: k.key }),
+        AppEvent::Conversation(did) => Some(Input::Talk(In::Did(did))),
         AppEvent::Activate { id } => Some(Input::Activate { id }),
         AppEvent::Session { session: s, event } if Some(s) == session => Some(match event {
             SessionEvent::Message { body } => Input::SessionMessage { body: body.0 },
@@ -201,6 +205,24 @@ pub fn http_request_of(get: HttpGet) -> Result<HttpRequest, PlanError> {
         headers: get.headers,
         body: Bytes(Vec::new()),
     })
+}
+
+/// The conversation's request to the sign-in server.
+pub fn issuer_request_of(call: Call) -> HttpRequest {
+    let (method, path, body) = match call {
+        Call::WellKnown => (HttpMethod::Get, "/.well-known/citadel", Vec::new()),
+        Call::Complete(json) => (HttpMethod::Post, "/sign-in/complete", json),
+    };
+    let json = ("content-type".to_owned(), "application/json".to_owned());
+    HttpRequest {
+        headers: (method == HttpMethod::Post)
+            .then_some(json)
+            .into_iter()
+            .collect(),
+        method,
+        url: format!("https://{ISSUER}{path}"),
+        body: Bytes(body),
+    }
 }
 
 /// Where a fallback response stands after one `NetStreamRead`.

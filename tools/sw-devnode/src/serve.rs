@@ -92,6 +92,7 @@ impl Clock for WallClock {
 
 /// Runs the node until the process ends; returns only on a failure to start or a stop.
 pub fn run(o: Serve) -> Result<String, String> {
+    super::refusals::show()?;
     let provisioning = Provisioning::from_source(&vars(&o)?).map_err(|e| format!("{e:?}"))?;
     let bound = |port: u16| std::net::TcpListener::bind((o.bind, port)).map_err(|e| e.to_string());
     let ws = bound(o.port)?;

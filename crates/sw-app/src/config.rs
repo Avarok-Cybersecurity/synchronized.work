@@ -7,6 +7,7 @@ use sw_app_core::measure::MeasureParams;
 use sw_app_core::notify_retry::NotifyRetry;
 use sw_app_core::pace::HostCallBudget;
 use sw_app_core::painter::RectOnlyParams;
+use sw_app_core::talk::SignInConfig;
 use sw_app_core::{AppConfig, PollConfig, SessionLimits};
 use sw_graph::Spring;
 use sw_view::{KindSizes, ViewParams};
@@ -19,11 +20,17 @@ pub const APP_ID: &str = "work.synchronized.app";
 pub const SERVER: &str = "synchronized.work";
 /// The one `net.host` host (the manifest's `hosts`), for the HTTPS fallback.
 pub const POLL_HOST: &str = "synchronized.work";
+/// Who vouches for this app's keys: the second `net.host` host.
+pub const ISSUER: &str = "work.avarok.net";
+/// Where the sign-in page goes once the code is shown (its allowlist names this address).
+pub const SIGN_IN_RETURN: &str = "https://work.avarok.net/sign-in/code";
+/// What the member's other devices call this app.
+pub const DEVICE_NAME: &str = "citadel-app";
 /// What "Copy the synchronized.work address" copies.
 pub const SITE_URL: &str = "https://synchronized.work";
 /// The manifest's `limits.session` (`citadel-session-abi` §2).
 pub const SESSION: SessionLimits = SessionLimits {
-    max_msg_bytes: 65536,
+    max_msg_bytes: 262_144,
     max_msgs_per_s: 8,
 };
 /// The topic of the shared folder with the notes (the manifest's `group.topic.*` topics).
@@ -173,6 +180,14 @@ impl Token {
             Token::Border => Hsl::new(240.0, 15.0, 88.0),
             Token::Destructive => Hsl::new(0.0, 72.0, 45.0),
         }
+    }
+}
+
+pub fn sign_in_config() -> SignInConfig {
+    SignInConfig {
+        issuer: ISSUER.to_owned(),
+        return_url: SIGN_IN_RETURN.to_owned(),
+        device_name: DEVICE_NAME.to_owned(),
     }
 }
 

@@ -1,0 +1,77 @@
+//! What each machine's agents say they are working on. A board replaces the one before it and
+//! ends by itself, so a machine that vanished stops being shown.
+
+use std::collections::BTreeMap;
+
+use citadel_app_sdk_types::calls::conversation::{
+    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationItem,
+};
+use sw_protocol::payload::WorkItem;
+
+use super::devices::Devices;
+use super::faces::line;
+use super::ports::Now;
+use super::words;
+
+/// Files named on one item; more are counted.
+const FILES: usize = 6;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Board {
+    pub at_ms: u64,
+    pub exp_ms: u64,
+    pub items: Vec<WorkItem>,
+}
+
+/// By the machine's `kid`.
+#[derive(Debug, Clone, Default)]
+pub struct Boards(BTreeMap<String, Board>);
+
+impl Boards {
+    pub fn put(&mut self, kid: String, board: Board) {
+        let newer = |held: &Board| held.at_ms > board.at_ms;
+        if !self.0.get(&kid).is_some_and(newer) {
+            self.0.insert(kid, board);
+        }
+    }
+
+    pub fn aside(&self, devices: &Devices, now: Now) -> ConversationAside {
+        let current = self
+            .0
+            .iter()
+            .filter(|(kid, b)| b.exp_ms > now.ms && !devices.is_signed_out(kid));
+        let items = current.flat_map(|(kid, b)| {
+            let machine = devices.name(kid);
+            b.items.iter().map(move |i| item(&machine, i, now))
+        });
+        ConversationAside {
+            heading: "Work".into(),
+            items: items.take(CONVERSATION_MAX_ENTRIES).collect(),
+            empty: "No agent says what it is working on now.".into(),
+        }
+    }
+}
+
+fn item(machine: &str, i: &WorkItem, now: Now) -> ConversationItem {
+    let place = match &i.branch {
+        Some(branch) => format!("{}, {branch}", i.repo),
+        None => i.repo.clone(),
+    };
+    let mut lines = vec![line(&i.summary), line(&place)];
+    if !i.files.is_empty() {
+        let named: Vec<String> = i.files.iter().take(FILES).cloned().collect();
+        let more = i.files.len() - named.len();
+        let more = if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        };
+        lines.push(line(&format!("{}{more}", named.join(", "))));
+    }
+    lines.push(format!("since {}", words::when(i.since, now)));
+    lines.retain(|l| !l.is_empty());
+    ConversationItem {
+        title: line(&format!("{machine} · {}", i.agent)),
+        lines,
+    }
+}

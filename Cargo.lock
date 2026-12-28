@@ -690,7 +690,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-data"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=4bde846705d7a55da15fce0b935a08414aa15f28#4bde846705d7a55da15fce0b935a08414aa15f28"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=627402886bd48e57f24d370fd93311ec63f9f985#627402886bd48e57f24d370fd93311ec63f9f985"
 dependencies = [
  "async-trait",
  "citadel-app-sdk-types",
@@ -704,7 +704,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-sdk"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=4bde846705d7a55da15fce0b935a08414aa15f28#4bde846705d7a55da15fce0b935a08414aa15f28"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=627402886bd48e57f24d370fd93311ec63f9f985#627402886bd48e57f24d370fd93311ec63f9f985"
 dependencies = [
  "citadel-app-data",
  "citadel-app-sdk-types",
@@ -714,7 +714,7 @@ dependencies = [
 [[package]]
 name = "citadel-app-sdk-types"
 version = "0.1.0"
-source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=4bde846705d7a55da15fce0b935a08414aa15f28#4bde846705d7a55da15fce0b935a08414aa15f28"
+source = "git+https://github.com/Avarok-Cybersecurity/citadel-workspace?rev=627402886bd48e57f24d370fd93311ec63f9f985#627402886bd48e57f24d370fd93311ec63f9f985"
 dependencies = [
  "ciborium",
  "serde",
@@ -4271,14 +4271,20 @@ name = "sw-app-core"
 version = "0.5.0"
 dependencies = [
  "ciborium",
+ "citadel-app-sdk-types",
+ "citadel-identity",
+ "data-encoding",
+ "serde_json",
  "sw-client",
  "sw-crypto",
+ "sw-device",
  "sw-graph",
  "sw-model",
  "sw-protocol",
  "sw-view",
  "wasm-bindgen",
  "wasm-bindgen-test",
+ "zeroize",
 ]
 
 [[package]]
@@ -4349,7 +4355,10 @@ dependencies = [
  "citadel-identity",
  "citadel_sdk",
  "data-encoding",
+ "log",
  "serde_json",
+ "sw-client",
+ "sw-crypto",
  "sw-mcp",
  "sw-model",
  "sw-node",
@@ -4415,6 +4424,7 @@ version = "0.5.0"
 dependencies = [
  "async-trait",
  "ciborium",
+ "citadel-app-sdk-types",
  "citadel-identity",
  "citadel_sdk",
  "citadel_user",

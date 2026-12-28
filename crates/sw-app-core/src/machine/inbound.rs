@@ -11,6 +11,7 @@ use super::{App, Effect};
 use crate::link;
 use crate::measure::HostText;
 use crate::screen::{AppError, EmptyReason, Screen};
+use crate::talk::{In, Talk};
 use crate::transport::Transport;
 
 /// Everything waiting on `port`, decoded; the first undecodable message stops the drain.
@@ -63,6 +64,10 @@ impl<M: HostText> App<M> {
     fn apply(&mut self, messages: Vec<SwMessage>, out: &mut Vec<Effect>) {
         let mut changed = false;
         for message in messages {
+            if self.has_talk() && Talk::takes(&message) {
+                self.talk_input(In::Message(message), out);
+                continue;
+            }
             match &message {
                 SwMessage::Unsigned(Payload::Notify(n)) => {
                     if self.ctx.granted.notifications

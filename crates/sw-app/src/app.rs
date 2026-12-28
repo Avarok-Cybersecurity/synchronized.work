@@ -8,11 +8,13 @@ use citadel_app_sdk::{App, AppContext, AppEvent, CloseContext, CloseReason, Init
 use citadel_app_sdk::{Refused, SuspendReason};
 use citadel_app_sdk::{canvas, clipboard, events, log, notify, session, storage, ui};
 use sw_app_core::panel::MAX_FOUND;
+use sw_app_core::talk::Talk;
 use sw_app_core::{App as Core, Effect, HostText, Input};
 use sw_search::TaskSearch;
 
 use crate::folder::NotesFolder;
 use crate::map::{self, reason_of};
+use crate::talk::HostSystem;
 use crate::{config, context};
 
 /// `canvas.MeasureText`, the core's [`HostText`] (the core caches and estimates).
@@ -133,6 +135,7 @@ impl SwApp {
                 })
             }
             Effect::CopyText { text } => toast(&text),
+            Effect::Talk(out) => self.talk(out),
             Effect::Fault { reason } => {
                 let _ = log::error(&reason);
             }
@@ -155,8 +158,13 @@ impl App for SwApp {
             ));
             return Err(InitFailure::DECLINED);
         }
+        let mut core = Core::new(context::ctx_of(&ctx), config::app_config(), HostMeasure);
+        if context::may_talk(&ctx) {
+            let talk = Talk::new(config::sign_in_config());
+            core = core.with_talk(talk, Box::new(HostSystem));
+        }
         Ok(SwApp {
-            core: Core::new(context::ctx_of(&ctx), config::app_config(), HostMeasure),
+            core,
             session: None,
             clipboard: ctx.is_granted(Capability::ClipboardWrite),
             search: TaskSearch::new(),
@@ -185,7 +193,10 @@ impl App for SwApp {
 
     fn resume(&mut self) {}
 
-    /// Nothing to persist: the link is written when it is made, and the agent keeps the session
-    /// (it outlives the instance by design, §12 Phase 4).
-    fn close(&mut self, _ctx: &CloseContext, _reason: CloseReason) {}
+    /// The link was written when it was made, and the agent keeps the session (it outlives the
+    /// instance by design, §12 Phase 4): only notes read a moment ago are left to keep.
+    fn close(&mut self, _ctx: &CloseContext, _reason: CloseReason) {
+        let effects = self.core.close();
+        self.perform(effects);
+    }
 }

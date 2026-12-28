@@ -20,6 +20,8 @@ mod app;
 mod fetch;
 #[cfg(target_arch = "wasm32")]
 mod folder;
+#[cfg(target_arch = "wasm32")]
+mod talk;
 
 #[cfg(target_arch = "wasm32")]
 pub use app::{HostMeasure, SwApp};

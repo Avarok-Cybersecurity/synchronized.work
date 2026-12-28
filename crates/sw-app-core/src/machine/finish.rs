@@ -14,7 +14,8 @@ use crate::notify_retry::GaveUp;
 use crate::screen::Screen;
 
 impl<M: HostText> App<M> {
-    pub(super) fn finish(&mut self, out: Vec<Effect>) -> Vec<Effect> {
+    pub(super) fn finish(&mut self, mut out: Vec<Effect>) -> Vec<Effect> {
+        self.talk_follows(&mut out);
         self.deferred.extend(out);
         self.deferred.extend(
             self.session
@@ -25,7 +26,7 @@ impl<M: HostText> App<M> {
         let mut emitted = Vec::new();
         self.flush(&mut emitted);
         let frame = std::mem::take(&mut self.framed);
-        if self.dirty {
+        if self.dirty && !self.talks() {
             self.draw(frame, &mut emitted);
         }
         self.flush(&mut emitted);
@@ -53,8 +54,9 @@ impl<M: HostText> App<M> {
     }
 
     fn frames(&mut self, out: &mut Vec<Effect>) {
-        let want = (self.screen == Screen::Live && self.graph.is_moving())
-            || self.dirty
+        let drawn = (self.screen == Screen::Live && self.graph.is_moving()) || self.dirty;
+        let want = (drawn && !self.talks())
+            || self.talk_wants_frames()
             || self.notes.is_open()
             || self.reading_tasks()
             || self.refused

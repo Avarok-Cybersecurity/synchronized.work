@@ -195,3 +195,32 @@ fn without_the_notifications_grant_a_notify_is_dropped() {
         .is_empty()
     );
 }
+
+/// The agent answers a second window's open while it still connects the first one's: "connecting",
+/// and no CID yet. What this app signs carries the CID, so it asks again once connected.
+#[test]
+fn a_session_opened_before_its_cid_was_known_is_opened_again_for_it() {
+    let mut app = app(granted(true, true), CanvasAbi::Cw5);
+    let open = Effect::SessionOpen {
+        server: "synchronized.work".into(),
+    };
+    app.start();
+    app.handle(Input::LinkLoaded {
+        record: Some(linked_to("p1")),
+    });
+    app.handle(Input::SessionOpened {
+        cid: 0,
+        status: HostSessionStatus::Connecting,
+    });
+    let connected = Input::SessionState {
+        status: HostSessionStatus::Connected,
+    };
+    let out = app.handle(connected);
+    assert!(out.contains(&open), "{out:?}");
+    assert!(!out.iter().any(|e| matches!(e, Effect::SessionSend { .. })));
+    let out = app.handle(Input::SessionOpened {
+        cid: 0x1234,
+        status: HostSessionStatus::Connected,
+    });
+    assert_eq!(subscribed(&out), Some(("p1".into(), 0)));
+}

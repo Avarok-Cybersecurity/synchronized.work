@@ -30,6 +30,10 @@ pub enum OpenRefusal {
 
 impl OpenRefusal {
     pub fn of(reason: &str) -> Self {
+        // The agent did not answer in time: nothing was used up.
+        if reason == "limit: timeout" {
+            return Self::Unreachable;
+        }
         let kind = reason.split(':').next().map_or(reason, str::trim);
         match kind {
             "ungranted" => Self::Ungranted,
@@ -59,5 +63,16 @@ impl OpenRefusal {
             Self::Invalid => copy::REFUSED_INVALID,
             Self::Other => copy::REFUSED_OTHER,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OpenRefusal;
+
+    #[test]
+    fn an_answer_that_never_came_is_not_a_limit_reached() {
+        assert_eq!(OpenRefusal::of("limit: timeout"), OpenRefusal::Unreachable);
+        assert_eq!(OpenRefusal::of("limit: session_rate"), OpenRefusal::Limit);
     }
 }

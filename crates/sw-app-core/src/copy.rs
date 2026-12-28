@@ -41,6 +41,7 @@ pub const ACTION_FIND_TASK: &str = "Find a task";
 pub const ACTION_OPEN_NOTES: &str = "Project notes";
 pub const ACTION_SAVE_NOTE: &str = "Save note";
 pub const ACTION_CLOSE_PANEL: &str = "Back to the tree";
+pub const ACTION_OPEN_TALK: &str = "Your machines";
 
 pub const FIND_TITLE: &str = "Find a task";
 pub const FIND_FIELD_LABEL: &str = "Words of the task";

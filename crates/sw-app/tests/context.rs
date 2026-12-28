@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use citadel_app_sdk_types::{AppContext, AppScope, Capability, Size, Surface};
 use sw_app::config;
-use sw_app::context::{ctx_of, granted_of, scope_of};
+use sw_app::context::{ctx_of, granted_of, may_talk, scope_of};
 use sw_app_core::{CanvasAbi, Scope};
 
 fn context() -> AppContext {
@@ -183,7 +183,30 @@ fn the_config_is_the_constants() {
     assert_eq!(c.poll.max_ms, 25_000);
     assert_eq!(
         (c.session.max_msg_bytes, c.session.max_msgs_per_s),
-        (65536, 8)
+        (262_144, 8)
     );
     assert!(c.site_url.starts_with("https://"));
+}
+
+#[test]
+fn the_conversation_needs_a_host_that_draws_one_and_every_capability_it_uses() {
+    let needs = vec![
+        Capability::UiConversation,
+        Capability::Random,
+        Capability::Clock,
+        Capability::StorageLocal,
+        Capability::NetHost,
+        Capability::CitadelSession,
+    ];
+    let with = |granted: Vec<Capability>, sdk_abi_minor| AppContext {
+        granted,
+        sdk_abi_minor,
+        ..context()
+    };
+    assert!(may_talk(&with(needs.clone(), 2)));
+    assert!(!may_talk(&with(needs.clone(), 1)), "an older host");
+    for missing in &needs {
+        let rest = needs.iter().copied().filter(|c| c != missing).collect();
+        assert!(!may_talk(&with(rest, 2)), "without {missing:?}");
+    }
 }

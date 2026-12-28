@@ -10,11 +10,16 @@ use crate::panel::Notes;
 use crate::screen::NextAction;
 
 /// What the live tree offers.
-pub fn live_actions(notes: &Notes) -> &'static [NextAction] {
-    match notes {
-        Notes::Closed => &[NextAction::FindTask],
-        _ => &[NextAction::FindTask, NextAction::OpenNotes],
-    }
+pub fn live_actions(notes: &Notes, talk: bool) -> Vec<NextAction> {
+    let notes = !matches!(notes, Notes::Closed);
+    [
+        (NextAction::FindTask, true),
+        (NextAction::OpenNotes, notes),
+        (NextAction::OpenTalk, talk),
+    ]
+    .into_iter()
+    .filter_map(|(action, offered)| offered.then_some(action))
+    .collect()
 }
 
 /// The buttons take at most one part in this many of the pane: on a lower one the tree has it

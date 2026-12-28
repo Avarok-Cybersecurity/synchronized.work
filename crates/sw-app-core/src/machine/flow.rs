@@ -143,7 +143,7 @@ impl<M: HostText> App<M> {
         }
     }
 
-    fn say_hello(&mut self) {
+    pub(super) fn say_hello(&mut self) {
         let hello = sw_client::live::hello(&self.config.client_build);
         let sent = SwMessage::Unsigned(hello)
             .to_bytes()
