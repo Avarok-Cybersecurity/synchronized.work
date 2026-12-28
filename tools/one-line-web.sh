@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The public names of the setup line, on this machine: one TLS web server for all three, with a
+# The public names of the setup line, on this machine: one TLS web server for all three, at the
+# address tools/one-line-e2e.sh gives them in /etc/hosts and no other, with a
 # certificate this machine trusts for the length of the job (tools/one-line-e2e.sh, as root).
 #   tools/one-line-web.sh <node port> <issuer port>      files from /srv/one-line
 set -euo pipefail
@@ -19,7 +20,7 @@ cat > /etc/nginx/conf.d/one-line.conf <<EOF
 ssl_certificate $tls/web.crt;
 ssl_certificate_key $tls/web.key;
 server {
-  listen 443 ssl; server_name synchronized.work;
+  listen 127.0.0.1:443 ssl; server_name synchronized.work;
   location = /install.sh { root /srv/one-line; }
   location = /citadel {
     proxy_pass http://127.0.0.1:$node; proxy_http_version 1.1; proxy_read_timeout 1h;
@@ -27,18 +28,19 @@ server {
   }
 }
 server {
-  listen 443 ssl; server_name github.com;
+  listen 127.0.0.1:443 ssl; server_name github.com;
   location /Avarok-Cybersecurity/synchronized.work/releases/latest/download/ { alias /srv/one-line/; }
 }
 server {
-  listen 443 ssl; server_name work.avarok.net;
+  listen 127.0.0.1:443 ssl; server_name work.avarok.net;
   location / { proxy_pass http://127.0.0.1:$issuer; }
 }
 EOF
 nginx -t
 systemctl stop nginx
+# Only what holds this address: the runner has a proxy of its own on another one.
 for _ in $(seq 60); do
-  holder="$(ss -Hltnp 'sport = :443')"
+  holder="$(ss -Hltnp 'sport = :443' | awk '$4 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):443$/')"
   [ -n "$holder" ] || break
   echo "port 443 is held by: $holder"; sleep 2
 done

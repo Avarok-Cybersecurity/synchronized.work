@@ -12,7 +12,6 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -33,14 +32,6 @@ const work = mkdtempSync(join(tmpdir(), 'app-live-'));
 const running = [];
 
 const log = (who, line) => process.env.APP_LIVE_LOG && console.log(`[${who}] ${Math.round(performance.now())} ${line.length} ${line.slice(0, 120)}`);
-
-const freePort = () =>
-  new Promise((done) => {
-    const s = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = s.address();
-      s.close(() => done(port));
-    });
-  });
 
 function start(name, args, onLine) {
   const child = spawn(join(BIN, name), args, { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -84,8 +75,8 @@ async function codingAgent(name) {
 }
 
 async function network() {
-  const port = await freePort();
-  await new Promise((ready) => start('sw-devnode', ['serve', String(port)], (l) => l.startsWith('ready') && ready()));
+  const ready = await new Promise((done) => start('sw-devnode', ['serve', '0'], (l) => l.startsWith('ready ') && done(l)));
+  const port = new URL(ready.slice('ready '.length)).port;
   for (const name of ['spark', 'dgx']) {
     const home = spawnSync(join(BIN, 'sw-devnode'), ['home', join(work, name), String(port), PERSON, name], { encoding: 'utf8' });
     if (home.status !== 0) throw new Error(home.stderr);

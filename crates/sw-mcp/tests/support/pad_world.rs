@@ -123,10 +123,6 @@ pub fn start_node_with(store: MemStore, mut v: vars::Vars) -> (u16, Arc<Mutex<No
     let provisioning = Provisioning::from_source(&v).unwrap();
     let ws = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = ws.local_addr().unwrap().port();
-    let tcp = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
     let (core_tx, core_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_multi_thread()
@@ -141,12 +137,14 @@ pub fn start_node_with(store: MemStore, mut v: vars::Vars) -> (u16, Arc<Mutex<No
             let mut builder = citadel_sdk::test_common::node_builder();
             sw_node::start::configure(&mut builder, &provisioning, BackendType::InMemory).unwrap();
             let node = builder
-                .with_node_type(NodeType::Server(tcp))
+                .with_node_type(NodeType::Server(super::node::ANY_PORT))
                 .with_path_policy(citadel_sdk::test_common::localhost_path_policy())
                 .with_bound_websocket_listener(ws)
                 .build(kernel)
                 .unwrap();
-            let _ = node.await;
+            if let Err(e) = node.await {
+                panic!("the node: {e:?}");
+            }
         });
     });
     (port, core_rx.recv().unwrap())
