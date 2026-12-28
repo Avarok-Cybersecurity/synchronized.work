@@ -13,6 +13,7 @@ pub mod pad_made;
 pub mod pad_sender;
 pub mod pad_world;
 pub mod says;
+pub mod setup_bench;
 pub mod sign_in;
 #[cfg(target_os = "linux")]
 pub mod tmux;

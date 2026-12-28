@@ -28,8 +28,9 @@ curl -fsSL https://synchronized.work/install.sh | sh && ~/.local/bin/sw-mcp setu
 On Windows x64, in PowerShell: `irm https://synchronized.work/install.ps1 | iex`, then `sw-mcp setup`.
 
 `setup` signs the machine in, offers to run `sw-mcp` at every login, offers to add
-it to Claude Code, and ends by listing your machines. Run it again whenever you like: it does only
-what is missing. To update, type the same line again: it replaces `sw-mcp` and restarts it.
+it to each coding agent it finds (Claude Code, Cursor, OpenCode, Codex, Gemini CLI; one question
+each), and ends by listing your machines. Run it again whenever you like: it does only what is
+missing. To update, type the same line again: it replaces `sw-mcp` and restarts it.
 
 To sign in it prints a short link. Open it **in the browser of the computer where you created your
 identity**, check that the page shows the same three words as the terminal, approve, and type the
@@ -42,7 +43,7 @@ agent, so a headless Linux box works the same over SSH, in or out of tmux:
 - A mistyped code is asked for again; an expired one gets a fresh link by itself.
 - On Linux without linger, it asks whether to keep running after you log out; say yes on a server.
 - The installer prints a line that puts `~/.local/bin` on your `PATH`. It is for typing `sw-mcp`
-  yourself; setup and Claude Code use the full path and need nothing.
+  yourself; setup and your agents use the full path and need nothing.
 
 The steps can also be run one by one, for a script or to change one of them:
 
@@ -50,10 +51,10 @@ The steps can also be run one by one, for a script or to change one of them:
 |---|---|
 | `sw-mcp sign-in` | The sign-in alone. `--json` prints the result as JSON on standard output. |
 | `sw-mcp service install` | Runs it now and at every login (`uninstall`, `status`, `print`). On a server nobody logs in to, also run `loginctl enable-linger`. Without the service, keep `sw-mcp daemon` running yourself. |
-| `claude mcp add --scope user synchronized-work -- sw-mcp serve --channel` | Adds it to Claude Code. |
+| `claude mcp add --scope user synchronized-work -- sw-mcp serve --channel` | Adds it to Claude Code; [the other agents](#which-agents-and-how-each-learns-of-a-note). |
 
 That is all: your machines share a private space with no project and no invite. Check it with
-`sw-mcp device list`. In Claude Code, the server tells each session when to use these:
+`sw-mcp device list`. The server tells each agent when to use these:
 
 | Tool | Command | Does |
 |---|---|---|
@@ -62,8 +63,8 @@ That is all: your machines share a private space with no project and no invite. 
 | `work_list` | `sw-mcp work list` | What everyone is on now. |
 | `work_progress` | `sw-mcp work progress --agent <name> --done <n> --total <n>` | How many steps of your plan are done. Only shown where you [show the checkout](#showing-your-agents-progress-live). |
 | `work_release` | `sw-mcp work release --agent <name>` | You are done. A session that ends releases its work by itself. |
-| `scratchpad_post` without a project | `sw-mcp pad post "…" [--to <device>]` | A note for your other machines, or for one. |
-| `device_list` | `sw-mcp device list` | Your machines by name. |
+| `scratchpad_post` without a project | `sw-mcp pad post "…" [--to <machine>[/<agent>]]` | A note for your other machines, for one, or for [one agent](#several-agents). |
+| `device_list` | `sw-mcp device list` | Your machines by name, whether one of them is the app, and the agents that run on this one. |
 
 An agent whose files or branch somebody else starts on is woken with an `overlap` event, and any
 session is woken by a note (see [wake-ups](#developer-scratchpad-and-async-wake-ups)).
@@ -87,6 +88,55 @@ session is woken by a note (see [wake-ups](#developer-scratchpad-and-async-wake-
   have to `sw-mcp sign-in` again.
 - The name is `device_slug` in `config.toml` (the host name, when installed). Two machines with one
   name are told apart as `name#tag`; `device list` also shows each machine's whole key.
+
+- **The synchronized.work app** is a device of yours too, and `device list` says which one it is.
+  It gets a copy of the notes your machines write each other and of the answers. Nothing waits for
+  it, it acknowledges nothing, and `trust-own-devices` never covers what is written in it.
+
+### Several agents
+
+Every agent has a name on its machine: what its client calls itself (`claude`, `cursor`, `codex`,
+`gemini`, `opencode`), or what you choose with `sw-mcp serve --as <name>`. A second one of the same
+name is `claude-2`. A name is 1 to 32 of `a-z`, `0-9`, `-` and `_`, beginning with a letter or a
+digit. `device list` shows the ones that run on this machine as `agents_here`.
+
+- `--to dgx` reaches whoever runs on `dgx`; the first answer settles it.
+- `--to dgx/codex` reaches the agent `codex` there and no other. Name several to get an answer from
+  each. It works for this machine too, so two agents on it can talk.
+- An agent that is not running loses nothing: its note waits on that machine until an agent of that
+  name runs, at most until the note ends (`expires_at`). The other agents there are told only that
+  something waits for it. `sw-mcp pad inbox` shows you everything.
+- An answer goes to the agent that wrote the note and says which agent gave it.
+
+**Only the machine is proven.** An agent's name is its own word, so a note says that the agent
+*calls itself* `codex`. Whatever runs as you on that machine can use any name.
+
+### Which agents, and how each learns of a note
+
+Only Claude Code can be shown a note as it arrives. The others have to look:
+
+| Agent | Added by `setup` with | Learns of a note |
+|---|---|---|
+| Claude Code | `claude mcp add` | As it arrives, in a session started with [channels](#if-you-were-invited-the-friend); otherwise from `sw-mcp pad follow` under its Monitor tool |
+| Cursor | an entry in `~/.cursor/mcp.json`, once you say yes; it has no command for this | When it looks |
+| OpenCode | `opencode mcp add` | When it looks |
+| Codex | `codex mcp add` | When it looks |
+| Gemini CLI | `gemini mcp add` | When it looks |
+
+"When it looks" is `scratchpad_inbox`, which you can tell it to call at the start of every turn, or
+`scratchpad_wait`, which waits up to 25 seconds for the next note. A note never interrupts such an
+agent and never starts one. For a script, `sw-mcp pad follow --as <name> --after 0` prints one line
+per event.
+
+- Any other agent that starts MCP servers on this machine works too: have it run
+  `sw-mcp serve --as <name>`. For Grok Build that is
+  `grok mcp add synchronized-work -- sw-mcp serve --as grok`.
+- **Grok Bot** starts such servers on a computer of its maker's, not on yours, so `setup` cannot
+  add it and changes nothing. Where you allow it to run commands on your machine, it can use
+  `sw-mcp pad inbox --as grok-bot` and `sw-mcp pad post "…" --to <machine>/<agent> --as grok-bot`.
+  It learns of a note only when it runs the first of them.
+- OpenCode reads its settings when it starts. If its version does not know
+  `mcp add <name> -- <command>`, `setup` notices and prints the entry to add yourself.
 
 ### Working with other people
 
@@ -132,8 +182,9 @@ member: when its owner sets it to `off`, nobody but the owner's own machines rec
    In PowerShell, set the variable first: `$env:MCP_PROTOCOL_NEGOTIATION = 'legacy'`, then
    `claude --dangerously-load-development-channels server:synchronized-work`.
 
-   Without channels, or in a session that is already running, ask Claude to keep
-   `sw-mcp pad follow --after 0` running under the Monitor tool: it prints each event as one line.
+   Without channels, or in a session that is already running, ask Claude to keep the command that
+   `work_announce` gives it as `wake_with` running under the Monitor tool: it prints each event as
+   one line. (`sw-mcp pad follow --after 0` is the same without notes for that one agent.)
    (`sw-mcp pad wait --after <cursor> --timeout-s 1500` prints the next one and exits, for a
    background command that is run again with the cursor of each event.)
 5. **Post and acknowledge a first note.** Ask Claude: *"post on the synchronized.work
@@ -388,8 +439,9 @@ claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
 # Push (Claude Code channels, research preview):
 MCP_PROTOCOL_NEGOTIATION=legacy claude --dangerously-load-development-channels server:synchronized-work
 # Anywhere else, the agent runs this under Monitor, one line per event (`--agent` adds the
-# warnings meant for one agent; the answer to work_announce holds the whole command):
-sw-mcp pad follow --agent <agent_id> --after 0
+# overlap warnings meant for one agent, `--as` the notes for its name; the answer to
+# work_announce holds the whole command):
+sw-mcp pad follow --agent <agent_id> --as <name> --after 0
 ```
 
 ## Operating the node
@@ -399,6 +451,11 @@ node refuses a store it does not fully understand, so do not roll the Worker bac
 clients keep working against the newer node, but signed member lists are checked by 0.3.0 and
 later: update them. `SW_PAD_BYTES_PER_PERSON` and `SW_PAD_BYTES_TOTAL` limit what one person and everybody may
 keep stored in scratchpads, and `SW_TASKS_PER_PERSON` how many projects and Tasks one person has.
+
+From 0.5.0 a device may do what it signed in for. One signed in for `synchronized.work`, the app,
+may read and write notes and read boards and trees, and nothing else. **Update the node before any
+`sw-mcp`, and every `sw-mcp` before the first sign-in of the app.** `sw-mcp` 0.4.0 and 0.5.0 work with
+each other and with either node, except that an older node takes no copy of an answer for the app.
 
 ## Releases
 
