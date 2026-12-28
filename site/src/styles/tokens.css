@@ -1,35 +1,42 @@
-/* Theme tokens. Every colour is light-dark(light, dark); `color-scheme` picks the half: the
-   system's by default, or the person's choice through [data-theme]. The --bg-* tokens are
-   registered as <color> so the background canvas reads them resolved. */
-@property --bg-ink { syntax: '<color>'; inherits: true; initial-value: #17132a; }
-@property --bg-primary { syntax: '<color>'; inherits: true; initial-value: #5b3fa6; }
-@property --bg-secondary { syntax: '<color>'; inherits: true; initial-value: #76b900; }
-
+/* The look's tokens. Every colour is light-dark(light, dark); `color-scheme` picks the half: the
+   system's by default, or the person's choice through [data-theme]. */
 :root {
   color-scheme: light dark;
-  /* Avarok purple (the UI's --primary, hsl(257 45% 45%)) and NVIDIA green (#76B900). */
-  --primary: light-dark(hsl(257 45% 45%), hsl(257 75% 78%));
-  --primary-strong: light-dark(hsl(257 50% 36%), hsl(257 85% 86%));
-  --on-primary: light-dark(#ffffff, #120e22);
-  --primary-soft: light-dark(hsl(257 45% 45% / 0.1), hsl(257 75% 78% / 0.14));
-  --green: #76b900;
-  /* Green as text: darkened on light pages so it keeps 4.5:1. */
-  --green-text: light-dark(#3a6100, #8fd400);
-  --page: light-dark(#f7f6fb, #0f0c1a);
-  --surface: light-dark(rgb(255 255 255 / 0.94), rgb(26 22 46 / 0.92));
-  --surface-solid: light-dark(#ffffff, #1a162e);
-  --line: light-dark(#e1dcef, #322b4f);
-  --ink: light-dark(#17132a, #f2effa);
-  --body: light-dark(#37314d, #d6d1e8);
-  --muted: light-dark(#575170, #aca5c7);
-  --danger: light-dark(#a3182f, #ff9aa8);
-  --bg-ink: light-dark(#17132a, #e6e1f7);
-  --bg-primary: light-dark(hsl(257 45% 45%), hsl(257 70% 72%));
-  --bg-secondary: var(--green);
-  --radius: 14px;
-  --shadow: 0 1px 2px rgb(23 19 42 / 0.06), 0 12px 32px -16px rgb(23 19 42 / 0.25);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The landscape: one violet family, far to near. */
+  --sky-1: light-dark(#f1edff, #0c0919); --sky-2: light-dark(#ddd5fc, #15102f); --sky-3: light-dark(#c9bdf7, #1e1746);
+  --r1: light-dark(#b9abf1, #2a2163); --r2: light-dark(#a393ea, #33287a); --r3: light-dark(#8d7be0, #2f2472);
+  --r4: light-dark(#7763d2, #251c5e); --r5: light-dark(#6450c2, #1b144a);
+  --contour: light-dark(rgb(255 255 255 / 0.55), rgb(190 170 255 / 0.22));
+  --page: light-dark(#f4f1ff, #0c0919);
+  /* Glass: a translucent fill, never a blur, except under the navigation. */
+  --glass-top: light-dark(rgb(255 255 255 / 0.86), rgb(30 24 60 / 0.8));
+  --glass-low: light-dark(rgb(255 255 255 / 0.72), rgb(22 17 46 / 0.7));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.92), rgb(20 16 42 / 0.92));
+  --glass-line: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.13));
+  --glass-blur: blur(18px) saturate(1.5);
+  --inset: light-dark(rgb(91 63 166 / 0.08), rgb(255 255 255 / 0.07));
+  --inset-strong: light-dark(rgb(91 63 166 / 0.14), rgb(255 255 255 / 0.12));
+  --solid: light-dark(#ffffff, #1a152f); --solid-2: light-dark(#f3f0fb, #231d40);
+  --line: light-dark(rgb(40 24 110 / 0.16), rgb(255 255 255 / 0.14));
+  --shadow: 0 1px 1px light-dark(rgb(40 24 110 / 0.06), rgb(0 0 0 / 0.3)), 0 18px 40px -18px light-dark(rgb(40 24 110 / 0.45), rgb(0 0 0 / 0.8));
+  /* Ink. --primary is a fill; --primary-ink is the same violet as text or a line. */
+  --ink: light-dark(#17132a, #f4f1ff); --body: light-dark(#2f2947, #dcd6f2); --muted: light-dark(#474063, #b9b1d8);
+  --primary: light-dark(#5b3fa6, #6f4fd6); --on-primary: #ffffff; --primary-ink: light-dark(#4a2f95, #c9b9ff);
+  --ok: light-dark(#2f5200, #a6e84f); --ok-dot: light-dark(#4a9a00, #8fd400);
+  --warn: light-dark(#7a4300, #ffc56b); --danger: light-dark(#9c1630, #ff9aa8);
+  --focus: light-dark(#2b1780, #e3d9ff); --focus-halo: light-dark(#ffffff, #0c0919);
+  --frame: light-dark(#ebe9f1, #16131f); --frame-ink: light-dark(#17132a, #f4f1ff); --frame-line: light-dark(#cfcbdc, #2c2740);
+  --r-card: 28px; --r-ctl: 16px;
+  /* What the floating navigation takes up at the top: its margin and its height. */
+  --nav-gap: 12px; --nav-height: 60px;
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-top: var(--solid); --glass-low: var(--solid); --glass-strong: var(--solid); --glass-line: var(--line);
+    --glass-blur: none; --inset: var(--solid-2);
+  }
+}

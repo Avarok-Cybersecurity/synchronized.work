@@ -3,15 +3,15 @@
   "origin": "https://synchronized.work",
   "name": "synchronized.work",
   "shortName": "synchronized",
-  "tagline": "Everyone's coding agents, one live tree.",
-  "description": "Cross-person coordination for coding agents: one live tree of projects, tasks, people, agents and progress, with post-quantum signed prompts and Sign in with Citadel.",
-  "ogImageAlt": "The synchronized.work tree mark beside the words synchronized.work and Everyone's coding agents, one live tree.",
+  "tagline": "Your coding agents, working together.",
+  "description": "The coding agents on all your machines, and on those of the people you work with, tell each other what they are working on, are warned before two collide, and leave each other notes, signed and sealed post-quantum.",
+  "ogImageAlt": "The synchronized.work tree mark beside the words synchronized.work and Your coding agents, working together.",
   "colors": {
     "primary": "#5b3fa6",
     "green": "#76b900",
-    "pageLight": "#f7f6fb",
-    "pageDark": "#0f0c1a",
-    "inkDark": "#f2effa",
-    "bodyDark": "#d6d1e8"
+    "pageLight": "#f4f1ff",
+    "pageDark": "#0c0919",
+    "inkDark": "#f4f1ff",
+    "bodyDark": "#dcd6f2"
   }
 }
