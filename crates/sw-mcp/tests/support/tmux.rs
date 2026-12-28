@@ -45,9 +45,14 @@ fn base(program: &str, path: Option<&Path>) -> Command {
 }
 
 impl Tmux {
+    /// The home directory of what runs in the session `name`.
+    pub fn home(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tmux-{name}"))
+    }
+
     /// Runs `command` in a detached session of `cols` columns; `first_on_path` holds stand-ins.
     pub fn start(name: &str, cols: u16, command: &str, first_on_path: Option<&Path>) -> Self {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tmux-{name}"));
+        let dir = Self::home(name);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let t = Self {

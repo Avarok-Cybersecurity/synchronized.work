@@ -7,6 +7,9 @@ use sw_protocol::payload::{PadPolicy, Payload};
 
 use super::{Daemon, now_ms};
 
+/// Told with every change of whom this Device trusts.
+const TRUST_COVERS: &str = "What agents on their machines write. Never what is written in their synchronized.work app: that stays untrusted.";
+
 impl Daemon {
     pub(super) fn pad_answer(
         &mut self,
@@ -48,7 +51,7 @@ impl Daemon {
                     None => self.pad.trusted.remove(&id_fp),
                 };
                 self.save_pad();
-                Ok(json!({ "trusted": self.pad.trusted }))
+                Ok(json!({ "trusted": self.pad.trusted, "covers": TRUST_COVERS }))
             }
             R::PadTrustOwn { on } => {
                 self.pad.own_handoffs = on;

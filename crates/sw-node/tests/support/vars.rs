@@ -47,6 +47,7 @@ pub fn complete() -> Vars {
         (sw_node::limits::VAR_PAD_BYTES_TOTAL, "41943040".into()),
         (sw_node::limits::VAR_PAD_RATE_PER_MIN, "10".into()),
         (sw_node::limits::VAR_PAD_PENDING_MAX, "50".into()),
+        (sw_node::limits::VAR_PAD_PENDING_PER_WRITER, "20".into()),
         (sw_node::limits::VAR_WORK_RATE_PER_MIN, "30".into()),
         (sw_node::limits::VAR_PAD_BYTES_PER_PERSON, "4194304".into()),
         (sw_node::limits::VAR_PROGRESS_RATE_PER_MIN, "120".into()),

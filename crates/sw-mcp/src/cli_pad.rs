@@ -65,7 +65,8 @@ pub enum PadCmd {
         #[arg(long)]
         reply: Option<String>,
     },
-    /// Trust a sender's hand-offs, after comparing fingerprint words with them.
+    /// Trust hand-offs from a sender's machines, never from their app, after comparing
+    /// fingerprint words with them.
     Trust {
         id_fp: String,
         #[arg(long)]
@@ -196,7 +197,7 @@ pub fn run(home: &Home, name: Option<&AgentName>, cmd: PadCmd) -> Result<ExitCod
             let words = crate::trust::fingerprint_words(&sw_crypto::sha3_256(id_fp.as_bytes()));
             println!("Sender {id_fp} ({label:?})\nFingerprint: {words}");
             println!(
-                "Their notes will be shown to your agent as hand-offs from a trusted colleague (still under your own permissions)."
+                "Their notes will be shown to your agent as hand-offs from a trusted colleague (still under your own permissions).\nThis covers their machines, not their synchronized.work app: what is written there stays untrusted."
             );
             if !crate::cli::confirm("Did they read you exactly these six words?")? {
                 return Err("not trusted".into());

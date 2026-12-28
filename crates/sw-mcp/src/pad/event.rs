@@ -12,7 +12,7 @@ use crate::frame::sanitize_bounded;
 pub enum Trust {
     /// The default for every other person: suggestions only.
     Untrusted,
-    /// Locally trusted with `sw-mcp pad trust add`.
+    /// A machine of somebody locally trusted with `sw-mcp pad trust`. Never their app.
     Trusted,
     /// Another Device of this Device's own Person: data, like anyone's.
     OwnDevice,
@@ -67,12 +67,14 @@ pub(super) fn by_the_node(kind: EventKind) -> bool {
     )
 }
 
+/// The one place that decides it. Only a machine can be trusted, never an app.
 fn trust_of(state: &PadState, id_fp: &str, kind: Option<DeviceKind>, own: &str) -> Trust {
-    if id_fp == own && state.own_handoffs && kind.is_some_and(|k| k != DeviceKind::App) {
+    let machine = kind.is_some_and(|k| k != DeviceKind::App);
+    if id_fp == own && state.own_handoffs && machine {
         Trust::SelfPerson
     } else if id_fp == own {
         Trust::OwnDevice
-    } else if state.trusted.contains_key(id_fp) {
+    } else if state.trusted.contains_key(id_fp) && machine {
         Trust::Trusted
     } else {
         Trust::Untrusted
@@ -111,12 +113,7 @@ pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEv
             let a = s.acks.iter().find(|a| Some(&a.by) == rec.detail.as_ref())?;
             (
                 s.project.clone(),
-                Some(party(
-                    person_of(&a.by),
-                    &a.device,
-                    a.device_kind.or(Some(DeviceKind::Machine)),
-                    &a.agent,
-                )),
+                Some(party(person_of(&a.by), &a.device, a.device_kind, &a.agent)),
                 s.body.clone(),
                 s.refs.clone(),
                 a.reply.clone(),

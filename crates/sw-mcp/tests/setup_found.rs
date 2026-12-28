@@ -5,16 +5,19 @@
 //! command is a stand-in that does what the real one was seen to do, justified: the runner's own
 //! agents are not the test's to change.
 
+mod support;
+
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use support::stand_ins::only_stand_ins;
 use sw_mcp::setup_agents::{Agent, Standing};
 use sw_mcp::setup_agents_host::Place;
 
 struct Bench {
     dir: PathBuf,
-    place: Place,
+    at: Place,
 }
 
 impl Bench {
@@ -29,15 +32,20 @@ impl Bench {
             // None: the runner's own agents are never started.
             others: vec![],
         };
-        Self { dir, place }
+        Self { dir, at: place }
+    }
+
+    fn place(&self) -> &Place {
+        only_stand_ins(&self.at, &self.dir);
+        &self.at
     }
 
     fn has(&self, program: &str, script: &str) {
         let file = self.dir.join("bin").join(program);
         let log = self.dir.join("calls");
         let text = format!(
-            "#!/bin/sh\ncd {}\necho \"{program} $*\" >> {}\n{script}\n",
-            self.place.home.display(),
+            "#!/bin/sh\nPATH=/usr/bin:/bin\ncd {}\necho \"{program} $*\" >> {}\n{script}\n",
+            self.at.home.display(),
             log.display()
         );
         std::fs::write(&file, text).unwrap();
@@ -49,7 +57,7 @@ impl Bench {
     }
 
     fn write(&self, file: &str, text: &str) -> PathBuf {
-        let path = self.place.home.join(file);
+        let path = self.at.home.join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
         path
@@ -64,7 +72,7 @@ fn server(agent: Agent) -> Vec<String> {
 async fn each_agent_is_added_by_its_own_command_once() {
     let b = Bench::new("commands");
     for a in Agent::ALL {
-        assert_eq!(b.place.standing(a).await, Standing::Missing, "{a:?}");
+        assert_eq!(b.place().standing(a).await, Standing::Missing, "{a:?}");
     }
     let get = "case \"$*\" in 'mcp get '*) test -e added.$(basename $0);; *) touch added.$(basename $0);; esac";
     b.has("claude", get);
@@ -77,9 +85,9 @@ async fn each_agent_is_added_by_its_own_command_once() {
         Agent::Codex,
         Agent::Gemini,
     ] {
-        assert_eq!(b.place.standing(a).await, Standing::NotAdded, "{a:?}");
-        b.place.add(a, &server(a)).await.unwrap();
-        assert_eq!(b.place.standing(a).await, Standing::Added, "{a:?}");
+        assert_eq!(b.place().standing(a).await, Standing::NotAdded, "{a:?}");
+        b.place().add(a, &server(a)).await.unwrap();
+        assert_eq!(b.place().standing(a).await, Standing::Added, "{a:?}");
     }
     let calls = b.calls();
     let adds: Vec<&str> = calls.lines().filter(|l| l.contains(" add ")).collect();
@@ -103,7 +111,7 @@ async fn a_command_that_added_nothing_is_not_believed() {
     let b = Bench::new("old");
     b.has("opencode", "echo usage");
     let e = b
-        .place
+        .place()
         .add(Agent::OpenCode, &server(Agent::OpenCode))
         .await
         .unwrap_err();
@@ -112,7 +120,7 @@ async fn a_command_that_added_nothing_is_not_believed() {
     assert!(e.contains(entry), "{e}");
     b.has("codex", "echo broken >&2; exit 1");
     let e = b
-        .place
+        .place()
         .add(Agent::Codex, &server(Agent::Codex))
         .await
         .unwrap_err();
@@ -125,11 +133,11 @@ async fn cursors_file_is_added_to_and_keeps_its_permissions_and_its_link() {
     let theirs = "{\n  \"mcpServers\": {\n    \"mine\": {\"command\": \"x\"}\n  }\n}\n";
     let real = b.write("dotfiles/mcp.json", theirs);
     std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o640)).unwrap();
-    std::fs::create_dir_all(b.place.home.join(".cursor")).unwrap();
-    let link = b.place.home.join(".cursor/mcp.json");
+    std::fs::create_dir_all(b.at.home.join(".cursor")).unwrap();
+    let link = b.at.home.join(".cursor/mcp.json");
     std::os::unix::fs::symlink(&real, &link).unwrap();
-    assert_eq!(b.place.standing(Agent::Cursor).await, Standing::NotAdded);
-    b.place
+    assert_eq!(b.place().standing(Agent::Cursor).await, Standing::NotAdded);
+    b.place()
         .add(Agent::Cursor, &server(Agent::Cursor))
         .await
         .unwrap();
@@ -151,14 +159,14 @@ async fn cursors_file_is_added_to_and_keeps_its_permissions_and_its_link() {
 async fn cursor_without_a_file_gets_one_that_is_its_owners_alone() {
     let b = Bench::new("cursor-new");
     b.has("cursor", "");
-    b.place
+    b.place()
         .add(Agent::Cursor, &server(Agent::Cursor))
         .await
         .unwrap();
-    let file = b.place.home.join(".cursor/mcp.json");
+    let file = b.at.home.join(".cursor/mcp.json");
     let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
-    assert_eq!(b.place.standing(Agent::Cursor).await, Standing::Added);
+    assert_eq!(b.place().standing(Agent::Cursor).await, Standing::Added);
     assert_eq!(b.calls(), "", "its command is not started");
 }
 
@@ -169,7 +177,7 @@ async fn settings_that_cannot_be_read_are_left_alone() {
     for text in texts {
         let file = b.write(".cursor/mcp.json", text);
         let e = b
-            .place
+            .place()
             .add(Agent::Cursor, &server(Agent::Cursor))
             .await
             .unwrap_err();
@@ -179,16 +187,41 @@ async fn settings_that_cannot_be_read_are_left_alone() {
     }
     let file = b.write(".cursor/mcp.json", "{}");
     std::fs::write(&file, [0xff, 0xfe]).unwrap();
-    let standing = b.place.standing(Agent::Cursor).await;
+    let standing = b.place().standing(Agent::Cursor).await;
     assert!(
         matches!(&standing, Standing::Unclear(e) if e.contains("mcp.json")),
         "{standing:?}"
     );
     assert!(
-        b.place
+        b.place()
             .add(Agent::Cursor, &server(Agent::Cursor))
             .await
             .is_err()
     );
     assert_eq!(std::fs::read(&file).unwrap(), [0xff, 0xfe]);
+}
+
+#[tokio::test]
+async fn an_agent_is_started_with_the_home_and_path_it_was_looked_for_in() {
+    let b = Bench::new("env");
+    b.has("codex", "");
+    let codex = b.dir.join("bin/codex");
+    let seen = b.dir.join("seen");
+    let script = format!("#!/bin/sh\necho \"$HOME $PATH\" > {}\n", seen.display());
+    std::fs::write(&codex, script).unwrap();
+    b.place().standing(Agent::Codex).await;
+    let own = format!("{} {}\n", b.at.home.display(), b.dir.join("bin").display());
+    assert_eq!(std::fs::read_to_string(seen).unwrap(), own);
+}
+
+#[test]
+#[should_panic(expected = "a real agent would be started")]
+fn the_guard_stops_a_test_that_would_start_a_real_agent() {
+    let mut b = Bench::new("guard");
+    let theirs = b.dir.join("theirs");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("opencode"), "").unwrap();
+    b.at.others = vec![theirs];
+    b.dir = b.dir.join("bin");
+    b.place();
 }

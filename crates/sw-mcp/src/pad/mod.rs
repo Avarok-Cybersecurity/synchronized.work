@@ -7,4 +7,4 @@ pub mod notice;
 pub mod records;
 pub mod state;
 pub mod wake;
-mod words;
+pub mod words;
