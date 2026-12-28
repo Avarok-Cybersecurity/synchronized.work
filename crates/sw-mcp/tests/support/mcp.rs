@@ -30,12 +30,19 @@ impl Mcp {
         cwd: &std::path::Path,
         channel: bool,
     ) -> (Self, Value) {
-        let args: &[&str] = if channel {
-            &["serve", "--channel"]
-        } else {
-            &["serve"]
-        };
-        let mut child = sw(home, args)
+        let args: &[&str] = if channel { &["--channel"] } else { &[] };
+        Self::start_as(home, cwd, "wake-test", args).await
+    }
+
+    /// The same for a client that calls itself `client`, with more arguments to `serve`.
+    pub async fn start_as(
+        home: &std::path::Path,
+        cwd: &std::path::Path,
+        client: &str,
+        args: &[&str],
+    ) -> (Self, Value) {
+        let args = [&["serve"], args].concat();
+        let mut child = sw(home, &args)
             .current_dir(cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -50,7 +57,7 @@ impl Mcp {
         mcp.send(
             json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-06-18", "capabilities": {},
-            "clientInfo": {"name": "wake-test", "version": "0"}}}),
+            "clientInfo": {"name": client, "version": "0"}}}),
         )
         .await;
         let init = mcp.until(30, |m| m["id"] == json!(1)).await;

@@ -3,6 +3,7 @@
 //! signed message passes `sw_protocol::gate::verify` — the one gate every party shares —
 //! before anything below looks at it.
 
+mod app_device;
 mod board;
 mod challenge;
 mod codec;

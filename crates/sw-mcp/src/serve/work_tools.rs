@@ -99,6 +99,7 @@ impl SwServer {
 
     async fn announce(&self, i: WorkInput) -> Result<Value, String> {
         let work = self.work_from(i.directory.as_deref(), &i.files, i.summary)?;
+        let name = self.name.held().await?;
         let mut held = self.announced.lock().await;
         let request = Request::WorkAnnounce {
             work: work.clone(),
@@ -107,10 +108,13 @@ impl SwServer {
         let mut answer = call_async(self.home.ipc().clone(), request, 0).await?;
         *held = Some(work);
         answer["agent_id"] = json!(self.agent_id);
+        let known_as = name.as_ref().map(|n| format!(" --as {n}"));
         answer["wake_with"] = json!(format!(
-            "sw-mcp pad follow --agent {} --after 0",
-            self.agent_id
+            "sw-mcp pad follow --agent {}{} --after 0",
+            self.agent_id,
+            known_as.unwrap_or_default()
         ));
+        answer["you_are"] = json!(name);
         Ok(answer)
     }
 }

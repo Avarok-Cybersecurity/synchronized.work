@@ -4,12 +4,14 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
+use sw_protocol::agent::AgentName;
 use sw_protocol::gate::BoundDevice;
 use sw_protocol::payload::{PadDirectory, PadScope, PadText};
 
 use super::Daemon;
 use super::devices::name_among;
 use super::pad::{AskKind, PadAsk};
+use super::pad_seal::Outgoing;
 use crate::home::read_private;
 use crate::ipc::Reply;
 
@@ -67,10 +69,12 @@ impl Daemon {
                     "fingerprint": crate::trust::fingerprint_words(&sw_crypto::sha3_256(id.as_bytes())),
                 })).collect::<Vec<_>>() }),
                 ),
-                AskKind::Post { to, text } if d.project == self.own_project() => {
-                    self.post_own(&d, to, text)
+                AskKind::Post { to, text, by } if d.project == self.own_project() => {
+                    self.post_own(&d, to, &text, by.as_ref())
                 }
-                AskKind::Post { to, text } => self.post(&d, &members, others.is_empty(), to, text),
+                AskKind::Post { to, text, by } => {
+                    self.post(&d, &members, others.is_empty(), to, (text, by))
+                }
             };
             let _ = ask.reply.send(match answer {
                 Ok(v) => Reply::Ok(v),
@@ -85,7 +89,7 @@ impl Daemon {
         members: &Listed,
         everyone: bool,
         to: Option<Vec<String>>,
-        text: PadText,
+        (text, by): (PadText, Option<AgentName>),
     ) -> Result<serde_json::Value, String> {
         let me = self
             .signed_in
@@ -143,9 +147,18 @@ impl Daemon {
         let sealed_to: BTreeMap<&String, usize> =
             targets.iter().map(|t| (t, members[t].1.len())).collect();
         let sealed_to = json!(sealed_to);
-        let to = targets.clone();
-        let mut done =
-            self.store_note(d, (scope, listed), &devices, to, text, sealed_to, retention)?;
+        let note = Outgoing {
+            project: d.project.clone(),
+            scope,
+            to: listed,
+            devices,
+            owed: targets.clone(),
+            named: self.naming(&text, by.as_ref(), &[]),
+            text,
+            by,
+        };
+        let mut done = self.store_note(note, retention)?;
+        done["sealed_to_devices"] = sealed_to;
         done["without_a_device"] = without;
         Ok(done)
     }

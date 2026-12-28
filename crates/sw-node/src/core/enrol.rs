@@ -41,7 +41,8 @@ impl NodeCore {
         }];
         self.directory.put(record);
         if v.sign_in.is_some() && e.kind == Some(EndpointKind::Device) {
-            self.pad.proofs.insert(v.body.from, bytes.to_vec());
+            let kept = self.pad.proofs.put(v.body.from, bytes.to_vec());
+            kept.ok_or(NodeRefusal::Malformed)?;
             effects.push(Effect::Put {
                 key: proof_key(v.body.from),
                 value: bytes.to_vec(),

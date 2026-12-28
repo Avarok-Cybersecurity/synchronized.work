@@ -1,6 +1,9 @@
 //! The Citadel account this Device logs in to. Its name is chosen once, before the account is
 //! registered, and kept beside the keys it belongs to. Then this Device's enrolment there.
 
+use std::time::Duration;
+
+use citadel_sdk::prelude::{BackendType, WebSocketEndpoint};
 use sw_model::IdFp;
 use sw_protocol::gate::verify_proof;
 use sw_protocol::payload::PadDirectory;
@@ -9,11 +12,41 @@ use super::{Daemon, now_ms};
 use crate::adapters::CitadelIdentity;
 use crate::home::{read_private, write_private};
 use crate::outbound::proof_is_current;
+use crate::session::{CitadelSession, SessionSettings};
 
 /// How long the node has to list a Device it knows.
 const ENROL_ANSWER_MS: u64 = 30_000;
 
 impl Daemon {
+    /// Starts the Citadel session once signed in (and only once).
+    pub(crate) fn ensure_session(&mut self) -> Result<(), String> {
+        if self.session.is_some() {
+            return Ok(());
+        }
+        let Some(signed_in) = &self.signed_in else {
+            return Ok(());
+        };
+        let username = self.account_name(&signed_in.id_fp)?;
+        let endpoint = WebSocketEndpoint::parse(&self.config.server).map_err(|e| e.to_string())?;
+        let backend_dir = self.home.citadel_backend().to_string_lossy().into_owned();
+        let settings = SessionSettings {
+            endpoint,
+            username,
+            password: self.keys.citadel_password.clone(),
+            backend: BackendType::Filesystem(backend_dir),
+            reconnect_delay: Duration::from_secs(self.config.reconnect_delay_s),
+            stun_servers: self.config.stun_servers.clone(),
+            cert_verification: self.config.cert_verification().map_err(|e| e.to_string())?,
+        };
+        let (session, done) = CitadelSession::start(settings)?;
+        tokio::spawn(async move {
+            log::warn!("the Citadel node ended: {:?}", done.await);
+        });
+        self.watch = Some(session.watcher());
+        self.session = Some(session);
+        Ok(())
+    }
+
     pub(super) fn account_name(&self, id_fp: &IdFp) -> Result<String, String> {
         let path = self.home.account();
         if let Some(bytes) = read_private(&path).map_err(|e| e.to_string())? {

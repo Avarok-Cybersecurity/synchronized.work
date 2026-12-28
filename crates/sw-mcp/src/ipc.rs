@@ -59,6 +59,9 @@ pub fn call(endpoint: &Endpoint, request: &Request, blocks_for_s: u64) -> Result
         .block_on(call_async(endpoint.clone(), request.clone(), blocks_for_s))
 }
 
+/// How a daemon's answer begins that does not know a request, as an older one may not.
+pub const NOT_A_REQUEST: &str = "not a request";
+
 /// One request and its answer over `endpoint`; see [`call`].
 pub async fn call_async<T: Transport>(
     endpoint: T,

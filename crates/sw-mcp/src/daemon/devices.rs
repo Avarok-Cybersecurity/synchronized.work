@@ -11,6 +11,7 @@ use sw_protocol::gate::{BoundDevice, verify_proof};
 use sw_protocol::payload::PadDirectory;
 use sw_protocol::payload::pad::pad_limits;
 
+use super::apps::{device_kind, is_app, reads_along};
 use super::{Daemon, now_ms};
 use crate::VERSION;
 use crate::adapters::CitadelIdentity;
@@ -180,7 +181,12 @@ impl Daemon {
         }
         let words = crate::trust::fingerprint_words(&kid_of(&d.sign_pk));
         log::warn!("a device was added to this account: {name} ({words})");
-        let text = format!("{name} · fingerprint: {words}{when}");
+        let what = if is_app(d) {
+            " · the synchronized.work app"
+        } else {
+            ""
+        };
+        let text = format!("{name}{what} · fingerprint: {words}{when}");
         let exp = now_ms() + pad_limits::LIFETIME_MS;
         let key = format!("device/{id}");
         self.pad
@@ -208,12 +214,16 @@ impl Daemon {
                 let listed = all.iter().find(|d| kid(d) == *key);
                 json!({ "name": listed.map_or_else(|| name.clone(), |d| name_among(d, all)),
                     "tag": &key[..8], "key": key, "device_cid": listed.map(|d| d.cid),
-                    "listed_by_the_node": listed.is_some(), "this_device": *key == own,
+                    "kind": listed.map(device_kind), "listed_by_the_node": listed.is_some(), "this_device": *key == own,
                     "fingerprint": words(key) })
             })
             .collect();
-        json!({
-            "id_fp": self.own_id(), "online": self.online, "devices": devices, "version": VERSION
-        })
+        let mut list = json!({
+            "id_fp": self.own_id(), "online": self.online, "devices": devices, "agents_here": self.names_here(), "version": VERSION
+        });
+        if let Some(said) = reads_along(all) {
+            list["reads_along"] = json!(said);
+        }
+        list
     }
 }

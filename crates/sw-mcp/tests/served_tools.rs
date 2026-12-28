@@ -15,7 +15,7 @@ fn every_composed_router_is_served() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("served-tools");
     let _ = std::fs::remove_dir_all(&dir);
     let home = Home::locate(Some(dir)).unwrap();
-    let server = SwServer::new(home, support::device::config(1), "/".into(), false);
+    let server = SwServer::new(home, support::device::config(1), "/".into(), false, None);
     for name in [
         "attach",
         "sign_in_start",

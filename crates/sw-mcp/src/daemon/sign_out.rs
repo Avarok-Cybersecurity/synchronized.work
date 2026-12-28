@@ -192,6 +192,7 @@ impl Daemon {
             .pad
             .notice_in(EventKind::DeviceSignedOut, "signout/self", name, &text, exp);
         fresh.pad_waiters = std::mem::take(&mut self.pad_waiters);
+        fresh.here = std::mem::take(&mut self.here);
         *self = fresh;
         self.save_pad();
         self.wake_pad();

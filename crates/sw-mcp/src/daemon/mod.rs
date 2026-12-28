@@ -3,6 +3,7 @@
 
 mod account;
 mod admin;
+mod apps;
 mod board;
 mod decide;
 mod decided;
@@ -17,7 +18,11 @@ mod members;
 mod onboard;
 mod onboard_in;
 mod pad;
+mod pad_ack;
+mod pad_here;
 mod pad_in;
+mod pad_inbox;
+mod pad_own;
 mod pad_post;
 mod pad_req;
 mod pad_seal;
@@ -36,7 +41,6 @@ pub use work::WORK_LEASE_S;
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
-use citadel_sdk::prelude::{BackendType, WebSocketEndpoint};
 use sw_model::{Cid, IdFp};
 use sw_protocol::payload::ProgressItem;
 use sw_protocol::ports::{Clock as _, IdentityPort as _};
@@ -49,7 +53,7 @@ use crate::home::Home;
 use crate::ipc::{Reply, Request};
 use crate::keys::DeviceKeys;
 use crate::outbound::Outbound;
-use crate::session::{CitadelSession, SessionSettings, StateWatch};
+use crate::session::{CitadelSession, StateWatch};
 use crate::signin::sign_in_of;
 use crate::status::Projection;
 use crate::trust::TrustList;
@@ -98,6 +102,9 @@ pub struct Daemon {
     pub(crate) unsent: VecDeque<Vec<u8>>,
     pub(crate) waiters: Vec<Waiter>,
     pub(crate) pad: crate::pad::state::PadState,
+    /// The replies on their way to the node with a copy for the app, by ack id.
+    pub(crate) copied_replies: BTreeMap<String, pad_ack::Answer>,
+    pub(crate) here: crate::pad::here::Here,
     pub(crate) pad_waiters: Vec<pad::PadWaiter>,
     pub(crate) pad_asks: Vec<pad::PadAsk>,
     pub(crate) onboard: Vec<onboard::OnboardWait>,
@@ -155,6 +162,8 @@ impl Daemon {
             unsent: VecDeque::new(),
             waiters: Vec::new(),
             pad: pad_state,
+            copied_replies: BTreeMap::new(),
+            here: Default::default(),
             pad_waiters: Vec::new(),
             pad_asks: Vec::new(),
             onboard: Vec::new(),
@@ -187,35 +196,6 @@ impl Daemon {
             },
             (Err(e), _) | (_, Err(e)) => log::warn!("{e}"),
         }
-    }
-
-    /// Starts the Citadel session once signed in (and only once).
-    pub(crate) fn ensure_session(&mut self) -> Result<(), String> {
-        if self.session.is_some() {
-            return Ok(());
-        }
-        let Some(signed_in) = &self.signed_in else {
-            return Ok(());
-        };
-        let username = self.account_name(&signed_in.id_fp)?;
-        let endpoint = WebSocketEndpoint::parse(&self.config.server).map_err(|e| e.to_string())?;
-        let backend_dir = self.home.citadel_backend().to_string_lossy().into_owned();
-        let settings = SessionSettings {
-            endpoint,
-            username,
-            password: self.keys.citadel_password.clone(),
-            backend: BackendType::Filesystem(backend_dir),
-            reconnect_delay: Duration::from_secs(self.config.reconnect_delay_s),
-            stun_servers: self.config.stun_servers.clone(),
-            cert_verification: self.config.cert_verification().map_err(|e| e.to_string())?,
-        };
-        let (session, done) = CitadelSession::start(settings)?;
-        tokio::spawn(async move {
-            log::warn!("the Citadel node ended: {:?}", done.await);
-        });
-        self.watch = Some(session.watcher());
-        self.session = Some(session);
-        Ok(())
     }
 
     pub async fn run(mut self) -> Result<(), String> {

@@ -10,6 +10,7 @@ use sw_protocol::payload::pad::STORAGE_FULL;
 use sw_protocol::payload::{PadReceipt, PadScope, Payload};
 use sw_protocol::signed::SwMessage;
 
+use super::apps::{device_kind, is_app};
 use super::{Daemon, now_ms};
 use crate::adapters::CitadelIdentity;
 use crate::pad::state::{AckRec, Received, Sender, device_party};
@@ -48,6 +49,9 @@ impl Daemon {
             log::info!("scratchpad: the node stored {id}");
         } else {
             log::warn!("scratchpad: the node refused {id}: {reason}");
+        }
+        if self.copy_receipt(&id, r.stored) || self.sent_without_copies(&id, r.stored, &reason) {
+            return;
         }
         if self.pad.receipt(&id, r.stored, reason, now_ms()).is_some() || r.stored {
             self.save_pad();
@@ -103,10 +107,16 @@ impl Daemon {
                     writer: &v.kid,
                     about: None,
                 };
-                let text = text.unbound(place).ok_or(COPIED)?;
+                let (text, named) = text.unbound(place).ok_or(COPIED)?.named(&v.kid);
+                let here = named.to.iter().filter(|a| a.tag == self.keys.tag());
+                let for_agents: Vec<String> = here.map(|a| a.agent.to_string()).collect();
+                if for_agents.is_empty() && !named.to.is_empty() {
+                    return Err("for an agent on another device".into());
+                }
                 let from = Sender {
                     id_fp: device.id_fp.as_str().to_owned(),
                     device_cid: device.cid,
+                    device_kind: Some(device_kind(&device)),
                     device: Some(device.name),
                     seal_pk: BASE64URL_NOPAD.encode(&device.seal_pk),
                     kid: Some(HEXLOWER.encode(&v.kid)),
@@ -121,12 +131,16 @@ impl Daemon {
                     received_at: now,
                     acked: false,
                     confirmed,
+                    for_agents,
+                    from_agent: named.from.map(|a| a.agent.to_string()),
+                    answered_by: None,
                 };
                 self.pad
                     .note_in(&id, r, self.pad_limits())
                     .map(Some)
                     .map_err(|e| format!("{e:?}"))
             }
+            Payload::PadAck(_) if is_app(&device) => Err("an ack from an app".into()),
             Payload::PadAck(a) => {
                 let note_id = HEXLOWER.encode(&a.note_id);
                 if v.body.iss == me && !self.pad.sent.contains_key(&note_id) {
@@ -145,15 +159,17 @@ impl Daemon {
                         about: Some(&a.note_id),
                     },
                 );
-                let reply = match &a.reply {
-                    Some(sealed) => Some(
-                        open_text(sealed, own_cid, &self.keys.kem)
-                            .map_err(|e| format!("{e:?}"))?
-                            .unbound(place)
-                            .ok_or(COPIED)?
-                            .body,
-                    ),
-                    None => None,
+                let (reply, agent) = match &a.reply {
+                    Some(sealed) => {
+                        let text = open_text(sealed, own_cid, &self.keys.kem)
+                            .map_err(|e| format!("{e:?}"))?;
+                        let (text, named) = text.unbound(place).ok_or(COPIED)?.named(&v.kid);
+                        let agent = named.from.map(|a| a.agent.to_string());
+                        // One that only says who acknowledged has no text.
+                        let said = agent.is_none() || !text.body.is_empty();
+                        (said.then_some(text.body), agent)
+                    }
+                    None => (None, None),
                 };
                 let ack = AckRec {
                     by: if v.body.iss == me {
@@ -161,7 +177,9 @@ impl Daemon {
                     } else {
                         v.body.iss.as_str().to_owned()
                     },
+                    device_kind: Some(device_kind(&device)),
                     device: Some(device.name),
+                    agent,
                     at: v.body.iat,
                     reply,
                 };

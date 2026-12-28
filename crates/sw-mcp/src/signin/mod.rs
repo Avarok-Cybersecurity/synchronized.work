@@ -29,7 +29,7 @@ use sw_crypto::sha3_256;
 use zeroize::Zeroizing;
 
 /// This client's id in the issuer's allowlist; also the assertion's audience.
-pub const CLIENT: &str = "sw-mcp";
+pub const CLIENT: &str = sw_protocol::gate::SignedInFor::Machine.audience();
 
 /// A sign-in in progress. The verifier lives only here, in memory.
 pub struct PendingSignIn {

@@ -6,7 +6,7 @@ use sw_crypto::kid_of;
 use sw_model::{Cid, EndpointKind, IdFp};
 
 use super::checks::enrolling_endpoint;
-use super::{KeyDirectory, KeyEntry, KeyRole, Refusal, Verified, Verifier, verify};
+use super::{KeyDirectory, KeyEntry, KeyRole, Refusal, SignedInFor, Verified, Verifier, verify};
 use crate::body::Body;
 use crate::payload::{EnrolOp, Joined, Members, Payload};
 use crate::ports::IdentityPort;
@@ -20,6 +20,7 @@ pub struct BoundDevice {
     pub cid: Cid,
     /// The Device's own name (its slug), as the issuer signed it.
     pub name: String,
+    pub signed_in_for: SignedInFor,
     pub sign_pk: Vec<u8>,
     /// ML-KEM-1024 encapsulation key.
     pub seal_pk: Vec<u8>,
@@ -48,17 +49,17 @@ pub fn verify_proof(
     let Payload::Enrol(e) = body.payload else {
         return Err(Refusal::BadProof);
     };
-    let name = claims
-        .as_ref()
-        .and_then(|c| c.device.split_once('#'))
-        .map(|(slug, _)| slug.to_owned());
-    match (e.op, e.kind, e.pubkeys, e.endpoint_cid, name) {
-        (EnrolOp::Enrol, Some(EndpointKind::Device), Some(keys), Some(cid), Some(name)) => {
+    let claims = claims.ok_or(Refusal::BadProof)?;
+    let signed_in_for = SignedInFor::of(&claims.aud).ok_or(Refusal::BadProof)?;
+    let (name, _) = claims.device.split_once('#').ok_or(Refusal::BadProof)?;
+    match (e.op, e.kind, e.pubkeys, e.endpoint_cid) {
+        (EnrolOp::Enrol, Some(EndpointKind::Device), Some(keys), Some(cid)) => {
             let seal_pk = keys.seal.ok_or(Refusal::BadProof)?.0;
             Ok(BoundDevice {
                 id_fp: body.iss,
                 cid,
-                name,
+                name: name.to_owned(),
+                signed_in_for,
                 sign_pk: keys.sign.0,
                 seal_pk,
                 proof: bytes.to_vec(),
@@ -176,7 +177,8 @@ pub fn verify_joined(
     }
 }
 
-/// What stays true however old it is, verified at the time it was signed.
+/// What stays true however old it is, verified at the time it was signed. Each such statement
+/// changes who may do what, so none is accepted from a Device signed in for the app.
 fn verify_final(
     message: &SwMessage,
     sign_in_issuer: &[u8],
@@ -186,5 +188,9 @@ fn verify_final(
         return Err(Refusal::TypMismatch);
     };
     let at = Body::from_bytes(&signed.body.0)?.iat;
-    verify_pad(message, sign_in_issuer, identity, at)
+    let (verified, by) = verify_pad(message, sign_in_issuer, identity, at)?;
+    match by.signed_in_for {
+        SignedInFor::Machine => Ok((verified, by)),
+        SignedInFor::App => Err(Refusal::WrongSigner),
+    }
 }

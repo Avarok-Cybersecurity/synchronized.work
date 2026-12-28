@@ -11,6 +11,7 @@
 //! payloads  text-keyed maps
 //! ```
 
+pub mod agent;
 pub mod body;
 pub mod cbor;
 mod error;

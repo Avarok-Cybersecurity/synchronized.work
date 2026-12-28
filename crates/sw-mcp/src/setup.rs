@@ -2,25 +2,25 @@
 //! whether it is done, so running it again changes only what is missing. What it decides is here;
 //! what it touches is behind [`Host`].
 
+use crate::setup_agents::{Agent, Standing};
 use crate::terminal::Terminal;
 
-/// The name Claude Code knows this server by (README, "Getting started").
+/// The name an agent knows this server by (README, "Getting started").
 pub const MCP_NAME: &str = "synchronized-work";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClaudeCode {
-    /// There is no `claude` command here.
-    Missing,
-    Added,
-    NotAdded,
-}
 
 /// This account's machines, as the daemon lists them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Machines {
     pub online: bool,
-    /// Each machine's name, and whether it is this one.
-    pub names: Vec<(String, bool)>,
+    pub devices: Vec<Listed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub name: String,
+    pub this: bool,
+    /// The synchronized.work app, which gets a copy of what the machines write each other.
+    pub app: bool,
 }
 
 pub trait Host {
@@ -36,10 +36,11 @@ pub trait Host {
     /// Whether this user's services outlive their login; `None` where that is not a question.
     fn lingers(&mut self) -> Option<bool>;
     fn linger(&mut self) -> Result<(), String>;
-    fn claude_code(&mut self) -> ClaudeCode;
-    fn add_to_claude_code(&mut self) -> Result<(), String>;
-    /// The command `add_to_claude_code` runs, to show.
-    fn claude_command(&self) -> String;
+    fn agent(&mut self, agent: Agent) -> impl Future<Output = Standing>;
+    fn add_to(&mut self, agent: Agent) -> impl Future<Output = Result<(), String>>;
+    /// How a person adds it themselves: the command `add_to` runs, or the entry it writes.
+    fn by_hand(&self, agent: Agent) -> String;
+    fn has_grok_bot(&self) -> bool;
     fn machines(&mut self) -> impl Future<Output = Result<Machines, String>>;
     fn pause(&mut self) -> impl Future<Output = ()>;
 }
@@ -89,17 +90,14 @@ pub async fn run(
         t.say(&format!("Service: could not set it up: {e}"));
         undone.push("the service");
     }
-    if let Err(e) = claude(t, host, assume_yes) {
-        t.say(&format!("Claude Code: could not add it: {e}"));
-        undone.push("Claude Code");
-    }
+    undone.extend(agents(t, host, assume_yes).await?);
     if let Err(e) = prove(t, host).await {
         t.say(&format!("Your machines: {e}"));
         undone.push("reaching synchronized.work");
     }
     if undone.is_empty() {
         t.say("");
-        t.say("This machine is ready. Claude Code sessions started from now on can use it.");
+        t.say("This machine is ready. Agents started from now on can use it.");
         return Ok(());
     }
     Err(format!(
@@ -143,28 +141,73 @@ async fn service(
     Ok(())
 }
 
-fn claude(t: &mut impl Terminal, host: &mut impl Host, assume_yes: bool) -> Result<(), String> {
-    match host.claude_code() {
-        ClaudeCode::Added => t.say("Claude Code: already added."),
-        ClaudeCode::Missing => {
-            t.say("Claude Code: there is no `claude` command here. Once there is, run:");
-            t.say(&host.claude_command());
-        }
-        ClaudeCode::NotAdded => {
-            if yes(
-                t,
-                assume_yes,
-                "Claude Code: add synchronized.work to all your sessions?",
-            )? {
-                host.add_to_claude_code()?;
-                t.say("Claude Code: added.");
-            } else {
-                t.say("Claude Code: not added. To do it later, run:");
-                t.say(&host.claude_command());
+/// Offers every agent that is here, one question each; answers with those it failed for.
+async fn agents(
+    t: &mut impl Terminal,
+    host: &mut impl Host,
+    assume_yes: bool,
+) -> Result<Vec<&'static str>, String> {
+    let (mut undone, mut added) = (Vec::new(), Vec::new());
+    let mut found = false;
+    for agent in Agent::ALL {
+        let name = agent.label();
+        match host.agent(agent).await {
+            Standing::Missing => continue,
+            Standing::Added => {
+                t.say(&format!("{name}: already added."));
+                added.push(agent);
+            }
+            Standing::Unclear(why) => {
+                t.say(&format!(
+                    "{name}: could not read its settings, so they stay as they are: {why}"
+                ));
+                t.say(&format!("  To add it yourself: {}", host.by_hand(agent)));
+                undone.push(name);
+            }
+            Standing::NotAdded => {
+                let file = agent.settings().filter(|_| !agent.has_command());
+                let how = file.and_then(|s| s.files.first());
+                let how = how
+                    .map(|f| format!(" This writes to ~/{f}."))
+                    .unwrap_or_default();
+                let question = format!("{name}: add synchronized.work to all your sessions?{how}");
+                if !yes(t, assume_yes, &question)? {
+                    t.say(&format!(
+                        "{name}: not added. To do it later: {}",
+                        host.by_hand(agent)
+                    ));
+                } else if let Err(e) = host.add_to(agent).await {
+                    t.say(&format!("{name}: could not add it: {e}"));
+                    undone.push(name);
+                } else {
+                    t.say(&format!("{name}: added."));
+                    added.push(agent);
+                }
             }
         }
+        found = true;
     }
-    Ok(())
+    if !found {
+        let all = Agent::ALL.map(Agent::label).join(", ");
+        t.say(&format!(
+            "Agents: found none of {all} here. Once there is one, run setup again."
+        ));
+    }
+    let look: Vec<&str> = added
+        .iter()
+        .filter(|a| !a.is_pushed_to())
+        .map(|a| a.label())
+        .collect();
+    if !look.is_empty() {
+        t.say(&format!(
+            "Notes: only Claude Code is shown one as it arrives. In {}, ask the agent to look at the scratchpad, or to wait for a note.",
+            look.join(" and ")
+        ));
+    }
+    if host.has_grok_bot() {
+        t.say("Grok Bot: nothing changed. It starts servers like this one on a computer of its maker's, not on this machine, so it cannot be added here.");
+    }
+    Ok(undone)
 }
 
 /// The proof that it all works: the node knows this machine, and says which others there are.
@@ -176,7 +219,7 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
         let now = host.machines().await;
         let here = now
             .as_ref()
-            .is_ok_and(|m| m.online && m.names.iter().any(|(_, this)| *this));
+            .is_ok_and(|m| m.online && m.devices.iter().any(|d| d.this));
         same = if here && now == last { same + 1 } else { 1 };
         last = now;
         if here && same >= SETTLED {
@@ -185,16 +228,20 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
         host.pause().await;
     }
     let machines = last?;
-    if !machines.online || !machines.names.iter().any(|(_, this)| *this) {
+    if !machines.online || !machines.devices.iter().any(|d| d.this) {
         return Err("the daemon runs but has not reached synchronized.work yet".into());
     }
-    for (name, this) in &machines.names {
-        t.say(&format!(
-            "  {name}{}",
-            if *this { "  (this one)" } else { "" }
-        ));
+    for d in &machines.devices {
+        let what = match d {
+            Listed { this: true, .. } => "  (this one)",
+            Listed { app: true, .. } => {
+                "  (the synchronized.work app: gets a copy of the notes between your machines)"
+            }
+            _ => "",
+        };
+        t.say(&format!("  {}{what}", d.name));
     }
-    if machines.names.len() == 1 {
+    if machines.devices.iter().filter(|d| !d.app).count() == 1 {
         t.say("Run the same line on your next machine, and it appears here.");
     }
     Ok(())

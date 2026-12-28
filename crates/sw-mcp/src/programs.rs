@@ -5,24 +5,53 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Where Claude Code's installers put `claude`: first those under the home directory.
-const IN_HOME: [&str; 2] = [".local/bin", ".claude/local"];
+/// Where the agents' installers put their commands: first those under the home directory.
+const IN_HOME: [&str; 3] = [".local/bin", ".claude/local", ".opencode/bin"];
 const FOR_EVERYONE: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
+/// How a program's file may end; `npm` writes `.cmd` files on Windows.
+const ENDINGS: &[&str] = if cfg!(windows) {
+    &[".exe", ".cmd"]
+} else {
+    &[""]
+};
 
-/// What to start `claude` as: its name where `path` has it, else its full path where an
-/// installer put it.
-pub fn claude(
+/// An agent's command: the file to start, and what a person types for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Program {
+    pub file: PathBuf,
+    pub typed: PathBuf,
+}
+
+/// The directories every person's programs may be in, beside their `PATH`.
+pub fn for_everyone() -> Vec<PathBuf> {
+    FOR_EVERYONE.iter().map(PathBuf::from).collect()
+}
+
+/// Where the agent `program` is: in `path`, where its name is enough to type, else where an
+/// installer put it, under `home` or in one of `others`.
+pub fn agent(
+    program: &str,
     path: Option<&OsStr>,
-    home: Option<&Path>,
+    home: &Path,
+    others: &[PathBuf],
     is_file: impl Fn(&Path) -> bool,
-) -> Option<PathBuf> {
-    let file = format!("claude{}", std::env::consts::EXE_SUFFIX);
-    let there = |dir: &Path| Some(dir.join(&file)).filter(|p| is_file(p));
-    if path.is_some_and(|p| std::env::split_paths(p).any(|dir| there(&dir).is_some())) {
-        return Some("claude".into());
+) -> Option<Program> {
+    let there = |dir: &Path| {
+        let mut files = ENDINGS
+            .iter()
+            .map(|end| dir.join(format!("{program}{end}")));
+        files.find(|p| is_file(p))
+    };
+    if let Some(file) = path.and_then(|p| std::env::split_paths(p).find_map(|dir| there(&dir))) {
+        let typed = program.into();
+        return Some(Program { file, typed });
     }
-    let own = home.and_then(|h| IN_HOME.iter().find_map(|dir| there(&h.join(dir))));
-    own.or_else(|| FOR_EVERYONE.iter().find_map(|dir| there(Path::new(dir))))
+    let own = IN_HOME.iter().map(|dir| home.join(dir));
+    let file = own
+        .chain(others.iter().cloned())
+        .find_map(|dir| there(&dir))?;
+    let typed = file.clone();
+    Some(Program { file, typed })
 }
 
 /// The directory `systemctl --user` finds the person's service manager in, to be set where the

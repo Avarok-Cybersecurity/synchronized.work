@@ -53,7 +53,7 @@ impl NodeCore {
     pub(super) fn directories_for(&self, cid: Cid) -> Vec<Effect> {
         let person = self.directory.endpoint(cid).map(|(p, _)| p);
         // Only a Device that proved its keys can be sealed to, or needs to know who can.
-        let Some(person) = person.filter(|_| self.pad.proofs.contains_key(&cid)) else {
+        let Some(person) = person.filter(|_| self.pad.proofs.of(cid).is_some()) else {
             return Vec::new();
         };
         self.projects_with(person)
@@ -113,7 +113,7 @@ impl NodeCore {
             effects.push(Effect::Delete {
                 key: proof_key(*cid),
             });
-            self.pad.proofs.remove(cid);
+            self.pad.proofs.drop_of(*cid);
             effects.extend(self.drop_boards_of(*cid));
         }
         // Everybody who seals to this Person checks the sign-out for themselves.

@@ -5,98 +5,10 @@
 
 mod support;
 
+use support::setup_bench::*;
 use support::typed::Typed;
-use sw_mcp::setup::{ClaudeCode, Host, Machines, run};
-use sw_mcp::terminal::Terminal;
-
-struct Bench {
-    account: Option<String>,
-    service: bool,
-    service_fails: bool,
-    another_build: bool,
-    /// Installing the service also starts it.
-    starts_now: bool,
-    lingers: Option<bool>,
-    claude: ClaudeCode,
-    /// What the daemon answers, look by look; the last one stays.
-    looks: Vec<Machines>,
-    did: Vec<&'static str>,
-}
-
-fn machines(online: bool, names: &[(&str, bool)]) -> Machines {
-    let names = names.iter().map(|(n, t)| ((*n).to_owned(), *t)).collect();
-    Machines { online, names }
-}
-
-/// A machine nothing was done on yet.
-fn fresh() -> Bench {
-    Bench {
-        account: None,
-        service: false,
-        service_fails: false,
-        another_build: false,
-        starts_now: true,
-        lingers: Some(false),
-        claude: ClaudeCode::NotAdded,
-        looks: vec![
-            machines(false, &[]),
-            machines(true, &[("build-box", true)]),
-            machines(true, &[("build-box", true), ("laptop", false)]),
-        ],
-        did: vec![],
-    }
-}
-
-impl Host for Bench {
-    fn account(&mut self) -> Option<String> {
-        self.account.clone()
-    }
-    async fn sign_in(&mut self, _: &mut impl Terminal) -> Result<String, String> {
-        self.did.push("sign in");
-        self.account = Some("3for-j6ft".into());
-        Ok("3for-j6ft".into())
-    }
-    fn service_installed(&mut self) -> Result<bool, String> {
-        Ok(self.service)
-    }
-    async fn runs_another_build(&mut self) -> bool {
-        self.another_build
-    }
-    fn install_service(&mut self) -> Result<bool, String> {
-        if self.service_fails {
-            return Err("systemctl: not found".into());
-        }
-        self.did.push("service");
-        self.service = true;
-        Ok(self.starts_now)
-    }
-    fn lingers(&mut self) -> Option<bool> {
-        self.lingers
-    }
-    fn linger(&mut self) -> Result<(), String> {
-        self.did.push("linger");
-        self.lingers = Some(true);
-        Ok(())
-    }
-    fn claude_code(&mut self) -> ClaudeCode {
-        self.claude
-    }
-    fn add_to_claude_code(&mut self) -> Result<(), String> {
-        self.did.push("claude");
-        self.claude = ClaudeCode::Added;
-        Ok(())
-    }
-    fn claude_command(&self) -> String {
-        "claude mcp add ...".into()
-    }
-    async fn machines(&mut self) -> Result<Machines, String> {
-        if self.looks.len() > 1 {
-            return Ok(self.looks.remove(0));
-        }
-        self.looks.first().cloned().ok_or("not running".into())
-    }
-    async fn pause(&mut self) {}
-}
+use sw_mcp::setup::run;
+use sw_mcp::setup_agents::{Agent, Standing};
 
 #[tokio::test]
 async fn it_does_everything_once_and_lists_the_machines() {
@@ -176,16 +88,17 @@ async fn it_is_not_ready_until_the_node_knows_this_machine() {
 }
 
 #[tokio::test]
-async fn a_machine_with_no_claude_and_no_linger_question_is_ready_too() {
+async fn a_machine_with_no_agent_and_no_linger_question_is_ready_too() {
     let mut host = Bench {
-        claude: ClaudeCode::Missing,
+        agents: vec![],
         lingers: None,
         ..fresh()
     };
     let mut t = Typed::person(&[""]);
     run(&mut t, &mut host, false).await.unwrap();
     assert_eq!(host.did, ["sign in", "service"]);
-    assert!(t.said.contains("claude mcp add ..."));
+    let none = "found none of Claude Code, Cursor, OpenCode, Codex, Gemini CLI here";
+    assert!(t.said.contains(none), "{}", t.said);
 }
 
 #[tokio::test]
@@ -195,7 +108,7 @@ async fn after_an_update_the_service_is_restarted_without_a_question() {
         service: true,
         another_build: true,
         lingers: Some(true),
-        claude: ClaudeCode::Added,
+        agents: vec![(Agent::ClaudeCode, Standing::Added)],
         ..fresh()
     };
     let mut t = Typed::person(&[]);

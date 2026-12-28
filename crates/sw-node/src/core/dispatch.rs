@@ -89,6 +89,7 @@ impl NodeCore {
         bytes: &[u8],
         now_ms: u64,
     ) -> Result<Vec<Effect>, NodeRefusal> {
+        self.app_may_ask(cid, &payload)?;
         match payload {
             Payload::Hello(_) => {
                 self.greeted.insert(cid);
@@ -117,6 +118,7 @@ impl NodeCore {
         bytes: &[u8],
         now_ms: u64,
     ) -> Result<Vec<Effect>, NodeRefusal> {
+        self.app_may_sign(v)?;
         let iss = &v.body.iss;
         let limits = self.rules.limits;
         let by = Author {

@@ -7,7 +7,7 @@ mod checks;
 mod pad;
 mod types;
 
-pub use assertion::{AssertionRefusal, SIGN_IN_AUDIENCES};
+pub use assertion::{AssertionRefusal, SignedInFor};
 pub use pad::{
     BoundDevice, SignedMembers, verify_joined, verify_members, verify_pad, verify_proof,
     verify_sign_out,

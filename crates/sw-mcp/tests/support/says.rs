@@ -62,17 +62,29 @@ pub fn join_pending(requests: Vec<PendingJoin>) -> Vec<u8> {
     .unwrap()
 }
 
+pub fn id_of(sent: &[u8]) -> [u8; 32] {
+    let Ok(SwMessage::Signed { signed, .. }) = SwMessage::from_bytes(sent) else {
+        unreachable!()
+    };
+    signed.signal_id().unwrap()
+}
+
 /// The node's answer to the write `sent`: stored, or no room for it.
 pub fn receipt(sent: &[u8], stored: bool) -> Vec<u8> {
-    let Ok(SwMessage::Signed { typ, signed }) = SwMessage::from_bytes(sent) else {
+    receipt_saying(sent, (!stored).then_some(pad::STORAGE_FULL))
+}
+
+/// The same: stored, unless `refused` says why not.
+pub fn receipt_saying(sent: &[u8], refused: Option<&str>) -> Vec<u8> {
+    let Ok(SwMessage::Signed { typ, .. }) = SwMessage::from_bytes(sent) else {
         unreachable!()
     };
     let receipt = PadReceipt {
         project: "p".into(),
-        id: signed.signal_id().unwrap(),
+        id: id_of(sent),
         typ,
-        stored,
-        reason: (!stored).then(|| pad::STORAGE_FULL.into()),
+        stored: refused.is_none(),
+        reason: refused.map(str::to_owned),
     };
     SwMessage::Unsigned(Payload::PadReceipt(receipt))
         .to_bytes()
