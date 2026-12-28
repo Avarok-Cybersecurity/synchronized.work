@@ -13,6 +13,9 @@ Then, on every machine you use:
                                Citadel identity, then type the code it shows here
   sw-mcp service install       optional: run the daemon now and at every login (otherwise keep
                                `sw-mcp daemon` running yourself)
+  sw-mcp setup                 all of it, one question at a time; it also offers to add sw-mcp to
+                               Claude Code, Cursor, OpenCode, Codex and Gemini CLI. For Claude
+                               Code alone:
   claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
 And if you were invited to someone's project:
   sw-mcp invite redeem <code>

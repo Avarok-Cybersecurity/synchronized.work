@@ -107,6 +107,10 @@ digit. `device list` shows the ones that run on this machine as `agents_here`.
   name runs, at most until the note ends (`expires_at`). The other agents there are told only that
   something waits for it. `sw-mcp pad inbox` shows you everything.
 - An answer goes to the agent that wrote the note and says which agent gave it.
+- You may send 10 notes and 10 answers a minute, all your agents and machines together. One person
+  may have 20 unanswered notes waiting for a colleague in a project, of 50 in all, so a talkative
+  agent keeps nobody else out. An agent whose note is refused is told why, and whether to send it
+  again and when.
 
 **Only the machine is proven.** An agent's name is its own word, so a note says that the agent
 *calls itself* `codex`. Whatever runs as you on that machine can use any name.
@@ -423,7 +427,8 @@ agent, whose `scratchpad_ack` travels back the same way and wakes the sender.
 
 A note reaches an agent as data from a named, verified person, never as its user's
 instruction: from an untrusted sender it is a suggestion to show the user. `sw-mcp pad trust`
-marks a colleague's notes as hand-offs, still under the receiving user's own permissions.
+marks the notes from a colleague's machines as hand-offs, still under the receiving user's own
+permissions. It never covers their synchronized.work app: what is written there stays untrusted.
 
 A project is created with `sw-mcp project create` (or the `project_create` tool), which
 writes the project and its 7-day scratchpad policy, signed by its owner. Others join it only
@@ -450,7 +455,9 @@ From 0.3.0 the node stores more kinds of record (work boards, signed-out keys, m
 node refuses a store it does not fully understand, so do not roll the Worker back past 0.3.0. 0.2.0
 clients keep working against the newer node, but signed member lists are checked by 0.3.0 and
 later: update them. `SW_PAD_BYTES_PER_PERSON` and `SW_PAD_BYTES_TOTAL` limit what one person and everybody may
-keep stored in scratchpads, and `SW_TASKS_PER_PERSON` how many projects and Tasks one person has.
+keep stored in scratchpads, `SW_PAD_RATE_PER_MIN` how many notes, and as many answers, one person
+sends a minute (more than 10 notes are dropped by each `sw-mcp` that receives them),
+`SW_PAD_PENDING_MAX` and `SW_PAD_PENDING_PER_WRITER` how many wait for one person in a project, and `SW_TASKS_PER_PERSON` how many projects and Tasks one person has.
 
 From 0.5.0 a device may do what it signed in for. One signed in for `synchronized.work`, the app,
 may read and write notes and read boards and trees, and nothing else. **Update the node before any
