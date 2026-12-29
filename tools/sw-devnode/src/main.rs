@@ -17,14 +17,16 @@
 //! Person whose identity seed is the 32 bytes given, pointed at that node; it prints the
 //! Person's `id_fp`. The Device is called `dev` unless named. Then the real `sw-mcp --home <dir>` runs against it.
 //!
-//! `sw-devnode app <port> <person-seed-hex>` holds the Citadel App's session to that node on
-//! stdin and stdout, for a browser test of the App ([`app`]).
+//! `sw-devnode app <port> <person-seed-hex> <net.host hosts>` holds the Citadel App's session to
+//! that node on stdin and stdout, for a browser test of the App ([`app`]).
 
 #[cfg(target_arch = "wasm32")]
 fn main() {}
 
 #[cfg(not(target_arch = "wasm32"))]
 mod app;
+#[cfg(not(target_arch = "wasm32"))]
+mod fetch;
 #[cfg(not(target_arch = "wasm32"))]
 mod home;
 #[cfg(not(target_arch = "wasm32"))]
@@ -51,10 +53,10 @@ fn main() -> std::process::ExitCode {
         ["home", dir, port, seed, name] => {
             port_of(port).and_then(|p| home::write(dir, p, seed, name))
         }
-        ["app", port, seed] => port_of(port).and_then(|p| app::run(p, seed)),
+        ["app", port, seed, hosts] => port_of(port).and_then(|p| app::run(p, seed, hosts)),
         _ => Err(
             "usage: sw-devnode serve <port> [options] | status <host:port> | home <dir> <port> \
-             <person-seed-hex> [name] | app <port> <person-seed-hex>"
+             <person-seed-hex> [name] | app <port> <person-seed-hex> <net.host hosts>"
                 .into(),
         ),
     };

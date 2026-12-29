@@ -1,10 +1,11 @@
 /**
  * The member's Citadel agent as the page reaches it (AgentLink), joined to `sw-devnode app`:
- * sessions and requests to the sign-in server go out through `__toAgent` and come back through
+ * sessions and requests over `net.host` go out through `__toAgent` and come back through
  * `__fromAgent` (run.mjs binds both). `storage.local` is a map here, which outlives a reopened
  * page as the agent's store does.
  */
 import type { AgentLink, Json } from '@/lib/citadel-apps/runtime/agent-link';
+import { groupAnswers } from './own-topic';
 
 type Line = Record<string, unknown>;
 export interface LiveAgent {
@@ -44,18 +45,21 @@ export function liveAgent(): LiveAgent {
     } else if ('message' in line && open !== null) {
       emit({ AppSessionMessage: { cid: open.cid, request_id: undefined, install_id: open.install_id, session: 1, body: decode(String(line.message)) } });
     } else if ('fetched' in line) {
-      const f = line.fetched as { id: number; status: number; body: string };
+      const f = line.fetched as { id: number; status?: number; body: string };
       const a: Json | undefined = asked.get(f.id);
-      if (a !== undefined) emit({ AppFetchResponse: { cid: a.cid, request_id: a.request_id, status: f.status, headers: [], body: decode(f.body) } });
+      if (a !== undefined && f.status === undefined) emit({ AppFetchFailure: { cid: a.cid, request_id: a.request_id, refusal: { kind: 'Policy' } } });
+      else if (a !== undefined) emit({ AppFetchResponse: { cid: a.cid, request_id: a.request_id, status: f.status, headers: [], body: decode(f.body) } });
     }
   };
 
   for (const line of bridge.__early ?? []) bridge.__fromAgent(line);
 
+  const groupAnswer = groupAnswers();
   const kv = (body: Json): void => {
-    const op = body.op as Record<string, { key: string; value?: unknown }>;
+    const op = body.op as Record<string, { key: string; value?: unknown; prefix?: string }>;
     const answer = (result: unknown): void => emit({ AppKvResponse: { cid: body.cid, request_id: body.request_id, result } });
     if (op.Get !== undefined) return answer({ Value: kept.get(op.Get.key) });
+    if (op.List !== undefined) return answer({ Keys: { keys: [...kept.keys()].filter((k) => k.startsWith(String(op.List.prefix))).sort(), next: undefined } });
     if (op.Set !== undefined) kept.set(op.Set.key, view(op.Set.value).slice());
     else if (op.Delete !== undefined) kept.delete(op.Delete.key);
     else unknown.push(JSON.stringify(Object.keys(op)));
@@ -70,12 +74,14 @@ export function liveAgent(): LiveAgent {
     } else if (name === 'AppSessionSend') await bridge.__toAgent({ send: encode(body.body) });
     else if (name === 'AppKv') kv(body);
     else if (name === 'AppFetch') {
-      const r = body.request as { url: string; body: unknown };
-      const url: URL = new URL(r.url);
-      if (url.origin !== 'https://work.avarok.net') throw new Error(`not the sign-in server: ${url.origin}`);
+      const r = body.request as { method: string; url: string; body: unknown };
       asked.set(++next, body);
-      await bridge.__toAgent({ fetch: { id: next, path: url.pathname, body: encode(r.body) } });
-    } else if (name !== 'AppSessionClose') unknown.push(name);
+      await bridge.__toAgent({ fetch: { id: next, method: r.method, url: r.url, body: encode(r.body) } });
+    } else {
+      const group: Json | null = groupAnswer(name, body);
+      if (group !== null) emit(group);
+      else if (name !== 'AppSessionClose') unknown.push(name);
+    }
   };
   return {
     kept, unknown,

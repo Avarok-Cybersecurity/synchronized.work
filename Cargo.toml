@@ -50,6 +50,7 @@ sw-node = { path = "crates/sw-node", version = "0.5.0" }
 sw-mcp = { path = "crates/sw-mcp", version = "0.5.0" }
 sw-store-do = { path = "crates/sw-store-do", version = "0.5.0" }
 sw-search = { path = "crates/sw-search", version = "0.5.0" }
+sw-worker = { path = "crates/sw-worker", version = "0.5.0" }
 sw-winacl = { path = "crates/sw-winacl", version = "0.5.0" }
 ml-dsa = { version = "0.1.1", default-features = false, features = ["alloc", "zeroize"] }
 ml-kem = { version = "0.3.2", default-features = false, features = ["alloc", "zeroize", "hazmat"] }
@@ -82,6 +83,8 @@ citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-inte
 # it for that target only and its native tests reach the types crate (no_std + alloc).
 citadel-app-sdk = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22", features = ["fs"] }
 citadel-app-sdk-types = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22" }
+# The agent's decision on what an app may send, for sw-devnode.
+citadel-app-net-policy = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22" }
 # The SDK's files and LatticeDB, without the host: what sw-search and the notes' tests run on.
 citadel-app-data = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22", features = ["lattice"] }
 # lattice-db main at 88b9084a (v0.5.0, untagged): the storage trait, the wasm DurableEngine and

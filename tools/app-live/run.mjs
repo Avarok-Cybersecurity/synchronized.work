@@ -4,10 +4,14 @@
  * module in Citadel Workspace's own page runtime, two machines (`sw-mcp daemon`), and a
  * synchronized.work node, all built from source and none of them reaching beyond loopback.
  *
- *   node tools/app-live/run.mjs <citadel-workspace checkout> <app.wasm> <screenshot folder>
+ *   node tools/app-live/run.mjs <citadel-workspace checkout> <app.wasm> <screenshot folder> page|self
+ *
+ * The app is a node's page, or a member's own (`self`: a tab of their Scratchpad). The workspace is
+ * one served from the sign-in server's address, and the agent decides what the app sends by its
+ * real policy, so a request to that address goes nowhere. build.mjs makes the module.
  *
  * The checkout has its npm packages; `sw-devnode` and `sw-mcp` are in target/debug. What stands
- * in for the real thing: the sign-in server (the published test key, `sw-devnode app`) and the
+ * in for the real thing: the sign-in server (the published test key, `sw-devnode`) and the
  * workspace server and agent sockets (page/). A local tool: no CI runs it.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,11 +22,14 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { liveManifest } from './manifest.mjs';
+import { personalStory } from './story-self.mjs';
 import { story } from './story.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const [workspace, wasm, shots] = process.argv.slice(2).map((p) => resolve(p));
-if (shots === undefined) throw new Error('usage: run.mjs <citadel-workspace> <app.wasm> <screenshots>');
+const [workspace, wasm, shots] = process.argv.slice(2, 5).map((p) => resolve(p));
+const scope = process.argv[5];
+const tell = { page: story, self: personalStory }[scope];
+if (tell === undefined) throw new Error('usage: run.mjs <citadel-workspace> <app.wasm> <screenshots> page|self');
 const BIN = resolve(HERE, '../../target/debug');
 const UI = join(workspace, 'citadel-workspaces');
 // Tailwind and PostCSS read their configuration from where they run.
@@ -98,6 +105,8 @@ try {
   const module = readFileSync(wasm);
   const manifest = liveManifest(readFileSync(join(workspace, 'apps/first-party/synchronized-work/manifest.json'), 'utf8'), module);
 
+  const hosts = manifest.capabilities.find((c) => c.cap === 'net.host').hosts.join(',');
+
   /** A computer with the app open, and the agent that holds its session. */
   const open = async (options) => {
     const context = await browser.newContext(options);
@@ -106,24 +115,24 @@ try {
     tab.on('pageerror', (e) => { console.error(`[page] ${e}`); process.exitCode = 1; });
     await tab.route('**/*', (r) => (r.request().url().startsWith(harness.origin) ? r.fallback() : r.abort()));
     await tab.route('**/live/app.wasm', (r) => r.fulfill({ body: module, contentType: 'application/wasm' }));
-    await tab.route('**/live/manifest.json', (r) => r.fulfill({ body: manifest, contentType: 'application/json' }));
+    await tab.route('**/live/manifest.json', (r) => r.fulfill({ body: JSON.stringify(manifest), contentType: 'application/json' }));
     let agent;
-    const tell = (line) => tab.evaluate((l) => window.__fromAgent ? window.__fromAgent(l) : (window.__early ??= []).push(l), line).catch(() => undefined);
+    const hear = (line) => tab.evaluate((l) => window.__fromAgent ? window.__fromAgent(l) : (window.__early ??= []).push(l), line).catch(() => undefined);
     const lose = async () => {
       agent.kill();
-      await tell({ state: 'closed', reason: 'server_gone' });
+      await hear({ state: 'closed', reason: 'server_gone' });
     };
     await tab.exposeFunction('__toAgent', (line) => { log('to the agent', JSON.stringify(line)); agent.stdin.write(`${JSON.stringify(line)}\n`); });
-    await tab.goto(harness.origin);
+    await tab.goto(`${harness.origin}/?scope=${scope}`);
     // After the page is there: the agent's first lines are for it.
-    agent = start('sw-devnode', ['app', String(port), PERSON], (l) => {
+    agent = start('sw-devnode', ['app', String(port), PERSON, hosts], (l) => {
       log('from the agent', l);
-      void tell(JSON.parse(l));
+      void hear(JSON.parse(l));
     });
     return { tab, lose };
   };
   try {
-    await story({ open, machine, codingAgent, shots });
+    await tell({ open, machine, codingAgent, shots });
   } catch (e) {
     for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: join(shots, `failed-${i}.png`) });
     throw e;

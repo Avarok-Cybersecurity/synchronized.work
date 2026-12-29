@@ -14,6 +14,8 @@ sw-model.workspace = true
 sw-client.workspace = true
 sw-crypto.workspace = true
 sw-protocol.workspace = true
+sw-worker.workspace = true
+citadel-app-net-policy.workspace = true
 citadel-identity.workspace = true
 citadel_sdk = { workspace = true, features = ["std", "filesystem", "localhost-testing"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

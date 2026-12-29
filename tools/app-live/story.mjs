@@ -1,66 +1,18 @@
 /** What a person does and sees, step by step. */
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 
-const CODE = 'K7QM-2XRA';
-const SIZES = [
-  ['1440', { viewport: { width: 1440, height: 900 } }],
-  ['768', { viewport: { width: 768, height: 1024 } }],
-  ['390', { viewport: { width: 390, height: 844 } }],
-];
-const said = (step) => console.log(`  ok   ${step}`);
-/** The notes in what `pad inbox` prints. */
-const notes = (inbox) => {
-  const found = [];
-  const walk = (v) => {
-    if (typeof v !== 'object' || v === null) return;
-    if (typeof v.note_id === 'string') found.push(v);
-    Object.values(v).forEach(walk);
-  };
-  walk(JSON.parse(inbox));
-  return found;
-};
-/** The first answer that is one, asked for up to 30 s. */
-const until = async (ask) => {
-  for (let left = 60; ; left--) {
-    const answer = await ask();
-    if (answer !== undefined) return answer;
-    if (left === 0) throw new Error('no answer in 30 s');
-    await new Promise((f) => setTimeout(f, 500));
-  }
-};
-const see = (tab, words) => tab.getByText(words, { exact: false }).first().waitFor({ timeout: 30_000 });
-
-/** A control the app drew on its board. */
-const region = (tab, name) => tab.getByTestId('app-region-overlay').getByRole('button', { name, exact: true });
+import { CODE, SIZES, camera, link, notes, said, see, until } from './steps.mjs';
 
 export async function story({ open, machine, codingAgent, shots }) {
   const { tab, lose } = await open(SIZES[0][1]);
-  /** One state at every size, in light and dark. */
-  const shot = async (name) => {
-    for (const [size, { viewport }] of SIZES) for (const theme of ['light', 'dark']) {
-      await tab.setViewportSize(viewport);
-      await tab.evaluate((t) => window.__page.look(t), theme);
-      await tab.evaluate(() => Promise.all([document.fonts.ready, ...document.getAnimations().map((a) => a.finished.catch(() => undefined))]));
-      await tab.screenshot({ path: join(shots, `${name}-${size}-${theme}.png`) });
-    }
-    await tab.setViewportSize(SIZES[0][1].viewport);
-  };
+  const shot = camera(tab, shots);
   await see(tab, 'See your machines talk');
   await see(tab, 'Whoever controls this computer account can read them');
   await shot('1-first-visit');
   said('the app opens on what signing in does');
 
   const project = JSON.parse(await machine('spark', 'project', 'create', 'Acme')).project;
-  const { code } = JSON.parse(await machine('spark', 'link-code', '--project', project));
-  await tab.getByRole('button', { name: 'Project board' }).click();
-  await region(tab, 'Link').waitFor();
-  await tab.getByTestId('app-zone-canvas').focus();
-  await tab.keyboard.type(code, { delay: 60 });
-  await tab.keyboard.press('Enter');
-  await region(tab, 'Link').waitFor({ state: 'detached' });
-  await region(tab, 'Your machines').focus();
-  await tab.keyboard.press('Enter');
+  await link(tab, machine, project);
   said('a link code joins the page to a project');
 
   await tab.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -150,7 +102,7 @@ export async function story({ open, machine, codingAgent, shots }) {
   await shot('7-sign-out');
   await tab.getByRole('button', { name: 'Sign out', exact: true }).click();
   await see(tab, 'This app is signed out');
-  assert.deepEqual(await tab.evaluate(() => [...window.__page.agent.kept.keys()].filter((k) => k !== 'talk/issuer')), []);
+  assert.deepEqual(await tab.evaluate(() => [...window.__page.agent.kept.keys()]), []);
   await shot('8-signed-out');
   said('signed out, nothing of it is left on this computer');
 }
