@@ -39,6 +39,14 @@ not_found_handling = "none"
 [limits]
 cpu_ms = 30000
 
+# `POST /sign-in/complete` (crates/sw-worker/src/relay.rs): completions per address per minute, at
+# each Cloudflare location. The issuer burns a code after five wrong tries; this bounds what one
+# address can make this host ask it.
+[[ratelimits]]
+name = "SIGN_IN_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 [[durable_objects.bindings]]
 name = "SERVER"
 class_name = "ServerDo"

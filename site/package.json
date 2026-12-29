@@ -6,7 +6,7 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "npm run build:wasm && npm run typecheck && vite build",
+    "build": "npm run build:wasm && npm run typecheck && vite build && node scripts/prerender.mjs",
     "dev": "vite",
     "test:e2e": "playwright test",
     "brand": "node scripts/brand.mjs",

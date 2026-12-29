@@ -1,11 +1,14 @@
 // The <head> identity tags, derived from brand/brand.json (SSOT with the manifest and icons
-// that scripts/brand.mjs writes). Pure; vite.config.ts injects the result into index.html.
+// that scripts/brand.mjs writes). Pure; vite.config.ts injects the result into both pages.
 // Attributes only: nothing inline, so the Worker's CSP holds.
+
+/** @param {{ name: string, tagline: string }} brand */
+export const siteTitle = (brand) => `${brand.name} — ${brand.tagline}`;
 
 /** @param {{ origin: string, name: string, tagline: string, description: string, ogImageAlt: string, colors: Record<string, string> }} brand */
 export function headTags(brand) {
   const url = `${brand.origin}/`;
-  const title = `${brand.name} — ${brand.tagline}`;
+  const title = siteTitle(brand);
   const image = `${brand.origin}/og-image.png`;
   const meta = (attrs) => ({ tag: 'meta', attrs });
   const link = (attrs) => ({ tag: 'link', attrs });

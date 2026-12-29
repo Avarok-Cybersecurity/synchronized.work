@@ -5,7 +5,7 @@ import { ihdr } from '../scripts/brand/png.mjs';
 // of the manifest and its install criteria (over CDP), the service worker controlling the page,
 // the offline fallback, and the paths the service worker must never answer.
 
-/** Loads the landing and waits until the service worker controls it (it claims its clients). */
+/** Loads the home page and waits until the service worker controls it (it claims its clients). */
 async function controlled(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 15_000 });
@@ -64,6 +64,7 @@ test('offline, a navigation gets the offline page from the cache', async ({ page
 
 test('/healthz, /citadel, /auth/* and /.well-known/* never come from the service worker', async ({ page, context }) => {
   await controlled(page);
+  await page.goto('/sign-in');
   const [health] = await Promise.all([
     page.waitForResponse((r) => new URL(r.url()).pathname === '/healthz'),
     page.reload(),

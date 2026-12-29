@@ -407,7 +407,7 @@ The site (Node 22; `wasm-bindgen` at the version Cargo.lock pins):
 
 ```sh
 npm ci --prefix site
-SITE_BUILD_SHA=$(git rev-parse HEAD) npm run build --prefix site  # wasm core, typecheck, vite -> site/dist
+SITE_BUILD_SHA=$(git rev-parse HEAD) npm run build --prefix site  # wasm core, typecheck, vite, home page -> site/dist
 cargo run -p xtask -- site-size site/dist
 npm run test:e2e --prefix site                         # Playwright against `wrangler dev`
 npm run brand --prefix site                            # regenerate the icons, og-image, manifest
@@ -417,7 +417,10 @@ npm run brand:check --prefix site                      # CI: the derived files m
 The site's identity has two sources: `site/public/logo.svg` (the mark) and
 `site/brand/brand.json` (name, tagline, description, colours). `site/scripts/brand.mjs` derives
 every icon, `favicon.ico`, `og-image.png` and `site.webmanifest` from them, and
-`site/vite/head.mjs` derives the `<head>` tags; never edit a derived file by hand. The build
+`site/vite/head.mjs` derives the `<head>` tags; never edit a derived file by hand. `site/index.html` is the
+home page: `site/scripts/prerender.mjs` renders it at build time, so it is whole without JavaScript.
+`site/app.html` is the empty shell the Worker serves for every other page. What the home page says
+is in `site/src/home/content.ts`; this file has to back it. The build
 needs `SITE_BUILD_SHA`, which versions the service worker's cache.
 
 ## Developer scratchpad and async wake-ups

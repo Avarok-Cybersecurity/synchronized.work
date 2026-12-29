@@ -16,7 +16,8 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'off' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } },
-    { name: 'phone', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // look.spec.ts sets its own widths, so it runs once.
+    { name: 'phone', testIgnore: 'look.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
   webServer: {
     command: `npx wrangler dev --ip 127.0.0.1 --port ${PORT} --log-level warn --show-interactive-dev-session=false`,

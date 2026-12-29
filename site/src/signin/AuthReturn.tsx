@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { Link } from './Chrome';
-import { DEMO_PATH } from './router';
-import { forgetPendingSignIn } from './signin';
+import { Link } from '../Chrome';
+import { DEMO_PATH } from '../router';
+import { forgetPendingSignIn } from './start';
 
 // The Worker answers the issuer's POST with a redirect here and drops the one-time code
 // unread (crates/sw-worker/src/routes.rs). Finishing needs this browser's Controller key and
@@ -21,7 +21,7 @@ export function AuthReturn() {
         <Link to="/" className="btn btn-primary">
           Back to the start
         </Link>
-        <Link to={DEMO_PATH} className="btn btn-ghost">
+        <Link to={DEMO_PATH} className="btn">
           Explore the demo
         </Link>
       </p>

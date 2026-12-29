@@ -1,18 +1,19 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/base.css';
-import './styles/landing.css';
+import './styles/home.css';
 import { App } from './App';
-import { applyStoredTheme } from './theme';
 import { registerServiceWorker } from './pwa';
 
-applyStoredTheme();
 const root = document.getElementById('root');
-if (!root) throw new Error('index.html has no #root');
-createRoot(root).render(
+if (!root) throw new Error('the page has no #root');
+const app = (
   <StrictMode>
-    <App />
-  </StrictMode>,
+    <App path={location.pathname} />
+  </StrictMode>
 );
+// index.html holds the rendered home page (scripts/prerender.mjs); app.html holds nothing.
+if (root.firstElementChild) hydrateRoot(root, app);
+else createRoot(root).render(app);
 registerServiceWorker();

@@ -5,8 +5,8 @@
 //! that names a file (`/og-image.png`, `/favicon.ico`) gets the binding's 404. Answering those
 //! with the shell (200 text/html) is what broke link previews and icons silently.
 
-/// Where the app shell is served from.
-pub const SHELL_PATH: &str = "/";
+/// Where the app shell is served from (site/app.html). `/` is the home page, rendered whole.
+pub const SHELL_PATH: &str = "/app";
 /// The service worker script (site/vite/service-worker.mjs emits it at the site's root).
 pub const SERVICE_WORKER_PATH: &str = "/sw.js";
 
@@ -70,7 +70,13 @@ mod tests {
 
     #[test]
     fn an_app_route_gets_the_shell() {
-        for path in ["/", "/p/demo", "/auth/return", "/p/demo/", "/no-such-page"] {
+        for path in [
+            "/p/demo",
+            "/sign-in",
+            "/auth/return",
+            "/p/demo/",
+            "/no-such-page",
+        ] {
             assert_eq!(on_miss(path), Miss::Shell, "{path}");
         }
     }
