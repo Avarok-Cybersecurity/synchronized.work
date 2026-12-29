@@ -8,9 +8,8 @@ use citadel_app_sdk_types::{
     AppEvent, Bytes, KeyEvent, Modifiers, PointerEvent, PointerKind, PointerType, Refused,
 };
 use sw_app::map::{StreamStep, frame_input, http_request_of, input_of, read_step, reason_of};
-use sw_app::map::{issuer_request_of, status_of};
+use sw_app::map::{complete_request_of, status_of};
 use sw_app_core::fallback::{HttpGet, PlanError};
-use sw_app_core::talk::Call;
 use sw_app_core::transport::{self, NO_IDENTITY, Transport};
 use sw_app_core::{Granted, HostSessionStatus, Input, Size};
 
@@ -218,14 +217,10 @@ fn the_stream_is_read_to_its_end_and_refused_past_the_bound() {
 }
 
 #[test]
-fn the_sign_in_server_is_asked_who_it_is_and_then_sent_the_code() {
-    let who = issuer_request_of(Call::WellKnown);
-    assert_eq!(who.method, HttpMethod::Get);
-    assert_eq!(who.url, "https://work.avarok.net/.well-known/citadel");
-    assert!(who.headers.is_empty() && who.body.0.is_empty());
-    let complete = issuer_request_of(Call::Complete(b"{}".to_vec()));
+fn a_code_is_sent_through_the_apps_own_service() {
+    let complete = complete_request_of(b"{}".to_vec());
     assert_eq!(complete.method, HttpMethod::Post);
-    assert_eq!(complete.url, "https://work.avarok.net/sign-in/complete");
+    assert_eq!(complete.url, "https://synchronized.work/sign-in/complete");
     let json = ("content-type".to_owned(), "application/json".to_owned());
     assert_eq!(complete.headers.into_iter().collect::<Vec<_>>(), [json]);
     assert_eq!(complete.body.0, b"{}");

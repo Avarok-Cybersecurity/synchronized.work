@@ -14,7 +14,7 @@ use crate::talk;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Input {
-    /// The `storage.user` value under `link::storage_key(node_id)` (`None`: absent).
+    /// The `storage.user` value under `link::storage_key(ctx)` (`None`: absent).
     LinkLoaded {
         record: Option<Vec<u8>>,
     },

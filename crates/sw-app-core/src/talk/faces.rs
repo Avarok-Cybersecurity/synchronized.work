@@ -82,6 +82,7 @@ pub fn sign_in(why: &Without, error: Option<&str>) -> ConversationCard {
             &[
                 "This app becomes one of your devices on synchronized.work, so your machines can send it copies of their notes.",
                 KEYS_LINE,
+                "Where you add it more than once, for a page and for yourself, each is a device of its own with its own notes.",
             ],
             vec![act(action::SIGN_IN, "Sign in"), board],
         ),
@@ -120,7 +121,7 @@ pub fn code(l: &Linking) -> ConversationCard {
         max_chars: CODE_CHARS,
     });
     c.error = l.error.as_deref().map(line);
-    c.busy = l.busy();
+    c.busy = l.busy;
     c
 }
 

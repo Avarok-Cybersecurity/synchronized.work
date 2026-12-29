@@ -17,6 +17,8 @@ sw-view.workspace = true
 sw-search.workspace = true
 citadel-app-data.workspace = true
 citadel-app-sdk-types.workspace = true
+citadel-identity.workspace = true
+data-encoding.workspace = true
 
 # The guest SDK refuses to compile for any other target (its imports exist only in a module).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -24,6 +26,7 @@ citadel-app-sdk.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+toml.workspace = true
 futures = { workspace = true, features = ["executor"] }
 
 [lints]

@@ -6,7 +6,6 @@
 mod support;
 
 use support::*;
-use sw_app_core::link::storage_key;
 use sw_app_core::*;
 use sw_protocol::payload::{Payload, Subscribe};
 
@@ -29,7 +28,7 @@ fn the_first_run_reads_the_link_opens_the_session_and_asks_for_a_code() {
     let mut app = app(granted(true, true), CanvasAbi::Cw5);
     let start = app.start();
     assert!(start.contains(&Effect::ReadUserStorage {
-        key: storage_key(NODE)
+        key: format!("sw-link/{NODE}")
     }));
     assert!(start.contains(&Effect::SessionOpen {
         server: "synchronized.work".into()
@@ -65,7 +64,7 @@ fn a_redeemed_code_is_saved_and_subscribes_the_bound_project() {
         body: receipt(pending, true, "p1", None),
     });
     assert!(out.contains(&Effect::WriteUserStorage {
-        key: storage_key(NODE),
+        key: format!("sw-link/{NODE}"),
         value: linked_to("p1")
     }));
     assert_eq!(subscribed(&out), Some(("p1".into(), 0)));

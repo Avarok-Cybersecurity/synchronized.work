@@ -175,8 +175,7 @@ fn a_machine_signing_the_app_out_deletes_its_keys_and_says_who_did() {
     assert_eq!(w.card().heading, "This app was signed out");
     assert_eq!(w.card().lines[0], format!("{} signed it out.", w.name(M1)));
     assert!(w.rows.is_empty());
-    let left: Vec<&String> = w.kept.keys().collect();
-    assert_eq!(left, ["talk/issuer"]);
+    assert!(w.kept.is_empty(), "nothing is left");
 }
 
 #[test]

@@ -32,7 +32,7 @@ impl<M: HostText> App<M> {
             return Ok(screens::ops(screen, &actions, theme, size, &self.text));
         }
         if let Some(panel) = &self.panel {
-            return Ok(panel.ops(&self.notes, theme, size, &self.text));
+            return Ok(panel.ops(&self.notes, self.ctx.is_personal(), theme, size, &self.text));
         }
         let footer = composer::footer(self.composer, theme, size, &self.text);
         let actions = toolbar::live_actions(&self.notes, self.has_talk());

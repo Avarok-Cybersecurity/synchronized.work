@@ -15,7 +15,7 @@ use sw_search::TaskSearch;
 use crate::folder::NotesFolder;
 use crate::map::{self, reason_of};
 use crate::talk::HostSystem;
-use crate::{config, context};
+use crate::{config, context, sign_in};
 
 /// `canvas.MeasureText`, the core's [`HostText`] (the core caches and estimates).
 #[derive(Debug, Clone, Copy)]
@@ -158,10 +158,11 @@ impl App for SwApp {
             ));
             return Err(InitFailure::DECLINED);
         }
-        let mut core = Core::new(context::ctx_of(&ctx), config::app_config(), HostMeasure);
+        let place = context::ctx_of(&ctx);
+        let sign_in = sign_in::sign_in_config(place.is_personal()).ok_or(InitFailure::DECLINED)?;
+        let mut core = Core::new(place, config::app_config(), HostMeasure);
         if context::may_talk(&ctx) {
-            let talk = Talk::new(config::sign_in_config());
-            core = core.with_talk(talk, Box::new(HostSystem));
+            core = core.with_talk(Talk::new(sign_in), Box::new(HostSystem));
         }
         Ok(SwApp {
             core,

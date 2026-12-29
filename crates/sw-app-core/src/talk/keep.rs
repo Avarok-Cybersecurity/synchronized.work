@@ -1,7 +1,6 @@
 //! What this app keeps on the member's computer, and forgetting all of it.
 
 use ciborium::value::Value;
-use sw_device::pin::IssuerPin;
 use sw_protocol::cbor;
 
 use super::boards::Boards;
@@ -13,9 +12,6 @@ use super::ports::System;
 use super::wire::List;
 use super::{Out, Phase, Talk, online};
 
-/// The issuer's pinned key: no secret, and kept when this app signs out, as the next sign-in is
-/// held against it too.
-pub const ISSUER: &str = "talk/issuer";
 /// The keys and the sign-in.
 pub const DEVICE: &str = "talk/device";
 /// The notes and the Devices they name.
@@ -45,7 +41,7 @@ impl Save {
 const BAD_NOTES: &str = "the notes kept here cannot be read";
 
 impl Talk {
-    /// The issuer first, then the keys, then the notes: each read asks for the next.
+    /// The keys, then the notes: each read asks for the next.
     pub(super) fn kept(
         &mut self,
         key: &'static str,
@@ -74,11 +70,6 @@ impl Talk {
         value: Option<&[u8]>,
     ) -> Result<Option<&'static str>, String> {
         match (key, value) {
-            (ISSUER, value) => {
-                let pin = value.map(IssuerPin::from_bytes).transpose();
-                self.pin = pin.map_err(|why| format!("the sign-in server's key {why}"))?;
-                Ok(Some(DEVICE))
-            }
             (DEVICE, None) => {
                 self.phase = Phase::Without(Without::NeverSignedIn, None);
                 Ok(None)
@@ -108,16 +99,10 @@ impl Talk {
 
     pub(super) fn reread(&mut self) {
         self.phase = Phase::Reading;
-        self.out.push(Out::Read(ISSUER));
+        self.out.push(Out::Read(DEVICE));
     }
 
     pub(super) fn signed_in(&mut self, held: Box<Held>, system: &mut dyn System) {
-        let pin = self.pin.as_ref().map(IssuerPin::to_bytes).transpose();
-        match pin {
-            Ok(Some(pin)) => self.out.push(Out::Write(ISSUER, pin)),
-            Ok(None) => {}
-            Err(e) => self.out.push(Out::Log(format!("the issuer's key: {e:?}"))),
-        }
         self.phase = Phase::Signed {
             held,
             leaving: false,

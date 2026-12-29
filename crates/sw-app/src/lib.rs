@@ -12,6 +12,7 @@ pub mod config;
 pub mod context;
 pub mod map;
 pub mod notes;
+pub mod sign_in;
 pub mod theme;
 
 #[cfg(target_arch = "wasm32")]

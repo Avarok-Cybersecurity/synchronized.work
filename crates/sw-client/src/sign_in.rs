@@ -1,6 +1,6 @@
 //! The start of "Sign in with Citadel" (frozen contract `sign-in-with-citadel.md` §1, §5): the
 //! link to the issuer's page. It carries exactly `client`, `challenge`, `state` and `return`;
-//! `challenge = SHA3-256(verifier)` and the verifier never leaves the client.
+//! the challenge is made from a verifier which never leaves the client.
 
 use data_encoding::BASE64URL_NOPAD;
 use sw_crypto::sha3_256;
@@ -23,11 +23,20 @@ pub enum SignInError {
 /// `state` length bounds (contract §1 step 1).
 pub const STATE_LEN: core::ops::RangeInclusive<usize> = 16..=32;
 
-/// The issuer link for one attempt. `verifier` is 32 fresh random bytes the caller keeps
+/// The issuer link for one attempt with `challenge = SHA3-256(verifier)`. `verifier` is 32 fresh random bytes the caller keeps
 /// (memory or `sessionStorage`) until it completes the sign-in.
 pub fn sign_in_link(
     who: &SignInClient<'_>,
     verifier: &[u8; 32],
+    state: &[u8],
+) -> Result<String, SignInError> {
+    challenge_link(who, &sha3_256(verifier), state)
+}
+
+/// The issuer link for one attempt with this challenge.
+pub fn challenge_link(
+    who: &SignInClient<'_>,
+    challenge: &[u8; 32],
     state: &[u8],
 ) -> Result<String, SignInError> {
     if !STATE_LEN.contains(&state.len()) {
@@ -37,7 +46,7 @@ pub fn sign_in_link(
         "https://{}/sign-in?client={}&challenge={}&state={}&return={}",
         who.issuer,
         who.client,
-        BASE64URL_NOPAD.encode(&sha3_256(verifier)),
+        BASE64URL_NOPAD.encode(challenge),
         BASE64URL_NOPAD.encode(state),
         percent_encode(who.return_url),
     ))

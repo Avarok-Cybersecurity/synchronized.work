@@ -6,6 +6,7 @@
 mod support;
 
 use citadel_app_sdk_types::calls::conversation::{ConversationEvent, ConversationFace};
+use citadel_identity::MlDsa65Pk;
 use support::*;
 use sw_app_core::talk::{In, Now, Out, SignInConfig, System, Talk, action};
 use sw_app_core::{App, CanvasAbi, Effect, Input};
@@ -28,6 +29,8 @@ impl System for Computer {
 fn talking() -> App<FixedAdvance> {
     let config = SignInConfig {
         issuer: "work.avarok.net".into(),
+        issuer_key: MlDsa65Pk::from_bytes(&[7; 1952]).unwrap(),
+        through: "synchronized.work".into(),
         return_url: "https://work.avarok.net/sign-in/code".into(),
         device_name: "citadel-app".into(),
     };
@@ -59,7 +62,6 @@ fn did(id: &str) -> Input {
 /// Nothing kept for the conversation; connected, with this link.
 fn opened(app: &mut App<FixedAdvance>, record: Option<Vec<u8>>) -> Vec<Effect> {
     let mut all = connected(app, record);
-    all.extend(app.handle(nothing("talk/issuer")));
     all.extend(app.handle(nothing("talk/device")));
     all
 }
@@ -104,7 +106,6 @@ fn a_linked_project_opens_on_its_board_and_the_conversation_is_one_button_away()
 fn a_board_that_cannot_read_its_link_does_not_keep_the_conversation_away() {
     let mut app = talking();
     app.start();
-    app.handle(nothing("talk/issuer"));
     app.handle(nothing("talk/device"));
     let effects = app.handle(Input::StorageFailed {
         reason: "offline".into(),
@@ -125,7 +126,6 @@ fn an_app_without_the_capabilities_is_as_it_was() {
 fn a_closed_session_is_said_in_a_whole_sentence() {
     let mut app = talking();
     connected(&mut app, None);
-    app.handle(nothing("talk/issuer"));
     app.handle(nothing("talk/device"));
     let effects = app.handle(Input::SessionState {
         status: sw_app_core::HostSessionStatus::Closed {

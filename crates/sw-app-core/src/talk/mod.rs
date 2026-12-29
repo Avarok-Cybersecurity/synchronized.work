@@ -24,14 +24,13 @@ mod writing;
 
 pub use faces::action;
 pub use ports::{DRAW_BYTES, Now, System};
-pub use types::{Answered, Call, In, Out, SignInConfig};
+pub use types::{Answered, In, Out, SignInConfig};
 
 pub use tasks::aside as tasks;
 
 use std::collections::VecDeque;
 
 use citadel_app_sdk_types::calls::conversation::{ConversationAside, ConversationFace};
-use sw_device::pin::IssuerPin;
 use sw_protocol::signed::SwMessage;
 
 use boards::Boards;
@@ -61,7 +60,6 @@ pub struct Talk {
     config: SignInConfig,
     phase: Phase,
     now: Now,
-    pin: Option<IssuerPin>,
     devices: Devices,
     notes: Notes,
     boards: Boards,
@@ -86,7 +84,6 @@ impl Talk {
             config,
             phase: Phase::Reading,
             now: Now { ms: 0 },
-            pin: None,
             devices: Devices::default(),
             notes: Notes::default(),
             boards: Boards::default(),
@@ -105,7 +102,7 @@ impl Talk {
     /// The first reads.
     pub fn start(&mut self) -> Vec<Out> {
         self.phase = Phase::Reading;
-        self.out.push(Out::Read(keep::ISSUER));
+        self.out.push(Out::Read(keep::DEVICE));
         self.finish()
     }
 

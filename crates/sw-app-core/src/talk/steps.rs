@@ -3,7 +3,7 @@
 use citadel_app_sdk_types::calls::conversation::ConversationEvent;
 
 use super::faces::Without;
-use super::linking::{Linking, Outcome};
+use super::linking::{self, Linking, Outcome};
 use super::ports::System;
 use super::{In, Out, Phase, Talk, action, keep};
 
@@ -67,21 +67,16 @@ impl Talk {
                     .push(Out::Log(format!("{key} is not kept: {reason}")));
             }
             In::NotForgotten { reason } => self.phase = Phase::Undeleted(reason),
-            In::WellKnown(answer) => {
-                let Phase::Linking(l) = &mut self.phase else {
-                    return;
-                };
-                let outcome = l.issuer(answer, &self.config, &mut self.pin);
-                self.linked(outcome, system);
-            }
             In::Completed(answer) => {
                 let phase = std::mem::replace(&mut self.phase, Phase::Reading);
                 let Phase::Linking(l) = phase else {
                     self.phase = phase;
                     return;
                 };
-                let (outcome, back) =
-                    l.completed(answer, &self.config, self.pin.as_ref(), self.now);
+                if let Some(why) = linking::log_line(&answer) {
+                    self.out.push(Out::Log(why));
+                }
+                let (outcome, back) = l.completed(answer, &self.config, self.now);
                 if let Some(l) = back {
                     self.phase = Phase::Linking(l);
                 }
@@ -103,7 +98,7 @@ impl Talk {
             (action::RETRY, Phase::Signed { .. }) => self.out.push(Out::Reconnect),
             (action::SIGN_IN, Phase::Without(..) | Phase::Linking(_)) => self.link(None, system),
             (action::ENTER, Phase::Linking(l)) => {
-                let outcome = l.enter(&text.unwrap_or_default(), &self.config);
+                let outcome = l.enter(&text.unwrap_or_default());
                 self.linked(outcome, system);
             }
             (action::SIGN_OUT, Phase::Signed { leaving, .. }) => *leaving = true,
@@ -128,7 +123,7 @@ impl Talk {
 
     fn linked(&mut self, outcome: Outcome, system: &mut dyn System) {
         match outcome {
-            Outcome::Ask(call) => self.out.push(Out::Call(call)),
+            Outcome::Ask(json) => self.out.push(Out::Complete(json)),
             Outcome::Said => {}
             Outcome::Again(why) => self.link(Some(why), system),
             Outcome::SignedIn(held) => self.signed_in(held, system),

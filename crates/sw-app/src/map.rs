@@ -7,10 +7,10 @@ use citadel_app_sdk_types::calls::{
 };
 use citadel_app_sdk_types::{AppEvent, Bytes, PointerKind, Refused};
 use sw_app_core::fallback::{self, HttpGet, PlanError};
-use sw_app_core::talk::{Call, In};
+use sw_app_core::talk::In;
 use sw_app_core::{DrawCommand, HostSessionStatus, Input, RegionRole, Size};
 
-use crate::config::ISSUER;
+use crate::config::POLL_HOST;
 
 pub fn region_role_of(role: RegionRole) -> SdkRole {
     match role {
@@ -207,21 +207,14 @@ pub fn http_request_of(get: HttpGet) -> Result<HttpRequest, PlanError> {
     })
 }
 
-/// The conversation's request to the sign-in server.
-pub fn issuer_request_of(call: Call) -> HttpRequest {
-    let (method, path, body) = match call {
-        Call::WellKnown => (HttpMethod::Get, "/.well-known/citadel", Vec::new()),
-        Call::Complete(json) => (HttpMethod::Post, "/sign-in/complete", json),
-    };
-    let json = ("content-type".to_owned(), "application/json".to_owned());
+/// The conversation's code, for the issuer.
+pub fn complete_request_of(json: Vec<u8>) -> HttpRequest {
+    let kind = ("content-type".to_owned(), "application/json".to_owned());
     HttpRequest {
-        headers: (method == HttpMethod::Post)
-            .then_some(json)
-            .into_iter()
-            .collect(),
-        method,
-        url: format!("https://{ISSUER}{path}"),
-        body: Bytes(body),
+        method: HttpMethod::Post,
+        url: format!("https://{POLL_HOST}/sign-in/complete"),
+        headers: [kind].into_iter().collect(),
+        body: Bytes(json),
     }
 }
 

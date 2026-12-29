@@ -1,11 +1,11 @@
 //! The conversation's calls: the member's computer (time, randomness, `storage.local`), the
-//! issuer over `net.host`, and the page (`ui.conversation`). What each answer means is the
+//! issuer through this app's service over `net.host`, and the page (`ui.conversation`). What each answer means is the
 //! core's.
 
 use citadel_app_sdk::types::calls::conversation::ConversationFace;
 use citadel_app_sdk::{Refused, conversation, log, net, storage, system};
 use sw_app_core::Input;
-use sw_app_core::talk::{Call, In, Now, Out, System};
+use sw_app_core::talk::{In, Now, Out, System};
 
 use crate::app::{SwApp, warn};
 use crate::map::{self, reason_of};
@@ -53,7 +53,7 @@ impl SwApp {
                     app.feed(Input::Talk(In::NotForgotten { reason }));
                 }
             }),
-            Out::Call(call) => issuer(call),
+            Out::Complete(json) => complete(json),
             Out::Show(face) => show(*face),
             Out::Rows { put, gone } => conversation::rows(put, gone).then(told("rows")),
             Out::Answer { send, refused } => {
@@ -73,13 +73,9 @@ fn show(face: ConversationFace) {
     conversation::show(face).then(told("conversation"));
 }
 
-fn issuer(call: Call) {
-    let wrap = match call {
-        Call::WellKnown => In::WellKnown,
-        Call::Complete(_) => In::Completed,
-    };
-    net::host_fetch(map::issuer_request_of(call)).then(move |app: &mut SwApp, r| {
+fn complete(json: Vec<u8>) {
+    net::host_fetch(map::complete_request_of(json)).then(|app: &mut SwApp, r| {
         let answer = r.map(|r| (r.status, r.body.0)).map_err(|e| reason_of(&e));
-        app.feed(Input::Talk(wrap(answer)));
+        app.feed(Input::Talk(In::Completed(answer)));
     });
 }

@@ -3,6 +3,8 @@
 #![allow(dead_code)]
 
 mod issuer;
+pub use issuer::config;
+use issuer::issuer_key;
 pub mod written;
 pub use written::hex;
 
@@ -11,9 +13,9 @@ use std::collections::BTreeMap;
 use citadel_app_sdk_types::calls::conversation::{
     ConversationCard, ConversationEvent, ConversationFace, ConversationRow, ConversationView,
 };
-use citadel_identity::{MlDsa65Pk, ServerKey, SignInAssertion, WellKnownCitadel, canonical_domain};
+use citadel_identity::{MlDsa65Pk, ServerKey, SignInAssertion};
 use data_encoding::BASE64URL_NOPAD;
-use sw_app_core::talk::{Call, In, Now, Out, SignInConfig, System, Talk, action};
+use sw_app_core::talk::{In, Now, Out, SignInConfig, System, Talk, action};
 use sw_model::space::own_space;
 use sw_protocol::agent::{AgentAt, AgentName, Named};
 use sw_protocol::gate::SignedInFor;
@@ -65,20 +67,14 @@ pub struct TalkWorld {
     pub deaf: bool,
     /// What the issuer answers a code with, where that is not an assertion.
     pub refuse_code: Option<(u16, &'static str)>,
+    /// What the host between the app and the issuer does to a request.
+    pub on_the_way: Option<fn(&mut serde_json::Value)>,
+    /// What it answers with, whatever the issuer said.
+    pub instead: Option<Vec<u8>>,
+    /// The issuer's last answer.
+    pub answered: Vec<u8>,
     pub issuer: ServerKey,
     pub own: String,
-}
-
-fn issuer_key() -> ServerKey {
-    ServerKey::from_seed(&sw_testkit::pad::ISSUER_SEED)
-}
-
-pub fn config() -> SignInConfig {
-    SignInConfig {
-        issuer: ISSUER.into(),
-        return_url: "https://work.avarok.net/sign-in/code".into(),
-        device_name: "citadel-app".into(),
-    }
 }
 
 impl TalkWorld {
@@ -102,6 +98,9 @@ impl TalkWorld {
             answers: Vec::new(),
             deaf: false,
             refuse_code: None,
+            on_the_way: None,
+            instead: None,
+            answered: Vec::new(),
             issuer: issuer_key(),
             own,
         }
@@ -177,7 +176,7 @@ impl TalkWorld {
 
     fn perform(&mut self, outs: Vec<Out>) {
         // What is answered comes last, as an answer never overtakes what was said with the question.
-        let asks = |o: &Out| matches!(o, Out::Read(_) | Out::Call(_) | Out::Send(_));
+        let asks = |o: &Out| matches!(o, Out::Read(_) | Out::Complete(_) | Out::Send(_));
         let (asked, said): (Vec<Out>, Vec<Out>) = outs.into_iter().partition(asks);
         for out in said.into_iter().chain(asked) {
             match out {
@@ -191,11 +190,7 @@ impl TalkWorld {
                 Out::Forget(key) => {
                     self.kept.remove(key);
                 }
-                Out::Call(Call::WellKnown) => {
-                    let doc = self.well_known();
-                    self.feed(In::WellKnown(Ok((200, doc))));
-                }
-                Out::Call(Call::Complete(json)) => {
+                Out::Complete(json) => {
                     let answer = self.complete(&json);
                     self.feed(In::Completed(Ok(answer)));
                 }

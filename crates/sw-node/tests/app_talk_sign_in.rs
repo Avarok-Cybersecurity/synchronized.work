@@ -7,7 +7,7 @@ mod pad_support;
 mod support;
 mod talk_world;
 
-use sw_app_core::talk::{In, action};
+use sw_app_core::talk::action;
 use sw_protocol::gate::SignedInFor;
 use talk_world::*;
 
@@ -97,43 +97,6 @@ fn a_code_that_does_not_work_says_why_and_a_spent_one_brings_a_new_address() {
 }
 
 #[test]
-fn a_sign_in_server_with_another_key_than_before_is_sent_nothing() {
-    let mut w = TalkWorld::signed_in();
-    w.act(action::SIGN_OUT, None);
-    w.act(action::SIGN_OUT_NOW, None);
-    w.issuer = citadel_identity::ServerKey::from_seed(&[0x77; 32]);
-    w.act(action::SIGN_IN, None);
-    w.act(action::ENTER, Some(CODE));
-    let error = w.card().error.clone().unwrap();
-    assert!(error.contains("did not prove who it is"), "{error}");
-    assert_eq!(w.talk.is_signed_in(), Some(false));
-}
-
-#[test]
-fn an_unreachable_sign_in_server_is_said_and_the_code_can_be_tried_again() {
-    let mut w = TalkWorld::new();
-    w.start();
-    w.act(action::SIGN_IN, None);
-    let mut l = w.talk;
-    let ask = l.handle(
-        In::Did(
-            citadel_app_sdk_types::calls::conversation::ConversationEvent::Action {
-                id: action::ENTER.into(),
-                text: Some(CODE.into()),
-            },
-        ),
-        &mut w.computer,
-    );
-    assert!(format!("{ask:?}").contains("WellKnown"));
-    let said = l.handle(In::WellKnown(Err("offline".into())), &mut w.computer);
-    assert!(
-        format!("{said:?}")
-            .contains("No answer from work.avarok.net (offline). Try the code again."),
-        "{said:?}"
-    );
-}
-
-#[test]
 fn opened_again_the_app_is_still_signed_in_and_enrols_no_second_time() {
     let mut w = TalkWorld::signed_in();
     w.reopen();
@@ -178,7 +141,7 @@ fn signing_out_is_confirmed_and_deletes_the_keys_and_the_notes() {
     let note = w.note(M1, &[M2], (Some("claude"), "build is green"), None);
     w.send(M1, &note);
     w.tick(2_000);
-    assert_eq!((w.rows.len(), w.kept.len()), (1, 3));
+    assert_eq!((w.rows.len(), w.kept.len()), (1, 2));
     w.act(action::SIGN_OUT, None);
     assert!(w.card().lines[0].contains("the 1 note"), "{:?}", w.card());
     assert!(w.card().lines[1].contains("sw-mcp device sign-out citadel-app"));
@@ -188,8 +151,7 @@ fn signing_out_is_confirmed_and_deletes_the_keys_and_the_notes() {
     w.act(action::SIGN_OUT_NOW, None);
     assert_eq!(w.card().heading, "This app is signed out");
     assert!(w.rows.is_empty());
-    let left: Vec<&String> = w.kept.keys().collect();
-    assert_eq!(left, ["talk/issuer"], "the server's public key only");
+    assert!(w.kept.is_empty(), "nothing is left");
     w.reopen();
     assert_eq!(w.card().heading, "See your machines talk");
 }

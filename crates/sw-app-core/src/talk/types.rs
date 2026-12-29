@@ -3,6 +3,7 @@
 use citadel_app_sdk_types::calls::conversation::{
     ConversationAside, ConversationEvent, ConversationFace, ConversationRow,
 };
+use citadel_identity::MlDsa65Pk;
 use sw_model::Cid;
 use sw_protocol::signed::SwMessage;
 
@@ -10,21 +11,16 @@ use sw_protocol::signed::SwMessage;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignInConfig {
     pub issuer: String,
+    /// The key the issuer signs with.
+    pub issuer_key: MlDsa65Pk,
+    /// The host that takes a code to the issuer.
+    pub through: String,
     pub return_url: String,
     /// What the person's other Devices call this app.
     pub device_name: String,
 }
 
-/// A request to the issuer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Call {
-    /// `GET /.well-known/citadel`
-    WellKnown,
-    /// `POST /sign-in/complete` with this JSON.
-    Complete(Vec<u8>),
-}
-
-/// The issuer's answer: its status and body, or why there is none.
+/// The answer to a code: its status and body, or why there is none.
 pub type Answered = Result<(u16, Vec<u8>), String>;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,7 +51,6 @@ pub enum In {
     Tasks(ConversationAside),
     /// Something [`Talk::takes`].
     Message(SwMessage),
-    WellKnown(Answered),
     Completed(Answered),
     Did(ConversationEvent),
     /// This many milliseconds passed (while [`Talk::wants_frames`]).
@@ -67,7 +62,8 @@ pub enum Out {
     Read(&'static str),
     Write(&'static str, Vec<u8>),
     Forget(&'static str),
-    Call(Call),
+    /// `POST /sign-in/complete` with this JSON.
+    Complete(Vec<u8>),
     Send(Vec<u8>),
     Show(Box<ConversationFace>),
     Rows {

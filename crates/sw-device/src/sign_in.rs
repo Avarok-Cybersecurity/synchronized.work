@@ -11,9 +11,14 @@ use zeroize::Zeroizing;
 
 use crate::{CodeError, normalize_code};
 
+/// Before the verifier and the device in a version 2 challenge (contract §1b).
+const CHALLENGE_V2: &[u8] = b"citadel-sign-in-challenge-v2\0";
+
 /// A sign-in in progress. The verifier lives only here, in memory.
 pub struct PendingSignIn {
     what: SignedInFor,
+    /// Of its `CompleteRequest`.
+    v: u8,
     verifier: Zeroizing<[u8; 32]>,
     pub challenge: [u8; 32],
 }
@@ -21,12 +26,25 @@ pub struct PendingSignIn {
 impl PendingSignIn {
     /// `verifier` is 32 fresh random bytes; its hash is what the sign-in page is shown.
     pub fn new(what: SignedInFor, verifier: [u8; 32]) -> Self {
-        let challenge = sha3_256(&verifier);
         Self {
             what,
+            v: 1,
+            challenge: sha3_256(&verifier),
             verifier: Zeroizing::new(verifier),
-            challenge,
         }
+    }
+
+    /// A sign-in whose challenge names `device`: its code signs for that label and no other,
+    /// whoever carries the request to the issuer (contract §1b). `None`: the label is too long.
+    pub fn naming(what: SignedInFor, verifier: [u8; 32], device: &str) -> Option<Self> {
+        let len = u16::try_from(device.len()).ok()?.to_be_bytes();
+        let input = [CHALLENGE_V2, &verifier, &len, device.as_bytes()].concat();
+        Some(Self {
+            what,
+            v: 2,
+            challenge: sha3_256(&input),
+            verifier: Zeroizing::new(verifier),
+        })
     }
 
     /// The three words the page shows for the same challenge (contract §3).
@@ -63,7 +81,7 @@ pub fn complete_request(
     device: &str,
 ) -> Result<CompleteRequest, CodeError> {
     Ok(CompleteRequest {
-        v: 1,
+        v: pending.v,
         client: pending.what.audience(),
         code: normalize_code(code)?,
         verifier: BASE64URL_NOPAD.encode(pending.verifier.as_ref()),

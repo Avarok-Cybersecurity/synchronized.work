@@ -54,7 +54,7 @@ impl<M: HostText> App<M> {
         }
         if self.ctx.granted.storage_user {
             out.push(Effect::ReadUserStorage {
-                key: link::storage_key(&self.ctx.node_id),
+                key: link::storage_key(&self.ctx),
             });
         } else {
             // Nothing can be remembered: every open starts unlinked.
@@ -212,7 +212,7 @@ impl<M: HostText> App<M> {
         if self.ctx.granted.storage_user {
             match record.to_bytes() {
                 Ok(value) => out.push(Effect::WriteUserStorage {
-                    key: link::storage_key(&self.ctx.node_id),
+                    key: link::storage_key(&self.ctx),
                     value,
                 }),
                 Err(e) => {

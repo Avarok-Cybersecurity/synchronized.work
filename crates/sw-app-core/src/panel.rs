@@ -96,6 +96,7 @@ impl Panel {
     pub fn ops(
         &self,
         notes: &Notes,
+        personal: bool,
         theme: &AppTheme,
         size: Size,
         measure: &dyn TextMeasure,
@@ -110,7 +111,11 @@ impl Panel {
             PanelKind::Notes => (
                 copy::NOTES_TITLE,
                 copy::NOTES_FIELD_LABEL,
-                copy::NOTES_HINT,
+                if personal {
+                    copy::NOTES_HINT_PERSONAL
+                } else {
+                    copy::NOTES_HINT
+                },
                 &[NextAction::SaveNote, NextAction::ClosePanel],
             ),
         };

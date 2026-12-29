@@ -1,16 +1,16 @@
 //! Making this app one of the person's Devices: an address and three words, a one-time code, and
-//! the issuer's answer checked as every Device checks it. No password is ever typed here.
+//! the issuer's answer checked as every Device checks it. No password is ever typed here. The
+//! code goes to the issuer through this app's own service: the challenge names this app's key,
+//! so the answer is for that key or it is refused, whoever carried it.
 
-use citadel_identity::canonical_domain;
-use sw_client::sign_in::{SignInClient, sign_in_link};
+use sw_client::sign_in::{SignInClient, challenge_link};
 use sw_device::naming::device_label;
-use sw_device::pin::IssuerPin;
-use sw_device::sign_in::{PendingSignIn, accept, complete_request, refusal_reason};
+use sw_device::sign_in::{AcceptError, PendingSignIn, accept, complete_request, refusal_reason};
 use sw_protocol::gate::SignedInFor;
 
 use super::held::{Held, Keys};
 use super::ports::{Drawn, Now, System};
-use super::{Call, SignInConfig};
+use super::{Answered, SignInConfig};
 
 const WHAT: SignedInFor = SignedInFor::App;
 
@@ -18,18 +18,20 @@ const WHAT: SignedInFor = SignedInFor::App;
 #[derive(Debug)]
 pub struct Linking {
     keys: Keys,
+    device: String,
     pending: PendingSignIn,
     pub url: String,
     pub words: [&'static str; 3],
     pub error: Option<String>,
-    /// The code entered, while the issuer is asked.
-    code: Option<String>,
+    /// A code was entered, and the issuer is asked.
+    pub busy: bool,
 }
 
-/// What became of the issuer's answer.
+/// What became of a code.
 #[derive(Debug)]
 pub enum Outcome {
-    Ask(Call),
+    /// `POST /sign-in/complete` with this.
+    Ask(Vec<u8>),
     /// The person can act on what `error` says.
     Said,
     /// The address is spent: begin again, and say why.
@@ -37,11 +39,22 @@ pub enum Outcome {
     SignedIn(Box<Held>),
 }
 
+/// The words of a failure for the host's log: the person is told what to do instead.
+pub fn log_line(answer: &Answered) -> Option<String> {
+    match answer {
+        Ok((200, _)) => None,
+        Ok((status, body)) => Some(format!("sign-in: {status} {}", refusal_reason(body))),
+        Err(why) => Some(format!("sign-in: {why}")),
+    }
+}
+
 impl Linking {
     pub fn begin(config: &SignInConfig, system: &mut dyn System) -> Result<Self, String> {
         let mut drawn = Drawn::draw(system)?;
         let keys = Keys::generate(&mut drawn);
-        let pending = PendingSignIn::new(WHAT, drawn.array());
+        let device = device_label(&config.device_name, keys.sign.public_key());
+        let pending = PendingSignIn::naming(WHAT, drawn.array(), &device)
+            .ok_or("this app's name is too long to sign in with")?;
         let client = SignInClient {
             issuer: &config.issuer,
             client: WHAT.audience(),
@@ -49,140 +62,124 @@ impl Linking {
         };
         let state: [u8; 16] = drawn.array();
         let url =
-            sign_in_link(&client, pending.verifier(), &state).map_err(|e| format!("{e:?}"))?;
+            challenge_link(&client, &pending.challenge, &state).map_err(|e| format!("{e:?}"))?;
         let words = pending.match_words();
         Ok(Self {
             keys,
+            device,
             pending,
             url,
             words,
             error: None,
-            code: None,
+            busy: false,
         })
     }
 
-    pub fn busy(&self) -> bool {
-        self.code.is_some()
-    }
-
-    fn device(&self, config: &SignInConfig) -> String {
-        device_label(&config.device_name, self.keys.sign.public_key())
-    }
-
     fn say(&mut self, error: impl Into<String>) -> Outcome {
-        self.code = None;
+        self.busy = false;
         self.error = Some(error.into());
         Outcome::Said
     }
 
-    /// The person entered `code`: the issuer's key first, then the code.
-    pub fn enter(&mut self, code: &str, config: &SignInConfig) -> Outcome {
-        if self.busy() {
+    /// The person entered `code`.
+    pub fn enter(&mut self, code: &str) -> Outcome {
+        if self.busy {
             return Outcome::Said;
         }
         self.error = None;
-        match complete_request(&self.pending, code, &self.device(config)) {
-            Err(e) => self.say(e.to_string()),
-            Ok(_) => {
-                self.code = Some(code.to_owned());
-                Outcome::Ask(Call::WellKnown)
-            }
-        }
-    }
-
-    /// `/.well-known/citadel`, held against the key pinned before, if one was.
-    pub fn issuer(
-        &mut self,
-        answer: Result<(u16, Vec<u8>), String>,
-        config: &SignInConfig,
-        pin: &mut Option<IssuerPin>,
-    ) -> Outcome {
-        let Some(code) = self.code.clone() else {
-            return Outcome::Said;
-        };
-        let body = match answer {
-            Ok((200, body)) => body,
-            Ok((status, _)) => return self.unreachable(&config.issuer, &status.to_string()),
-            Err(why) => return self.unreachable(&config.issuer, &why),
-        };
-        let taken = canonical_domain(&config.issuer)
+        let request = complete_request(&self.pending, code, &self.device);
+        let json = request
             .map_err(|e| e.to_string())
-            .and_then(|d| IssuerPin::take(&body, &d, pin.as_ref()).map_err(|e| e.to_string()));
-        match taken {
-            Err(why) => self.say(format!(
-                "{} did not prove who it is ({why}). Nothing was sent to it.",
-                config.issuer
-            )),
-            Ok(taken) => {
-                *pin = Some(taken);
-                let request = complete_request(&self.pending, &code, &self.device(config));
-                let json = request
-                    .map_err(|e| e.to_string())
-                    .and_then(|r| serde_json::to_vec(&r).map_err(|e| e.to_string()));
-                match json {
-                    Ok(json) => Outcome::Ask(Call::Complete(json)),
-                    Err(why) => self.say(why),
-                }
+            .and_then(|r| serde_json::to_vec(&r).map_err(|e| e.to_string()));
+        match json {
+            Ok(json) => {
+                self.busy = true;
+                Outcome::Ask(json)
             }
+            Err(why) => self.say(why),
         }
-    }
-
-    fn unreachable(&mut self, issuer: &str, why: &str) -> Outcome {
-        self.say(format!(
-            "No answer from {issuer} ({why}). Try the code again."
-        ))
     }
 
     pub fn completed(
         mut self: Box<Self>,
-        answer: Result<(u16, Vec<u8>), String>,
+        answer: Answered,
         config: &SignInConfig,
-        pin: Option<&IssuerPin>,
         now: Now,
     ) -> (Outcome, Option<Box<Self>>) {
         let body = match answer {
             Ok((200, body)) => body,
             Ok((status, body)) => {
-                let outcome = self.refused(&config.issuer, status, &refusal_reason(&body));
+                let outcome = self.refused(config, status, &refusal_reason(&body));
                 return (outcome, Some(self));
             }
-            Err(why) => return (self.unreachable(&config.issuer, &why), Some(self)),
+            Err(_) => {
+                let why = format!(
+                    "{} did not answer. Check that this computer is online, then try the code again.",
+                    config.through
+                );
+                return (self.say(why), Some(self));
+            }
         };
-        let Some(pin) = pin else {
-            return (self.say("Try the code again."), Some(self));
-        };
-        let device = self.device(config);
         let accepted = accept(
             &self.pending,
             &body,
             &config.issuer,
-            &pin.key,
-            &device,
+            &config.issuer_key,
+            &self.device,
             now.ms / 1000,
         );
         let accepted = match accepted {
             Ok(a) => a,
-            Err(e) => {
-                let why = format!("{}’s answer was not for this app ({e:?}).", config.issuer);
-                return (self.say(why), Some(self));
-            }
+            Err(e) => return (self.say(not_accepted(&e, &config.issuer)), Some(self)),
         };
-        let issuer = pin.key.as_bytes().to_vec();
+        let issuer = config.issuer_key.as_bytes().to_vec();
         match Held::new(self.keys, issuer, accepted.blob, now.ms, None) {
             Ok(held) => (Outcome::SignedIn(Box::new(held)), None),
             Err(why) => (Outcome::Again(why.into()), None),
         }
     }
 
-    fn refused(&mut self, issuer: &str, status: u16, reason: &str) -> Outcome {
-        match reason {
-            "unknown_code" => self.say("That code is not known. Compare it with the page."),
-            "verifier_mismatch" | "audience_mismatch" => {
+    fn refused(&mut self, config: &SignInConfig, status: u16, reason: &str) -> Outcome {
+        let SignInConfig {
+            issuer, through, ..
+        } = config;
+        match (reason, status) {
+            ("unknown_code", _) => self.say("That code is not known. Compare it with the page."),
+            ("verifier_mismatch" | "audience_mismatch", _) => {
                 self.say("That code belongs to another address. Use the one the page showed for the address below.")
             }
-            "code_expired" => Outcome::Again("That code has expired. Open this new address.".into()),
-            "code_used" => Outcome::Again("That code was already used. Open this new address.".into()),
-            _ => self.say(format!("{issuer} did not take the code ({status} {reason}).")),
+            ("code_expired", _) => {
+                Outcome::Again("That code has expired. Open this new address.".into())
+            }
+            ("code_used", _) => {
+                Outcome::Again("That code was already used. Open this new address.".into())
+            }
+            ("issuer_no_answer", _) => self.say(format!(
+                "{issuer} did not answer {through}. Wait a minute, then try the code again."
+            )),
+            (_, 429) => self.say("Too many tries. Wait a minute, then try the code again."),
+            // A service or an issuer that does not know this way of signing in.
+            ("malformed_request", _) | (_, 404 | 405) => self.say(format!(
+                "{through} cannot sign in this version of the app. Update the app if you are offered to, or try again later."
+            )),
+            _ => self.say(format!(
+                "{through} could not check the code now. Wait a minute, then try it again."
+            )),
         }
+    }
+}
+
+/// An answer that is not the issuer's word for this app's key, and what to do about it.
+fn not_accepted(e: &AcceptError, issuer: &str) -> String {
+    use citadel_identity::AssertionError::{Expired, Signature};
+    match e {
+        AcceptError::Assertion(Signature(_)) => format!(
+            "The answer is not signed with the key of {issuer} this version of the app knows. Update the app, then sign in again."
+        ),
+        AcceptError::Assertion(Expired { .. }) => {
+            "The answer has already expired. Check this computer’s clock, then choose Start again."
+                .into()
+        }
+        _ => "The answer was not for this app, so nothing was kept. Choose Start again.".into(),
     }
 }
