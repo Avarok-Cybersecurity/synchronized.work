@@ -1,0 +1,30 @@
+# The key this repository pins for work.avarok.net is the one it publishes: daily, and with every
+# change, so a new key is noticed here and not by a person who cannot sign in.
+name: issuer-key
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issuer-key-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  issuer-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - name: Read what work.avarok.net publishes
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 20 https://work.avarok.net/.well-known/citadel -o "$RUNNER_TEMP/issuer.json"
+      - name: issuer-key (the pinned key is the published one)
+        run: cargo run --locked -p xtask -- issuer-key "$RUNNER_TEMP/issuer.json"

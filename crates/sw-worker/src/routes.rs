@@ -5,6 +5,7 @@ use worker::{Context, Env, Method, Request, Response, Result, event};
 use crate::env_source::EnvSource;
 use crate::fallback::{self, Miss};
 use crate::security::HEADERS;
+use crate::{relay, relay_io};
 
 /// The one ServerDO (design §3.2 Q1): `idFromName("node")`.
 pub const SERVER_BINDING: &str = "SERVER";
@@ -31,6 +32,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         (_, "/healthz") => healthz(&env)?,
         (_, "/.well-known/citadel") => well_known(&env)?,
         (Method::Post, AUTH_RETURN) => auth_return()?,
+        (Method::Post, relay::PATH) => relay_io::complete(req, &env).await?,
         _ => asset(req, &env).await?,
     };
     secured(response, &path)
