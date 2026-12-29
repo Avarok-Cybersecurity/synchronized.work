@@ -80,10 +80,10 @@ citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-inte
 # citadel.session group, the canvas extension), pinned to the published feat/sw-app-1123 commit.
 # Only sw-app uses them; the SDK itself builds for wasm32-unknown-unknown alone, so sw-app takes
 # it for that target only and its native tests reach the types crate (no_std + alloc).
-citadel-app-sdk = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "009cd015929af885c3f3ab5d295fd188ef59588d", features = ["fs"] }
-citadel-app-sdk-types = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "009cd015929af885c3f3ab5d295fd188ef59588d" }
+citadel-app-sdk = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22", features = ["fs"] }
+citadel-app-sdk-types = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22" }
 # The SDK's files and LatticeDB, without the host: what sw-search and the notes' tests run on.
-citadel-app-data = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "009cd015929af885c3f3ab5d295fd188ef59588d", features = ["lattice"] }
+citadel-app-data = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "61791f7f4f0b99581603295d1d7d6794e5643e22", features = ["lattice"] }
 # lattice-db main at 88b9084a (v0.5.0, untagged): the storage trait, the wasm DurableEngine and
 # the exported LatticeStorage conformance suite.
 latticedb-core = { git = "https://github.com/Avarok-Cybersecurity/lattice-db", rev = "88b9084a3ae45aa1c44617ffc605d2082c111b8e" }
