@@ -85,6 +85,7 @@ pub fn welcome(card: &mut ConversationCard) {
         copy: None,
     };
     card.heading = "See your bots work together".into();
+    card.lines.push(super::faces::AUDIENCE.into());
     card.guide = Some(Box::new(ConversationGuide {
         steps: vec![
             step(

@@ -85,6 +85,7 @@ fn setup_shows_the_line_and_says_done_only_when_a_new_machine_is_there() {
     let mut w = dressed_and_signed_in();
     w.act(action::SETUP, None);
     assert_eq!(w.card().heading, "Set up a machine");
+    assert_eq!(w.card().lines.last().unwrap(), sw_app_core::talk::AUDIENCE);
     let steps = w.card().guide.as_ref().unwrap().steps.clone();
     assert_eq!(steps[0].copy.as_ref().unwrap().text, LINE);
     assert_eq!(status(&w).0, Kind::Waiting);

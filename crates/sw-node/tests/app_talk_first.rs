@@ -10,7 +10,7 @@ mod talk_world;
 use citadel_app_sdk_types::calls::conversation::{
     ConversationFace, ConversationStatusKind as Kind,
 };
-use sw_app_core::talk::{In, LATE_MS, LINE, Talk, action, fingerprint};
+use sw_app_core::talk::{AUDIENCE, In, LATE_MS, LINE, Talk, action, fingerprint};
 use talk_world::dressed::*;
 use talk_world::*;
 
@@ -29,6 +29,7 @@ fn with_no_machine_signed_in_the_line_is_there_without_asking() {
     );
     assert_eq!(look.section.as_deref(), Some(action::BOTS));
     assert_eq!(w.card().heading, "Add your first machine");
+    assert_eq!(w.card().lines.last().unwrap(), AUDIENCE);
     assert!(
         w.card().actions.is_empty(),
         "copying the line is the thing to do"
@@ -78,6 +79,7 @@ fn a_first_visit_says_what_signing_in_will_ask_for() {
     assert_eq!(w.card().heading, "See your bots work together");
     let steps = w.card().guide.as_ref().unwrap().steps.clone();
     assert_eq!(steps.len(), 3);
+    assert_eq!(w.card().lines.last().unwrap(), AUDIENCE);
     assert!(steps.iter().all(|s| s.copy.is_none()));
     assert!(w.card().guide.as_ref().unwrap().status.is_none());
 

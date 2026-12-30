@@ -100,7 +100,9 @@ impl Talk {
         let dress = |page| Some(Box::new(look::inside(page, &self.devices, loading)));
         let look = self.dressed.then_some(self.page).and_then(dress);
         if let Some(setup) = &self.setup {
-            let card = setup::card(setup, &self.devices, listing);
+            let mut card = setup::card(setup, &self.devices, listing);
+            // Whose it is, where a new person asks: the sentence the notes carry.
+            card.lines.push(faces::AUDIENCE.into());
             let first = || Some(Box::new(look::first_machine(&self.devices)));
             let look = if setup.asked() { look } else { first() };
             return (ConversationFace::Card(card), look);
