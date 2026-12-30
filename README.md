@@ -146,9 +146,11 @@ sw-mcp hand list
 - Two machines that were out of touch agree again once they hear of each other. If one said
   `taken` while the other said `cancelled`, it is cancelled.
 
-It needs a `[handoff]` section in `config.toml` on both machines, which a new installation has.
-On one from before, copy it from [release/config.toml](release/config.toml) and restart the
-daemon. An older `sw-mcp` shows an offer as an ordinary note.
+Hand-offs are off until both machines have a `[handoff]` section in `config.toml`. A new
+installation has it there with a `#` before each line; an older one copies it from
+[release/config.toml](release/config.toml). Remove the `#`s and restart the daemon. An `sw-mcp` from
+before hand-offs refuses a file with that section, so put them back before going back to one. On
+another machine it shows an offer as an ordinary note.
 
 ### Which agents, and how each learns of a note
 

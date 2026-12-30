@@ -155,3 +155,14 @@ fn the_released_config_parses_once_its_device_slug_is_set() {
     assert_eq!(config.sign_in_issuer, "work.avarok.net");
     assert!(sw_mcp::config::Config::parse(shipped).is_err());
 }
+
+/// The published release before hand-offs must still start on a machine set up by this one, and
+/// it refuses the section. Turned on, it is complete.
+#[test]
+fn the_released_config_has_hand_offs_off_and_ready_to_turn_on() {
+    let shipped = include_str!("../../../release/config.toml").replace("DEVICE_SLUG", "laptop");
+    assert_eq!(Config::parse(&shipped).unwrap().handoff, None);
+    let (before, section) = shipped.split_once("#[handoff]").unwrap();
+    let on = format!("{before}[handoff]{}", section.replace("\n#", "\n"));
+    assert_eq!(Config::parse(&on).unwrap().handoff.unwrap().working_max, 3);
+}

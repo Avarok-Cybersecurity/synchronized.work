@@ -20,7 +20,7 @@ const MINUTE_MS: u64 = 60_000;
 const MINUTES_MAX: u64 = super::hand::KEEP_MS / MINUTE_MS;
 pub(super) const NO_NAME: &str =
     "say which agent you are: `sw-mcp hand --as <name> …`; the answers go to that name";
-const NO_SECTION: &str = "this machine makes no hand-offs: its config.toml has no [handoff] section. Your user can add the one from the current release's config.toml and restart the daemon";
+const NO_SECTION: &str = "this machine makes no hand-offs: its config.toml has no [handoff] section. Your user can turn it on there (the README's part on hand-offs says how) and restart the daemon";
 
 impl Daemon {
     pub(super) fn hand_offer(
