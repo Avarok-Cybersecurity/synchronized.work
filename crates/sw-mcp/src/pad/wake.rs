@@ -22,8 +22,8 @@ impl Received {
 
 impl PadState {
     /// The first live event after `after` for `who`, while the agents named in `here` run. A
-    /// `Note` is handed to every waiter it is for until this Device's Person acks it, any
-    /// other event once. A nameless waiter hears what concerns a named agent too, and takes it
+    /// `Note` is handed to every waiter it is for until this Device's Person acks it, an `Offer`
+    /// until it is answered, any other event once. A nameless waiter hears what concerns a named agent too, and takes it
     /// from that agent only if it does not run.
     pub fn next_for(
         &mut self,
@@ -36,6 +36,8 @@ impl PadState {
             EventKind::Note => received
                 .get(&e.note_id)
                 .is_some_and(|n| !n.acked && n.is_for(who.name)),
+            // Taking an offer takes a name, so nobody without one is handed it.
+            EventKind::Offer => who.name.is_some(),
             _ => !e.consumed,
         };
         let concerns = |e: &EventRec| match (&e.about, who.name) {
@@ -50,7 +52,8 @@ impl PadState {
                 && live(e)
         })?;
         let left = |a: &String| who.name.is_none() && here.contains(a);
-        if event.kind != EventKind::Note && !event.about.as_ref().is_some_and(left) {
+        let stays = matches!(event.kind, EventKind::Note | EventKind::Offer);
+        if !stays && !event.about.as_ref().is_some_and(left) {
             event.consumed = true;
         }
         Some(event.clone())

@@ -20,6 +20,12 @@ keystore = "file"
 per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
+
+[handoff]
+working_max = 3
+quiet_minutes = 20
+no_answer_s = 120
+remind_hours = 24
 "#;
 
 #[test]
@@ -54,6 +60,17 @@ fn every_missing_field_is_named() {
         };
         assert!(why.contains(field), "{field}: {why}");
     }
+}
+
+/// A file from before hand-offs still works, and says by leaving it out that there are none.
+#[test]
+fn hand_offs_are_configured_as_a_whole_or_not_at_all() {
+    let (before, _) = FULL.split_once("[handoff]").unwrap();
+    assert_eq!(Config::parse(before).unwrap().handoff, None);
+    assert_eq!(Config::parse(FULL).unwrap().handoff.unwrap().working_max, 3);
+    let none = FULL.replace("working_max = 3", "working_max = 0");
+    let why = Config::parse(&none).unwrap_err().to_string();
+    assert!(why.contains("handoff.working_max"), "{why}");
 }
 
 #[test]
@@ -137,4 +154,15 @@ fn the_released_config_parses_once_its_device_slug_is_set() {
     assert_eq!(config.server, "wss://synchronized.work/citadel");
     assert_eq!(config.sign_in_issuer, "work.avarok.net");
     assert!(sw_mcp::config::Config::parse(shipped).is_err());
+}
+
+/// The published release before hand-offs must still start on a machine set up by this one, and
+/// it refuses the section. Turned on, it is complete.
+#[test]
+fn the_released_config_has_hand_offs_off_and_ready_to_turn_on() {
+    let shipped = include_str!("../../../release/config.toml").replace("DEVICE_SLUG", "laptop");
+    assert_eq!(Config::parse(&shipped).unwrap().handoff, None);
+    let (before, section) = shipped.split_once("#[handoff]").unwrap();
+    let on = format!("{before}[handoff]{}", section.replace("\n#", "\n"));
+    assert_eq!(Config::parse(&on).unwrap().handoff.unwrap().working_max, 3);
 }

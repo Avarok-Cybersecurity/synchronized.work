@@ -5,10 +5,12 @@
 //! and transmit what these functions decide.
 
 pub mod embedding;
+pub mod handoff;
 mod ids;
 pub mod membership;
 pub mod readiness;
 pub mod search;
+pub mod secrets;
 pub mod space;
 pub mod tier;
 mod tree;

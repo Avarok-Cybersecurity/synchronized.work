@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 
+mod hand;
 mod request;
 pub mod transport;
 #[cfg(unix)]
@@ -16,6 +17,7 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
+pub use hand::{HandRequest, OfferIn, SayIn};
 pub use request::{BlockerIn, Request, WorkIn};
 pub use transport::{Listener, Transport};
 

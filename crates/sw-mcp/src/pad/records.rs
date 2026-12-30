@@ -122,6 +122,10 @@ pub enum EventKind {
     DeviceSignedOut,
     /// Another of this Person's Devices changed who is in a project they own.
     MembersChanged,
+    /// A job offered to an agent here; there until it is answered.
+    Offer,
+    /// Anything else about a hand-off (`crate::hand`).
+    Handoff,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,7 +133,8 @@ pub struct EventRec {
     pub cursor: u64,
     pub kind: EventKind,
     pub note_id: String,
-    /// The acker (`Ack`), the refusal reason (`Refused`) or the node's text (a join event).
+    /// The acker (`Ack`), the refusal reason (`Refused`), the node's text (a join event) or what
+    /// is told of a hand-off (`crate::hand::news::Told`).
     pub detail: Option<String>,
     /// A join event's subject: the project or Task name, as the node reports it.
     pub subject: Option<String>,

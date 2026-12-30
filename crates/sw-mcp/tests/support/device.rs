@@ -50,6 +50,11 @@ keystore = "file"
 per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
+[handoff]
+working_max = 1
+quiet_minutes = 20
+no_answer_s = 5
+remind_hours = 24
 "#
     )
 }

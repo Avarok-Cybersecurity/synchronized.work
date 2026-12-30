@@ -29,6 +29,7 @@ impl Daemon {
             Ok(r) => r,
             Err(e) => return drop(reply.send(Reply::Error(e))),
         };
+        self.asked_by(who.as_ref(), &request);
         if matches!(
             request,
             Request::PadWait { .. } | Request::PadPost { .. } | Request::PadMembers { .. }
@@ -180,7 +181,10 @@ impl Daemon {
             Request::NextHookPrompt {
                 cwd,
                 interrupt_only,
-            } => self.hook_prompt(&cwd, interrupt_only),
+            } => {
+                self.hook_ran(&cwd);
+                self.hook_prompt(&cwd, interrupt_only)
+            }
             r @ (Request::ProjectStatus { .. }
             | Request::TaskStatus { .. }
             | Request::AgentStatus { .. }
@@ -207,6 +211,8 @@ impl Daemon {
                 name,
                 had,
             } => self.agent_here(&agent_id, &name, had.as_deref()),
+            Request::Acted { cwd } => self.acted_in(who, cwd),
+            Request::Hand(r) => self.hand_answer(who, r),
             Request::AgentGone { agent_id } => {
                 self.here.leave(&agent_id);
                 Ok(json!({ "gone": true }))

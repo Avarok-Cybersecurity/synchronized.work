@@ -51,6 +51,13 @@ impl Here {
         held.map(|h| h.name.clone())
     }
 
+    /// The session that goes by `name`.
+    pub fn id_of(&self, name: &str, now_ms: u64) -> Option<&String> {
+        let mut live = self.0.iter().filter(|(_, h)| h.until_ms > now_ms);
+        live.find(|(_, h)| h.name.as_str() == name)
+            .map(|(id, _)| id)
+    }
+
     pub fn leave(&mut self, id: &str) {
         self.0.remove(id);
     }

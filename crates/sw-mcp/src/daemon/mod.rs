@@ -9,6 +9,13 @@ mod decide;
 mod decided;
 mod devices;
 mod forget;
+mod hand;
+mod hand_in;
+mod hand_list;
+mod hand_offer;
+mod hand_out;
+mod hand_say;
+mod hand_tick;
 mod inbound;
 mod inbox;
 mod link_code;
@@ -111,6 +118,7 @@ pub struct Daemon {
     pub(crate) projects: crate::projects::Projects,
     /// The verified Devices of each project this Person is in, as the node last listed them.
     pub(crate) roster: BTreeMap<String, Vec<sw_protocol::gate::BoundDevice>>,
+    pub(crate) hand: hand::HandDesk,
     pub(crate) work: board::WorkDesk,
     pub(crate) membership: members::Membership,
     pub(crate) entropy: OsEntropy,
@@ -140,6 +148,7 @@ impl Daemon {
         let inbox = Inbox::load(home.inbox())?;
         let gate = DeviceGate::new(GateLimits::from_config(&config), log);
         let pad_state = pad::load_state(&home)?;
+        let hand = hand::HandDesk::load(&home)?;
         let projects = onboard_in::load_projects(&home)?;
         let mut daemon = Self {
             home,
@@ -169,6 +178,7 @@ impl Daemon {
             onboard: Vec::new(),
             projects,
             roster: BTreeMap::new(),
+            hand,
             work: board::WorkDesk::new(now_ms()),
             membership: members::Membership::default(),
             entropy: OsEntropy,

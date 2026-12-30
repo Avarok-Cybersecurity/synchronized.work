@@ -84,7 +84,15 @@ impl Machine {
     }
 
     pub async fn restart(&mut self) {
+        self.stop().await;
+        self.start_again();
+    }
+
+    pub async fn stop(&mut self) {
         self.daemon.kill().await.unwrap();
+    }
+
+    pub fn start_again(&mut self) {
         self.daemon = sw(self.home.root(), &["daemon"]).spawn().unwrap();
     }
 }

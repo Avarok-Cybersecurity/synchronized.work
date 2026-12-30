@@ -2,4 +2,5 @@
 //! those collide. [`state`] is pure; [`checkout`] reads the git checkout an agent stands in.
 
 pub mod checkout;
+mod mine;
 pub mod state;

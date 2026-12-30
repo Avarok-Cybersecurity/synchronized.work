@@ -3,6 +3,9 @@
 //! process's memory until the code comes back (contract §1).
 
 pub mod channel;
+mod hand_inputs;
+pub mod hand_tools;
+mod handler;
 mod inputs;
 pub mod instructions;
 mod names;
@@ -20,8 +23,8 @@ use std::sync::Arc;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig};
-use rmcp::{ErrorData as McpError, tool, tool_handler, tool_router};
+use rmcp::model::{CallToolResult, ContentBlock};
+use rmcp::{ErrorData as McpError, tool, tool_router};
 use serde_json::Value;
 use sw_protocol::agent::AgentName;
 use tokio::sync::Mutex;
@@ -117,7 +120,8 @@ impl SwServer {
                 + Self::status_router()
                 + Self::pad_router()
                 + Self::onboard_router()
-                + Self::work_router(),
+                + Self::work_router()
+                + Self::hand_router(),
         }
     }
 
@@ -234,16 +238,5 @@ impl SwServer {
     )]
     async fn whoami(&self) -> Result<CallToolResult, McpError> {
         self.ask(Request::WhoAmI, 0).await
-    }
-}
-
-#[tool_handler(router = self.tool_router)]
-impl rmcp::handler::server::ServerHandler for SwServer {
-    fn get_info(&self) -> ServerConfig {
-        let mut capabilities = ServerCapabilities::builder().enable_tools().build();
-        if self.channel {
-            capabilities.experimental = Some(channel::experimental());
-        }
-        ServerConfig::new(capabilities).with_instructions(instructions::TEXT)
     }
 }

@@ -10,6 +10,7 @@ use sw_protocol::wire::Wire as _;
 use tokio::sync::oneshot;
 
 use super::{Daemon, now_ms};
+use crate::hand::text::names_a_hand_off;
 use crate::home::{Home, read_private, write_private};
 use crate::ipc::Reply;
 use crate::pad::event::render;
@@ -105,6 +106,7 @@ impl Daemon {
     }
 
     pub(super) fn pad_connected(&mut self) {
+        self.hand_connected(now_ms());
         if self.pad.prune(now_ms()) {
             self.save_pad();
         }
@@ -156,6 +158,7 @@ impl Daemon {
                 None => self.pad_waiters.push(w),
             }
         }
+        self.note_listeners(now);
         for ask in std::mem::take(&mut self.pad_asks) {
             if now >= ask.deadline_ms {
                 let _ = ask.reply.send(Reply::Error(
@@ -221,7 +224,9 @@ impl Daemon {
             return;
         }
         if let AskKind::Post { text, by, .. } = &kind {
-            let said = if text.names_agents() {
+            let said = if names_a_hand_off(&text.refs) {
+                Err("a reference may not begin with sw-hand: or sw-step:; use the handoff tools (`sw-mcp hand`)".to_owned())
+            } else if text.names_agents() {
                 Err("a reference may not begin with sw-from: or sw-to:".to_owned())
             } else {
                 self.bound(self.naming(text, by.as_ref(), &[]), &project, None)

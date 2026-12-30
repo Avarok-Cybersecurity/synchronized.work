@@ -175,7 +175,7 @@ impl PadState {
         })
     }
 
-    fn last_is_about(&mut self, agent: Option<String>) {
+    pub(super) fn last_is_about(&mut self, agent: Option<String>) {
         if let Some(e) = self.events.last_mut() {
             e.about = agent;
         }

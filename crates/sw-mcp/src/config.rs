@@ -40,6 +40,33 @@ pub struct Config {
     /// Where the Device keys, the Citadel password and the sign-in assertion are kept.
     pub keystore: KeyStoreKind,
     pub rate: RateConfig,
+    /// Hand-offs between agents. The one optional part: a file from before them has none, and
+    /// then this machine neither offers nor takes any.
+    pub handoff: Option<HandoffConfig>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandoffConfig {
+    /// Hand-offs worked on here at once; an offer beyond it is declined by the daemon.
+    pub working_max: u32,
+    /// How long whoever takes an offer may be quiet, where the offer does not say.
+    pub quiet_minutes: u64,
+    /// How long another machine has to say that an offer, or a question to it, arrived.
+    pub no_answer_s: u64,
+    /// How often a person is reminded of a question only they can answer.
+    pub remind_hours: u64,
+}
+
+impl HandoffConfig {
+    fn positive(&self) -> [(&'static str, u64); 4] {
+        [
+            ("handoff.working_max", u64::from(self.working_max)),
+            ("handoff.quiet_minutes", self.quiet_minutes),
+            ("handoff.no_answer_s", self.no_answer_s),
+            ("handoff.remind_hours", self.remind_hours),
+        ]
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -155,7 +182,9 @@ impl Config {
                 u64::from(self.rate.refusals_per_min_before_pause),
             ),
         ];
-        match positive.iter().find(|(_, v)| *v == 0) {
+        let handoff = self.handoff.iter().flat_map(HandoffConfig::positive);
+        let mut positive = positive.into_iter().chain(handoff);
+        match positive.find(|(_, v)| *v == 0) {
             Some((field, _)) => Err(invalid(field, "must be at least 1")),
             None => Ok(()),
         }

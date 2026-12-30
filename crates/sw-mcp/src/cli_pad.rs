@@ -77,7 +77,7 @@ pub enum PadCmd {
 }
 
 /// Asks the daemon, as the agent `name` if there is one.
-fn ask(
+pub(crate) fn ask(
     home: &Home,
     name: Option<&AgentName>,
     request: Request,
@@ -99,7 +99,7 @@ fn ask(
     })
 }
 
-fn print(v: &Value) -> Result<(), String> {
+pub(crate) fn print(v: &Value) -> Result<(), String> {
     println!("{}", serde_json::to_string(v).map_err(|e| e.to_string())?);
     Ok(())
 }

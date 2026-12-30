@@ -45,6 +45,9 @@ impl Daemon {
         }
         let id = HEXLOWER.encode(&r.id);
         let reason = r.reason.unwrap_or_default();
+        if self.hand_receipt(&id, r.stored, &reason) {
+            return;
+        }
         if r.stored {
             log::info!("scratchpad: the node stored {id}");
         } else {
@@ -135,6 +138,9 @@ impl Daemon {
                     from_agent: named.from.map(|a| a.agent.to_string()),
                     answered_by: None,
                 };
+                if let Some(taken) = self.hand_in(&id, &r) {
+                    return taken.map(|()| None);
+                }
                 self.pad
                     .note_in(&id, r, self.pad_limits())
                     .map(Some)
@@ -143,6 +149,9 @@ impl Daemon {
             Payload::PadAck(_) if is_app(&device) => Err("an ack from an app".into()),
             Payload::PadAck(a) => {
                 let note_id = HEXLOWER.encode(&a.note_id);
+                if self.hand_had(&note_id, a.reply.is_none()) {
+                    return Ok(None);
+                }
                 if v.body.iss == me && !self.pad.sent.contains_key(&note_id) {
                     // Another of this Person's Devices dealt with it.
                     let note = self.pad.received.get_mut(&note_id);
