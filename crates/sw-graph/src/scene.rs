@@ -20,7 +20,7 @@ pub struct Theme {
 }
 
 impl Theme {
-    fn fill(&self, kind: NodeKind) -> u32 {
+    pub fn fill(&self, kind: NodeKind) -> u32 {
         match kind {
             NodeKind::Project => self.project,
             NodeKind::Task => self.task,
@@ -50,20 +50,21 @@ pub fn scene(tree: &Tree, positions: &[Pos], theme: &Theme) -> Vec<DrawOp> {
     for (node, p) in tree.nodes().iter().zip(positions) {
         let (w, h) = node.size;
         let color = theme.fill(node.kind);
-        ops.push(match node.kind {
-            NodeKind::Person | NodeKind::Agent => DrawOp::FillCircle {
+        ops.push(if node.kind.is_round() {
+            DrawOp::FillCircle {
                 cx: p.x,
                 cy: p.y,
                 r: w.min(h) / 2.0,
                 color,
-            },
-            NodeKind::Project | NodeKind::Task | NodeKind::Progress => DrawOp::FillRect {
+            }
+        } else {
+            DrawOp::FillRect {
                 x: p.x - w / 2.0,
                 y: p.y - h / 2.0,
                 w,
                 h,
                 color,
-            },
+            }
         });
         ops.push(DrawOp::FillText {
             x: p.x - w / 2.0,

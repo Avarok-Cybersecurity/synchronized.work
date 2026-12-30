@@ -36,10 +36,10 @@ impl StandInNode {
     }
 }
 
-fn free_port() -> std::net::SocketAddr {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    l.local_addr().unwrap()
-}
+/// For the listener the SDK binds itself and nothing here connects to: it takes a free port. One
+/// looked up beforehand and closed again can be another test's by the time the SDK binds it.
+pub const ANY_PORT: std::net::SocketAddr =
+    std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 0);
 
 pub fn start() -> StandInNode {
     let (from_tx, from_device) = mpsc::unbounded_channel::<Vec<u8>>();
@@ -47,8 +47,9 @@ pub fn start() -> StandInNode {
     let to_rx = Arc::new(Mutex::new(to_rx));
     let ws = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let ws_port = ws.local_addr().unwrap().port();
-    let tcp = free_port();
+    let alive = from_tx.clone();
     std::thread::spawn(move || {
+        let _alive = alive;
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -77,7 +78,7 @@ pub fn start() -> StandInNode {
                 },
             );
             let node = citadel_sdk::test_common::node_builder()
-                .with_node_type(NodeType::Server(tcp))
+                .with_node_type(NodeType::Server(ANY_PORT))
                 .with_link_manager(LinkManagerMode::Legacy)
                 .with_max_security_level(citadel_sdk::test_common::localhost_max_security_level())
                 .with_server_limits(citadel_sdk::test_common::localhost_server_limits())
@@ -88,7 +89,10 @@ pub fn start() -> StandInNode {
                 .with_bound_websocket_listener(ws)
                 .build(kernel)
                 .unwrap();
-            let _ = node.await;
+            // Said before `_alive` goes, by which the test learns that the node stopped.
+            if let Err(e) = node.await {
+                panic!("the stand-in node: {e:?}");
+            }
         });
     });
     StandInNode {

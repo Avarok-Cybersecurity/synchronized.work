@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use data_encoding::{BASE64URL_NOPAD, HEXLOWER};
 use serde_json::{Value, json};
 use sw_crypto::kid_of;
+pub(super) use sw_device::naming::{kid, name_among};
 use sw_protocol::gate::{BoundDevice, verify_proof};
 use sw_protocol::payload::PadDirectory;
 use sw_protocol::payload::pad::pad_limits;
@@ -16,25 +17,6 @@ use super::{Daemon, now_ms};
 use crate::VERSION;
 use crate::adapters::CitadelIdentity;
 use crate::pad::state::{EventKind, OwnDevice};
-
-/// A Device's key tag, as `keys::DeviceKeys::tag` gives this one's.
-pub(super) fn tag(d: &BoundDevice) -> String {
-    HEXLOWER.encode(&kid_of(&d.sign_pk)[..4])
-}
-
-pub(super) fn kid(d: &BoundDevice) -> String {
-    HEXLOWER.encode(&kid_of(&d.sign_pk))
-}
-
-/// `d`'s name, with its key tag where another Device of the same Person has that name too.
-pub(super) fn name_among(d: &BoundDevice, all: &[BoundDevice]) -> String {
-    let same = |o: &&BoundDevice| o.id_fp == d.id_fp && o.name == d.name;
-    if all.iter().filter(same).count() > 1 {
-        format!("{}#{}", d.name, tag(d))
-    } else {
-        d.name.clone()
-    }
-}
 
 /// `kid`'s name without the key tag [`name_among`] may have given it.
 fn bare(name: &str, kid: &str) -> String {

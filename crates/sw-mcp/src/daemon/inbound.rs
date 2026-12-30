@@ -7,7 +7,7 @@ use sw_protocol::payload::{EnrolOp, Payload};
 use sw_protocol::signed::{SwMessage, signed_message};
 
 use super::{Daemon, now_ms};
-use crate::outbound::Outbound;
+use crate::outbound::{CLIENT_BUILD, Outbound};
 
 impl Daemon {
     /// Sends now, or keeps the message until the session is up again.
@@ -58,7 +58,7 @@ impl Daemon {
         self.outbound
             .get_or_insert_with(|| Outbound::new(signed_in.id_fp.clone(), cid));
         let mut first = Vec::new();
-        match Outbound::hello() {
+        match Outbound::hello(CLIENT_BUILD) {
             Ok(b) => first.push(b),
             Err(e) => log::error!("HELLO: {e:?}"),
         }

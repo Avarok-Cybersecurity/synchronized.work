@@ -16,7 +16,10 @@ pub const PURE_CRATES: &[&str] = &[
     "sw-protocol",
     "sw-crypto",
     "sw-client",
+    "sw-device",
     "sw-graph",
+    "sw-view",
+    "sw-app-core",
 ];
 
 /// Every file under `dir`, skipping build output and VCS metadata.

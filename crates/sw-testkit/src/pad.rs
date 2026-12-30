@@ -15,9 +15,22 @@ use sw_protocol::wire::Bytes;
 use crate::StandInIdentity;
 use crate::assertion::sign_assertion;
 
-/// The test issuer (work.avarok.net's stand-in) key, from a fixed seed.
+/// The seed of the test issuer: `citadel_identity::ServerKey::from_seed` gives the same key.
+pub const ISSUER_SEED: [u8; 32] = [0x5a; 32];
+
+/// The test issuer (work.avarok.net's stand-in) key.
 pub fn issuer() -> SigningKey {
-    SigningKey::from_seed(&[0x5a; 32])
+    SigningKey::from_seed(&hmac_sha3_256(&ISSUER_SEED, b"citadel-server-sign-v1"))
+}
+
+fn hmac_sha3_256(key: &[u8; 32], message: &[u8]) -> [u8; 32] {
+    const RATE: usize = 136;
+    let pad = |byte: u8| -> Vec<u8> {
+        let keyed = key.iter().copied().chain(std::iter::repeat(0));
+        keyed.take(RATE).map(|k| k ^ byte).collect()
+    };
+    let inner = sw_crypto::sha3_256(&[&pad(0x36)[..], message].concat());
+    sw_crypto::sha3_256(&[&pad(0x5c)[..], &inner].concat())
 }
 
 #[derive(Debug)]
