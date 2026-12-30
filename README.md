@@ -508,7 +508,7 @@ sends a minute (more than 10 notes are dropped by each `sw-mcp` that receives th
 
 From 0.5.0 a device may do what it signed in for. One signed in for `synchronized.work`, the app,
 may read and write notes and read boards and trees, and nothing else. **Update the node before any
-`sw-mcp`, and every `sw-mcp` before the first sign-in of the app.** `sw-mcp` 0.4.0 and 0.5.0 work with
+`sw-mcp`, and every `sw-mcp` before the first sign-in of the app.** `sw-mcp` 0.4.0 to 0.6.0 work with
 each other and with either node, except that an older node takes no copy of an answer for the app.
 
 ## Releases
