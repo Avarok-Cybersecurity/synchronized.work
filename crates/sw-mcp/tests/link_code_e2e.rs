@@ -84,7 +84,8 @@ async fn a_code_for_another_project_than_asked_is_refused_and_a_followed_project
         project: project.clone(),
     };
     let fed = until(&home, 60, status, |v| {
-        v["tasks"][&project]["title"] == json!("Acme")
+        // The name stays with the person: the node is given the id for a title.
+        v["tasks"][&project]["title"] == json!(project)
     })
     .await;
     assert_eq!(fed["agents"]["agent-1"]["lane"], json!("running"));

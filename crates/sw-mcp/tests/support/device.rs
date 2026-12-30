@@ -31,9 +31,13 @@ impl IssuerPort for PinOnly {
 }
 
 pub fn config(port: u16) -> Config {
-    Config::parse(&format!(
+    Config::parse(&config_text(port, "e2e")).unwrap()
+}
+
+pub fn config_text(port: u16, slug: &str) -> String {
+    format!(
         r#"server = "ws://127.0.0.1:{port}/citadel"
-device_slug = "e2e"
+device_slug = "{slug}"
 sign_in_issuer = "work.avarok.net"
 approval_mode_new_controller_hours = 24
 ack_timeout_s = 600
@@ -47,8 +51,7 @@ per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
 "#
-    ))
-    .unwrap()
+    )
 }
 
 /// A signed-in, trusting Device home: keys, the pinned KAT issuer, an assertion for these keys,

@@ -16,6 +16,7 @@ pub const PURE_CRATES: &[&str] = &[
     "sw-protocol",
     "sw-crypto",
     "sw-client",
+    "sw-device",
     "sw-graph",
     "sw-view",
     "sw-app-core",

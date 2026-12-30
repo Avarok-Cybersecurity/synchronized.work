@@ -15,9 +15,21 @@ pub enum NodeRefusal {
     Unsupported(u8),
     /// Anything but `HELLO` before `HELLO`.
     NoHello,
+    /// A Device signed in for the app sent something other than what it may (`app_device`).
+    NotForAnApp,
     UnknownPerson,
+    /// The key was signed out; it can never enrol again.
+    SignedOut,
+    /// A Task id only a private space may have.
+    ReservedId,
     StaleEpoch,
+    /// A member list that lacks something its Device signed before.
+    StaleVersion,
+    /// The key is enrolled under another of the Person's Citadel accounts.
+    KeyInUse,
     NoSuchEndpoint,
+    /// Progress of an Agent whose Device never reported its state.
+    NoSuchAgent,
     TakenByAnotherPerson,
     CapReached(&'static str),
     AlreadyExists,
@@ -38,6 +50,7 @@ pub enum NodeRefusal {
     /// The relayed signal's audience is not an enrolled Endpoint of the kind it must reach.
     NoSuchRecipient,
     InboxFull,
+    RateLimited,
     /// A scratchpad rule (sent back to the writer in a `PAD_RECEIPT`).
     Pad(super::PadRefusal),
     /// A link-code rule (sent back to the minter in a `PAD_RECEIPT`).

@@ -12,7 +12,7 @@ use crate::ipc::Request;
 impl SwServer {
     #[tool(
         name = "project_status",
-        description = "A project's tasks and agents as this Device last saw them."
+        description = "A shared task tree's tasks and agents, for projects that use one. For what everyone is working on now, use work_list."
     )]
     async fn project_status(
         &self,

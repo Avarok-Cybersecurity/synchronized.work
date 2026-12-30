@@ -2,81 +2,11 @@
 //! acks they got, the ids it has seen, the locally trusted senders, and the event log that
 //! wakes agents. Only the adapter reads and writes `pad.json`; nothing here does I/O.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-/// A sender as its proof bound it: Person, Device, and the Device's sealing key (base64url).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sender {
-    pub id_fp: String,
-    pub device_cid: u64,
-    pub seal_pk: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Received {
-    pub project: String,
-    pub from: Sender,
-    pub body: String,
-    pub refs: Vec<String>,
-    /// The note's `iat` and `exp`.
-    pub at: u64,
-    pub exp: u64,
-    /// When this Device accepted it (the local rate counts these).
-    pub received_at: u64,
-    pub acked: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AckRec {
-    pub by: String,
-    pub at: u64,
-    pub reply: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sent {
-    pub project: String,
-    /// The Persons it was sealed to.
-    pub to: Vec<String>,
-    pub body: String,
-    pub refs: Vec<String>,
-    pub at: u64,
-    pub exp: u64,
-    pub acks: Vec<AckRec>,
-    /// The node's receipt: `None` until it arrives.
-    pub stored: Option<bool>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EventKind {
-    /// A verified note for this Device's Person.
-    Note,
-    /// A verified ack of a note this Device sent.
-    Ack,
-    /// The node refused a note or ack this Device sent.
-    Refused,
-    /// Someone spent an invite to one of this Person's projects (a `NOTIFY` from the node).
-    JoinRequested,
-    /// A person was admitted to a project: this Person, or someone joining theirs.
-    Joined,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EventRec {
-    pub cursor: u64,
-    pub kind: EventKind,
-    pub note_id: String,
-    /// The acker (`Ack`), the refusal reason (`Refused`) or the node's text (a join event).
-    pub detail: Option<String>,
-    /// A join event's subject: the project or Task name, as the node reports it.
-    pub subject: Option<String>,
-    /// An `Ack` or `Refused` already handed to a waiter. A `Note` stays live until acked.
-    pub consumed: bool,
-    pub exp: u64,
-}
+pub use super::records::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PadLimits {
@@ -106,9 +36,35 @@ pub struct PadState {
     pub trusted: BTreeMap<String, String>,
     /// Acks this Device sent and the note each acknowledges, until the node's receipt.
     pub acks_out: BTreeMap<String, String>,
+    /// Notes from this Person's own other Devices are hand-offs (`sw-mcp pad
+    /// trust-own-devices`); otherwise they are data like anyone's.
+    #[serde(default)]
+    pub own_handoffs: bool,
+    /// Every Device of this Person's ever seen, by `kid`; absent before the first.
+    #[serde(default)]
+    pub devices: Option<BTreeMap<String, OwnDevice>>,
+    /// Signed-out Devices of this Person, by `kid`: nothing is sealed to them or read from
+    /// them again, whatever the node lists.
+    #[serde(default)]
+    pub signed_out: BTreeMap<String, SignedOut>,
+    /// Sign-outs ordered here that the node has not relayed back yet, sent again until it does.
+    #[serde(default)]
+    pub sign_outs_due: BTreeSet<String>,
+    /// Other people's signed-out Devices, as `id_fp/kid`.
+    #[serde(default)]
+    pub others_signed_out: BTreeSet<String>,
 }
 
 impl PadState {
+    /// Whether the Person `id_fp` signed their Device `kid` out; `me` is this one's Person.
+    pub fn is_gone(&self, me: &str, id_fp: &str, kid: &str) -> bool {
+        if id_fp == me {
+            self.signed_out.contains_key(kid)
+        } else {
+            self.others_signed_out.contains(&format!("{id_fp}/{kid}"))
+        }
+    }
+
     pub(super) fn append(
         &mut self,
         kind: EventKind,
@@ -124,6 +80,8 @@ impl PadState {
             note_id: note_id.to_owned(),
             detail,
             subject: None,
+            agent: None,
+            about: None,
             consumed: false,
             exp,
         });
@@ -139,7 +97,7 @@ impl PadState {
         let pending = self
             .received
             .values()
-            .filter(|n| !n.acked && n.exp > now)
+            .filter(|n| n.from.id_fp == r.from.id_fp && !n.acked && n.exp > now)
             .count();
         if pending >= limits.pending_max {
             return Err(PadReject::PendingFull);
@@ -178,23 +136,30 @@ impl PadState {
         }
         let by = ack.by.clone();
         sent.acks.push(ack);
+        let writer = sent.agent.clone();
         self.seen.insert(ack_id.to_owned(), exp);
-        Ok(self.append(EventKind::Ack, note_id, Some(by), exp))
+        let cursor = self.append(EventKind::Ack, note_id, Some(by), exp);
+        self.last_is_about(writer);
+        Ok(cursor)
     }
 
     /// The node's receipt for `id`, a note or an ack this Device sent. A refused ack puts its
     /// note back among the pending, so it wakes the agent again. `None` if `id` is unknown.
     pub fn receipt(&mut self, id: &str, stored: bool, reason: String, now_ms: u64) -> Option<u64> {
-        let note_id = match self.acks_out.remove(id) {
+        let (note_id, about) = match self.acks_out.remove(id) {
             Some(note_id) => {
                 let n = self.received.get_mut(&note_id)?;
                 n.acked = n.acked && stored;
-                note_id
+                let by = n.answered_by.clone();
+                if !stored {
+                    n.answered_by = None;
+                }
+                (note_id, by)
             }
             None => {
                 let s = self.sent.get_mut(id)?;
                 s.stored = Some(stored);
-                id.to_owned()
+                (id.to_owned(), s.agent.clone())
             }
         };
         let exp = self
@@ -203,27 +168,17 @@ impl PadState {
             .map(|n| n.exp)
             .or_else(|| self.sent.get(&note_id).map(|s| s.exp))
             .unwrap_or(now_ms);
-        (!stored).then(|| self.append(EventKind::Refused, &note_id, Some(reason), exp))
+        (!stored).then(|| {
+            let cursor = self.append(EventKind::Refused, &note_id, Some(reason), exp);
+            self.last_is_about(about);
+            cursor
+        })
     }
 
-    /// The first live event after `after`. An `Ack` or `Refused` is handed out once; a `Note`
-    /// is handed to every waiter until this Device's Person acks it.
-    pub fn next_event(&mut self, after: u64) -> Option<EventRec> {
-        let received = &self.received;
-        let event = self.events.iter_mut().find(|e| {
-            e.cursor > after
-                && match e.kind {
-                    EventKind::Note => received.get(&e.note_id).is_some_and(|n| !n.acked),
-                    EventKind::Ack
-                    | EventKind::Refused
-                    | EventKind::JoinRequested
-                    | EventKind::Joined => !e.consumed,
-                }
-        })?;
-        if event.kind != EventKind::Note {
-            event.consumed = true;
+    fn last_is_about(&mut self, agent: Option<String>) {
+        if let Some(e) = self.events.last_mut() {
+            e.about = agent;
         }
-        Some(event.clone())
     }
 
     /// Forgets everything past its `exp`.

@@ -85,6 +85,21 @@ pub struct AppCtx {
     pub locale: String,
 }
 
+impl AppCtx {
+    /// What a link belongs to: the page, or the member themselves where they added the app for
+    /// themselves alone. That one opens in more than one place and shows one project in all.
+    pub fn place(&self) -> &str {
+        match self.scope {
+            Scope::SelfOnly { .. } => "self",
+            _ => &self.node_id,
+        }
+    }
+
+    pub fn is_personal(&self) -> bool {
+        matches!(self.scope, Scope::SelfOnly { .. })
+    }
+}
+
 /// The manifest's `limits.session` (`citadel-session-abi` §2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionLimits {

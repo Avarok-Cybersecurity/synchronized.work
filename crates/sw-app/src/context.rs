@@ -3,6 +3,7 @@
 //! theme, the locale and the host's ABI minor. The context is destructured field by field with
 //! no `..`, so a field added to `AppContext` stops this compiling until it is decided on.
 
+use citadel_app_sdk_types::abi::ABI_MINOR_CONVERSATION;
 use citadel_app_sdk_types::{AppContext, AppScope, Capability};
 use sw_app_core::{AppCtx, CanvasAbi, Granted, Scope, Size};
 use sw_graph::Motion;
@@ -42,6 +43,20 @@ pub fn granted_of(granted: &[Capability]) -> Granted {
 /// The App's motion: the host states no reduced-motion preference, so `config::SPRING`.
 pub fn motion() -> Motion {
     Motion::Full(config::SPRING)
+}
+
+/// Whether the app may show the conversation: the host draws one, and every capability it
+/// takes to be one of the member's devices is granted.
+pub fn may_talk(ctx: &AppContext) -> bool {
+    let needs = [
+        Capability::UiConversation,
+        Capability::Random,
+        Capability::Clock,
+        Capability::StorageLocal,
+        Capability::NetHost,
+        Capability::CitadelSession,
+    ];
+    ctx.sdk_abi_minor >= ABI_MINOR_CONVERSATION && needs.iter().all(|c| ctx.granted.contains(c))
 }
 
 pub fn ctx_of(ctx: &AppContext) -> AppCtx {

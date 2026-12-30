@@ -8,6 +8,7 @@ mod finish;
 mod flow;
 mod inbound;
 mod panel;
+mod talk;
 mod types;
 
 pub use types::{Effect, Input};
@@ -29,6 +30,7 @@ use crate::panel::{Notes, Panel};
 use crate::screen::Screen;
 use crate::screens::Composer;
 use crate::session::PushedSession;
+use crate::talk::In;
 use crate::transport::Transport;
 
 #[derive(Debug)]
@@ -51,6 +53,8 @@ pub struct App<M> {
     notices: NotifyQueue,
     graph: GraphView,
     composer: Composer,
+    /// Your machines' notes, on a host that shows a conversation.
+    talk: Option<talk::Conversation>,
     /// What is shown in the tree's place.
     panel: Option<Panel>,
     notes: Notes,
@@ -95,6 +99,7 @@ impl<M: HostText> App<M> {
             live: None,
             graph: GraphView::new(),
             composer: Composer::ReadOnly,
+            talk: None,
             panel: None,
             notes: Notes::Closed,
             frame: None,
@@ -138,6 +143,7 @@ impl<M: HostText> App<M> {
     pub fn start(&mut self) -> Vec<Effect> {
         let mut out = Vec::new();
         self.begin(&mut out);
+        self.talk_start(&mut out);
         self.finish(out)
     }
 
@@ -154,7 +160,11 @@ impl<M: HostText> App<M> {
             }
             Input::SessionState { status } => {
                 self.session.status(status.clone());
-                self.on_status(status, &mut out);
+                if self.session.is_nameless() {
+                    self.open(&mut out);
+                } else {
+                    self.on_status(status, &mut out);
+                }
             }
             Input::SessionMessage { body } => self.session_message(body, &mut out),
             Input::SessionOpenFailed { reason } => self.open_failed(&reason, &mut out),
@@ -162,11 +172,18 @@ impl<M: HostText> App<M> {
             Input::HttpFailed { reason } => {
                 self.fail(crate::screen::AppError::HttpFailed { reason })
             }
+            Input::Talk(input) => self.talk_input(input, &mut out),
+            // The page is over the canvas.
+            Input::Activate { .. } | Input::PointerUp { .. } | Input::Key { .. }
+                if self.talks() => {}
             Input::Activate { id } => self.activate(&id, &mut out),
             Input::PointerUp { x, y } => self.pointer_up(x, y, &mut out),
             Input::Key { key } => self.key(&key, &mut out),
             Input::Frame { dt_ms } => {
                 self.frame_tick(dt_ms);
+                if self.talk_wants_frames() {
+                    self.talk_input(In::Tick(dt_ms.max(0.0) as u64), &mut out);
+                }
                 if self.reading_tasks() {
                     self.search_again(&mut out);
                 }

@@ -3,9 +3,12 @@
 //! signed message passes `sw_protocol::gate::verify` — the one gate every party shares —
 //! before anything below looks at it.
 
+mod app_device;
+mod board;
 mod challenge;
 mod codec;
 mod coop;
+mod device;
 mod directory;
 mod dispatch;
 mod enrol;
@@ -13,12 +16,16 @@ mod fanout;
 mod feed;
 mod inbox;
 mod invite;
+mod joined;
 mod link;
 pub mod load;
+mod member_room;
+mod members;
 mod notify;
 mod pad;
 mod receipt;
 mod refusal;
+mod signed_out;
 mod significant;
 mod task;
 mod tree;
@@ -85,7 +92,11 @@ pub struct NodeCore {
     notifier: Notifier,
     pad: pad::ledger::Ledger,
     invites: invite::Invites,
+    boards: board::Boards,
+    work_rate: pad::ledger::Rate,
+    joined: members::JoinedNotes,
     feed: feed::Feed,
+    progress_rate: pad::ledger::Rate,
     links: link::Links,
     online: BTreeSet<Cid>,
     /// Sessions that sent `HELLO`, the first message of every session.
@@ -104,7 +115,11 @@ impl NodeCore {
             notifier: Notifier::default(),
             pad: pad::ledger::Ledger::default(),
             invites: invite::Invites::default(),
+            boards: board::Boards::default(),
+            work_rate: pad::ledger::Rate::default(),
+            joined: members::JoinedNotes::default(),
             feed: feed::Feed::default(),
+            progress_rate: pad::ledger::Rate::default(),
             links: link::Links::default(),
             online: BTreeSet::new(),
             greeted: BTreeSet::new(),
@@ -139,7 +154,10 @@ impl NodeCore {
         effects.extend(gone.iter().map(|id| Effect::Delete {
             key: inbox::key(cid, id),
         }));
+        effects.extend(self.sign_outs_for(cid));
+        effects.extend(self.directories_for(cid));
         effects.extend(self.pad_connected(cid, now_ms));
+        effects.extend(self.boards_for(cid, now_ms));
         effects
     }
 
@@ -151,12 +169,18 @@ impl NodeCore {
         self.feed.drop_session(cid);
     }
 
-    /// Live sessions of a Person for an event of `project`: every enrolled Endpoint, and the
-    /// accounts linked to the Person for that Project.
-    fn sessions_of(&self, person: &sw_model::IdFp, project: &str) -> Vec<Cid> {
+    /// Live sessions of a Person's enrolled Endpoints.
+    fn sessions_of(&self, person: &sw_model::IdFp) -> Vec<Cid> {
         let mut cids = self.directory.endpoints_of(person);
-        cids.extend(self.links.linked(person, project));
         cids.retain(|cid| self.online.contains(cid));
+        cids
+    }
+
+    /// Those, and the live accounts linked to the Person to view `project`.
+    fn viewing_sessions(&self, person: &sw_model::IdFp, project: &str) -> Vec<Cid> {
+        let mut cids = self.sessions_of(person);
+        let linked = self.links.linked(person, project).into_iter();
+        cids.extend(linked.filter(|cid| self.online.contains(cid)));
         cids.sort_unstable();
         cids.dedup();
         cids

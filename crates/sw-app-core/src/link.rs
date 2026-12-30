@@ -55,7 +55,7 @@ pub fn redeem(code: &str, ctx: &AppCtx) -> Result<(Vec<u8>, [u8; 32]), WireError
         code: code.to_owned(),
         acting_username: Some(ctx.acting_username.clone()),
         install_id: Some(ctx.install_id.clone()),
-        node_id: Some(ctx.node_id.clone()),
+        node_id: Some(ctx.place().to_owned()),
     }))
     .to_bytes()?;
     let id = sw_crypto::sha3_256(&bytes);
@@ -93,7 +93,7 @@ pub fn outcome(receipt: &PadReceipt, pending: &[u8; 32]) -> Option<LinkOutcome> 
     })
 }
 
-/// What `storage.user` keeps for one node: that the install is linked, and its Project.
+/// What `storage.user` keeps for one place (`AppCtx::place`): that the install is linked, and its Project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkRecord {
     pub project: Option<String>,
@@ -101,9 +101,9 @@ pub struct LinkRecord {
 
 pub const RECORD_VERSION: u64 = 1;
 
-/// One record per node the install is shown on.
-pub fn storage_key(node_id: &str) -> String {
-    format!("sw-link/{node_id}")
+/// One record per place the install is shown in.
+pub fn storage_key(ctx: &AppCtx) -> String {
+    format!("sw-link/{}", ctx.place())
 }
 
 impl LinkRecord {

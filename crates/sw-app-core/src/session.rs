@@ -40,15 +40,21 @@ impl PushedSession {
         }
     }
 
-    /// The `SessionOpen` reply: the agent-held account's CID on the server and its state.
+    /// The `SessionOpen` reply: the agent-held account's CID on the server and its state. The CID
+    /// is 0 while the agent still connects it for another window.
     pub fn opened(&mut self, cid: Cid, status: HostSessionStatus) {
-        self.cid = Some(cid);
+        self.cid = (cid != 0).then_some(cid);
         self.status = status;
     }
 
     /// `SessionEvent::State`.
     pub fn status(&mut self, status: HostSessionStatus) {
         self.status = status;
+    }
+
+    /// Connected, and opened before the agent knew its CID: opening again tells it.
+    pub fn is_nameless(&self) -> bool {
+        self.status == HostSessionStatus::Connected && self.cid.is_none()
     }
 
     /// `SessionEvent::Message`: one encoded `SwMessage` from the server.

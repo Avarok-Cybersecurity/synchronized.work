@@ -113,6 +113,7 @@ fn every_screen() -> Vec<Screen> {
             }),
         }),
         Screen::Empty(EmptyReason::NoProject),
+        Screen::Empty(EmptyReason::SignedIn),
         Screen::Empty(EmptyReason::NothingYet),
     ];
     screens.extend(every_error().into_iter().map(Screen::Error));
@@ -143,7 +144,7 @@ fn assert_fits(ops: &[DrawOp], what: &str) {
 fn every_screen_fits_a_390_px_pane() {
     let t = theme(Motion::Lite);
     for screen in every_screen() {
-        let ops = screens::ops(&screen, &t, NARROW, &FixedAdvance);
+        let ops = screens::ops(&screen, &screen.actions(), &t, NARROW, &FixedAdvance);
         assert!(ops.len() > 1, "{screen:?} draws something");
         assert_fits(&ops, &format!("{screen:?}"));
     }
@@ -155,12 +156,8 @@ fn every_screen_fits_a_390_px_pane() {
 #[test]
 fn the_buttons_of_a_narrow_screen_do_not_overlap() {
     let t = theme(Motion::Lite);
-    let ops = screens::ops(
-        &Screen::Error(AppError::NoIdentity),
-        &t,
-        NARROW,
-        &FixedAdvance,
-    );
+    let screen = Screen::Error(AppError::NoIdentity);
+    let ops = screens::ops(&screen, &screen.actions(), &t, NARROW, &FixedAdvance);
     let boxes: Vec<(f32, f32, f32, f32)> = ops
         .iter()
         .filter_map(|op| match op {

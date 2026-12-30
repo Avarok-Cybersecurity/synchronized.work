@@ -11,8 +11,14 @@ pub const VAR_INBOX_MAX_SIGNALS: &str = "SW_INBOX_MAX_SIGNALS";
 pub const VAR_INBOX_MAX_BYTES: &str = "SW_INBOX_MAX_BYTES";
 pub const VAR_MAX_PERSONS: &str = "SW_MAX_PERSONS";
 pub const VAR_MAX_TASKS: &str = "SW_MAX_TASKS";
+pub const VAR_TASKS_PER_PERSON: &str = "SW_TASKS_PER_PERSON";
+pub const VAR_PAD_BYTES_TOTAL: &str = "SW_PAD_BYTES_TOTAL";
 pub const VAR_PAD_RATE_PER_MIN: &str = "SW_PAD_RATE_PER_MIN";
 pub const VAR_PAD_PENDING_MAX: &str = "SW_PAD_PENDING_MAX";
+pub const VAR_PAD_PENDING_PER_WRITER: &str = "SW_PAD_PENDING_PER_WRITER";
+pub const VAR_PAD_BYTES_PER_PERSON: &str = "SW_PAD_BYTES_PER_PERSON";
+pub const VAR_WORK_RATE_PER_MIN: &str = "SW_WORK_RATE_PER_MIN";
+pub const VAR_PROGRESS_RATE_PER_MIN: &str = "SW_PROGRESS_RATE_PER_MIN";
 pub const VAR_SUBSCRIPTIONS_PER_SESSION: &str = "SW_SUBSCRIPTIONS_PER_SESSION";
 pub const VAR_SUBSCRIBERS_PER_PROJECT: &str = "SW_SUBSCRIBERS_PER_PROJECT";
 pub const VAR_LINK_REDEEM_PER_MIN: &str = "SW_LINK_REDEEM_PER_MIN";
@@ -39,10 +45,22 @@ pub struct Limits {
     pub inbox_max_bytes: usize,
     pub max_persons: usize,
     pub max_tasks: usize,
-    /// Scratchpad notes and acks one Person may send per minute.
+    pub tasks_per_person: usize,
+    /// Scratchpad notes one Person may send per minute, and as many acks. An `sw-mcp` drops
+    /// what is over ten notes a minute from one Person, so more here would lose some.
     pub pad_rate_per_min: usize,
     /// Notes pending (un-acked) for one target Person in one project.
     pub pad_pending_max: usize,
+    /// How many of those may be one writer's, so that nobody else is kept out.
+    pub pad_pending_per_writer: usize,
+    /// Bytes of live notes, their acks and work boards one Person's Devices may have stored.
+    pub pad_bytes_per_person: usize,
+    /// The same of everybody: it is all in the memory of one Durable Object.
+    pub pad_bytes_total: usize,
+    /// Work boards one Person's Devices may send per minute.
+    pub work_rate_per_min: usize,
+    /// Progress lines one Person's Devices may send per minute.
+    pub progress_rate_per_min: usize,
     /// Projects one session may be subscribed to at once.
     pub subscriptions_per_session: usize,
     /// Sessions subscribed to one project at once.
@@ -61,8 +79,14 @@ impl Limits {
             inbox_max_bytes: number(source, VAR_INBOX_MAX_BYTES)?,
             max_persons: number(source, VAR_MAX_PERSONS)?,
             max_tasks: number(source, VAR_MAX_TASKS)?,
+            tasks_per_person: number(source, VAR_TASKS_PER_PERSON)?,
+            pad_bytes_total: number(source, VAR_PAD_BYTES_TOTAL)?,
             pad_rate_per_min: number(source, VAR_PAD_RATE_PER_MIN)?,
             pad_pending_max: number(source, VAR_PAD_PENDING_MAX)?,
+            pad_pending_per_writer: number(source, VAR_PAD_PENDING_PER_WRITER)?,
+            pad_bytes_per_person: number(source, VAR_PAD_BYTES_PER_PERSON)?,
+            work_rate_per_min: number(source, VAR_WORK_RATE_PER_MIN)?,
+            progress_rate_per_min: number(source, VAR_PROGRESS_RATE_PER_MIN)?,
             subscriptions_per_session: number(source, VAR_SUBSCRIPTIONS_PER_SESSION)?,
             subscribers_per_project: number(source, VAR_SUBSCRIBERS_PER_PROJECT)?,
             link_redeem_per_min: number(source, VAR_LINK_REDEEM_PER_MIN)?,

@@ -7,6 +7,7 @@
 //!
 //! Subscriptions belong to a session and end with it; the marks are stored.
 
+mod agents;
 mod codec;
 pub(super) mod render;
 pub(super) mod serve;
@@ -16,7 +17,7 @@ use codec::{agent_from_bytes, agent_to_bytes, task_from_bytes, task_to_bytes};
 use std::collections::BTreeMap;
 
 use sw_model::{Cid, IdFp};
-use sw_protocol::payload::StatusUpdate;
+use sw_protocol::payload::{ProgressItem, StatusUpdate};
 
 use super::NodeRefusal;
 use super::pad::ledger::hex;
@@ -48,6 +49,9 @@ pub struct AgentMark {
     pub by: Author,
     /// The Agent's last `STATUS_UPDATE`, as its Device signed it.
     pub status: StatusUpdate,
+    /// Its last progress line, with a cursor after the status's own: a viewer learns of the
+    /// Agent first. Earlier lines are not kept.
+    pub last: Option<(u64, ProgressItem)>,
 }
 
 /// One entry of a Project's compacted log.
@@ -55,6 +59,8 @@ pub struct AgentMark {
 pub enum Entry<'a> {
     Task(&'a TaskMark),
     Agent(&'a AgentMark),
+    /// The last line of an Agent that has one.
+    Progress(&'a AgentMark, u64, &'a ProgressItem),
 }
 
 impl Entry<'_> {
@@ -62,6 +68,7 @@ impl Entry<'_> {
         match self {
             Self::Task(m) => m.cursor,
             Self::Agent(m) => m.cursor,
+            Self::Progress(_, cursor, _) => *cursor,
         }
     }
 }
@@ -109,15 +116,39 @@ impl Feed {
     }
 
     pub fn put_agent(&mut self, mark: AgentMark) {
-        self.advance(&mark.project, mark.cursor);
+        let latest = mark.last.as_ref().map_or(mark.cursor, |(c, _)| *c);
+        self.advance(&mark.project, latest);
         let key = (mark.project.clone(), mark.status.agent_id.clone());
         self.agents.insert(key, mark);
+    }
+
+    pub fn agent(&self, project: &str, agent: &str) -> Option<&AgentMark> {
+        self.agents.get(&(project.to_owned(), agent.to_owned()))
+    }
+
+    /// The Agent `agent` that the Device `from` reports, wherever it works.
+    pub fn agent_of(&self, agent: &str, from: Cid) -> Option<&AgentMark> {
+        let mut all = self.agents.values();
+        all.find(|m| m.status.agent_id == agent && m.by.from == from)
+    }
+
+    /// Forgets the Agents that worked on `task`; returns their keys.
+    pub fn drop_agents_of(&mut self, task: &str) -> Vec<String> {
+        let gone = |m: &AgentMark| m.status.task_id == task;
+        let keys = self.agents.iter().filter(|(_, m)| gone(m));
+        let keys = keys.map(|((p, a), _)| agent_mark_key(p, a)).collect();
+        self.agents.retain(|_, m| !gone(m));
+        keys
     }
 
     /// `project`'s entries after `since`, oldest first.
     pub fn after(&self, project: &str, since: u64) -> Vec<Entry<'_>> {
         let tasks = self.tasks.values().map(Entry::Task);
-        let agents = self.agents.values().map(Entry::Agent);
+        let agents = self.agents.values().flat_map(|m| {
+            let line = m.last.as_ref();
+            let line = line.map(|(cursor, item)| Entry::Progress(m, *cursor, item));
+            std::iter::once(Entry::Agent(m)).chain(line)
+        });
         let mut out: Vec<Entry<'_>> = tasks
             .chain(agents)
             .filter(|e| e.cursor() > since && Self::of(e) == project)
@@ -129,7 +160,7 @@ impl Feed {
     fn of<'a>(e: &Entry<'a>) -> &'a str {
         match e {
             Entry::Task(m) => &m.project,
-            Entry::Agent(m) => &m.project,
+            Entry::Agent(m) | Entry::Progress(m, ..) => &m.project,
         }
     }
 

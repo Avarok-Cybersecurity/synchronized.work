@@ -12,6 +12,7 @@ pub mod config;
 pub mod context;
 pub mod map;
 pub mod notes;
+pub mod sign_in;
 pub mod theme;
 
 #[cfg(target_arch = "wasm32")]
@@ -20,6 +21,8 @@ mod app;
 mod fetch;
 #[cfg(target_arch = "wasm32")]
 mod folder;
+#[cfg(target_arch = "wasm32")]
+mod talk;
 
 #[cfg(target_arch = "wasm32")]
 pub use app::{HostMeasure, SwApp};

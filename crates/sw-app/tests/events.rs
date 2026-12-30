@@ -7,8 +7,8 @@ use citadel_app_sdk_types::calls::{HttpMethod, SessionEvent, SessionStatus, Stre
 use citadel_app_sdk_types::{
     AppEvent, Bytes, KeyEvent, Modifiers, PointerEvent, PointerKind, PointerType, Refused,
 };
-use sw_app::map::status_of;
 use sw_app::map::{StreamStep, frame_input, http_request_of, input_of, read_step, reason_of};
+use sw_app::map::{complete_request_of, status_of};
 use sw_app_core::fallback::{HttpGet, PlanError};
 use sw_app_core::transport::{self, NO_IDENTITY, Transport};
 use sw_app_core::{Granted, HostSessionStatus, Input, Size};
@@ -214,4 +214,14 @@ fn the_stream_is_read_to_its_end_and_refused_past_the_bound() {
         StreamStep::TooLarge
     );
     assert_eq!(body, b"abc");
+}
+
+#[test]
+fn a_code_is_sent_through_the_apps_own_service() {
+    let complete = complete_request_of(b"{}".to_vec());
+    assert_eq!(complete.method, HttpMethod::Post);
+    assert_eq!(complete.url, "https://synchronized.work/sign-in/complete");
+    let json = ("content-type".to_owned(), "application/json".to_owned());
+    assert_eq!(complete.headers.into_iter().collect::<Vec<_>>(), [json]);
+    assert_eq!(complete.body.0, b"{}");
 }

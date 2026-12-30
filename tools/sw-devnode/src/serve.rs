@@ -92,16 +92,15 @@ impl Clock for WallClock {
 
 /// Runs the node until the process ends; returns only on a failure to start or a stop.
 pub fn run(o: Serve) -> Result<String, String> {
+    super::refusals::show()?;
     let provisioning = Provisioning::from_source(&vars(&o)?).map_err(|e| format!("{e:?}"))?;
     let bound = |port: u16| std::net::TcpListener::bind((o.bind, port)).map_err(|e| e.to_string());
     let ws = bound(o.port)?;
     let status_listener = bound(o.status_port)?;
     let status_addr = status_listener.local_addr().map_err(|e| e.to_string())?;
-    // The SDK binds its TCP listener itself: a free port is found by a probe that closes first.
-    let tcp = match o.tcp_port {
-        0 => bound(0)?.local_addr().map_err(|e| e.to_string())?,
-        port => std::net::SocketAddr::new(o.bind, port),
-    };
+    let ws_addr = ws.local_addr().map_err(|e| e.to_string())?;
+    // The SDK binds its TCP listener itself, port 0 included.
+    let tcp = std::net::SocketAddr::new(o.bind, o.tcp_port);
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -125,7 +124,7 @@ pub fn run(o: Serve) -> Result<String, String> {
             })
             .map_err(|e| format!("{e:?}"))?;
         println!("status {status_addr}");
-        println!("ready ws://{}:{}/citadel", o.bind, o.port);
+        println!("ready ws://{ws_addr}/citadel");
         node.await.map_err(|e| format!("{e:?}"))?;
         Ok("stopped".into())
     })

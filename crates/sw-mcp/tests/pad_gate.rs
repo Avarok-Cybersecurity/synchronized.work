@@ -19,6 +19,7 @@ async fn quiet(home: &sw_mcp::home::Home, after: u64) {
         Request::PadWait {
             after,
             max_wait_s: 3,
+            agent: None,
         },
         3,
     )
@@ -48,6 +49,7 @@ async fn only_a_proven_note_for_this_person_wakes_anyone_and_only_once() {
         Request::PadWait {
             after: 0,
             max_wait_s: 20,
+            agent: None,
         },
         20,
     )
@@ -89,6 +91,7 @@ async fn only_a_proven_note_for_this_person_wakes_anyone_and_only_once() {
         Request::PadWait {
             after: cursor,
             max_wait_s: 20,
+            agent: None,
         },
         20,
     )

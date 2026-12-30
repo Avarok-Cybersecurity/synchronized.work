@@ -7,8 +7,11 @@ mod checks;
 mod pad;
 mod types;
 
-pub use assertion::{AssertionRefusal, SIGN_IN_AUDIENCES};
-pub use pad::{BoundDevice, verify_pad, verify_proof};
+pub use assertion::{AssertionRefusal, SignedInFor};
+pub use pad::{
+    BoundDevice, SignedMembers, verify_joined, verify_members, verify_pad, verify_proof,
+    verify_sign_out,
+};
 pub use types::{KeyDirectory, KeyEntry, KeyRole, Refusal, Verified, Verifier};
 
 use sw_crypto::verify_signature;

@@ -17,13 +17,14 @@ use crate::theme::Hsl;
 pub const APP_ID: &str = "work.synchronized.app";
 /// The one `citadel.session` server (the manifest's `servers`).
 pub const SERVER: &str = "synchronized.work";
-/// The one `net.host` host (the manifest's `hosts`), for the HTTPS fallback.
+/// The one `net.host` host (the manifest's `hosts`): it takes a sign-in code to the
+/// issuer ([`crate::sign_in`]), and answers the HTTPS fallback.
 pub const POLL_HOST: &str = "synchronized.work";
 /// What "Copy the synchronized.work address" copies.
 pub const SITE_URL: &str = "https://synchronized.work";
 /// The manifest's `limits.session` (`citadel-session-abi` §2).
 pub const SESSION: SessionLimits = SessionLimits {
-    max_msg_bytes: 65536,
+    max_msg_bytes: 262_144,
     max_msgs_per_s: 8,
 };
 /// The topic of the shared folder with the notes (the manifest's `group.topic.*` topics).

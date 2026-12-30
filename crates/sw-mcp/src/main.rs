@@ -7,9 +7,11 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use sw_mcp::cli::{GateCmd, TrustCmd};
 use sw_mcp::cli_onboard::{InviteCmd, JoinCmd, ProjectCmd};
+use sw_mcp::cli_work::{DeviceCmd, WorkCmd};
 use sw_mcp::config::{CONFIG_EXIT, Config, KeyStoreKind};
 use sw_mcp::home::Home;
 use sw_mcp::hook::HookKind;
+use sw_protocol::agent::AgentName;
 
 #[derive(Debug, Parser)]
 #[command(name = "sw-mcp", version, about = "The synchronized.work MCP")]
@@ -31,9 +33,17 @@ enum Command {
         /// with `--dangerously-load-development-channels server:<this server's name>`).
         #[arg(long)]
         channel: bool,
+        /// What this agent is called here, for notes to it alone (`machine/name`); otherwise
+        /// what its client calls itself.
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<AgentName>,
     },
     /// The developer scratchpad: wait for events, read the inbox, ack, trust senders.
     Pad {
+        /// Do this as the agent of this name on this device: `post`, `ack`, `inbox`, `wait` and
+        /// `follow`. Without it, as you.
+        #[arg(long = "as", value_name = "NAME", global = true)]
+        name: Option<AgentName>,
         #[command(subcommand)]
         cmd: sw_mcp::cli_pad::PadCmd,
     },
@@ -54,8 +64,34 @@ enum Command {
     },
     /// Remove trusted Controllers whose kid starts with this prefix (8+ hex characters).
     Revoke { kid_prefix: String },
+    /// Everything a new machine needs: sign in, keep the daemon running, add it to Claude Code,
+    /// and list your machines. Run it again whenever you like: it does only what is missing.
+    Setup {
+        /// Accept every offer without asking (the sign-in still asks for its code).
+        #[arg(long)]
+        yes: bool,
+    },
     /// Sign this machine in with your Citadel identity (work.avarok.net), in the browser.
-    SignIn,
+    SignIn {
+        /// Print the result as JSON on standard output, and everything else on standard error.
+        #[arg(long)]
+        json: bool,
+    },
+    /// What you and everyone else is working on.
+    Work {
+        #[command(subcommand)]
+        cmd: WorkCmd,
+    },
+    /// Start the daemon at login (or stop doing so).
+    Service {
+        #[command(subcommand)]
+        cmd: sw_mcp::service::ServiceCmd,
+    },
+    /// Your own devices; sign one out.
+    Device {
+        #[command(subcommand)]
+        cmd: DeviceCmd,
+    },
     /// Create a project, or list the ones this device knows.
     Project {
         #[command(subcommand)]
@@ -92,6 +128,7 @@ fn load(home: &Home) -> Result<Config, ExitCode> {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    let explicit_home = args.home.is_some();
     let home = match Home::locate(args.home) {
         Ok(h) => h,
         Err(e) => {
@@ -105,9 +142,11 @@ fn main() -> ExitCode {
     };
     let result = match args.command {
         Command::Daemon => run_async(daemon(home, config)),
-        Command::Serve { channel } => run_async(sw_mcp::serve::run(home, config, channel)),
-        Command::Pad { cmd } => {
-            return match sw_mcp::cli_pad::run(&home, cmd) {
+        Command::Serve { channel, name } => {
+            run_async(sw_mcp::serve::run(home, config, channel, name))
+        }
+        Command::Pad { name, cmd } => {
+            return match sw_mcp::cli_pad::run(&home, name.as_ref(), cmd) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("sw-mcp: {e}");
@@ -131,7 +170,13 @@ fn main() -> ExitCode {
         Command::Gate { cmd } => sw_mcp::cli::gate(&home, cmd),
         Command::Trust { cmd } => sw_mcp::cli::trust(&home, &config, cmd),
         Command::Revoke { kid_prefix } => sw_mcp::cli::revoke(&home, &kid_prefix),
-        Command::SignIn => run_async(sw_mcp::cli_onboard::sign_in(home, config)),
+        Command::Setup { yes } => {
+            run_async(sw_mcp::setup_host::setup(home, config, explicit_home, yes))
+        }
+        Command::SignIn { json } => run_async(sw_mcp::cli_sign_in::sign_in(home, config, json)),
+        Command::Service { cmd } => sw_mcp::service::run(home.root(), &cmd),
+        Command::Work { cmd } => sw_mcp::cli_work::work(&home, cmd),
+        Command::Device { cmd } => sw_mcp::cli_work::device(&home, cmd),
         Command::Project { cmd } => sw_mcp::cli_onboard::project(&home, cmd),
         Command::Invite { cmd } => sw_mcp::cli_onboard::invite(&home, cmd),
         Command::Join { cmd } => sw_mcp::cli_onboard::join(&home, cmd),

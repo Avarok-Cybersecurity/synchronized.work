@@ -46,6 +46,7 @@ impl<M: HostText> App<M> {
             NextAction::OpenNotes => self.open_panel(PanelKind::Notes),
             NextAction::SaveNote => self.save_note(out),
             NextAction::ClosePanel => self.close_panel(),
+            NextAction::OpenTalk => self.enter_talk(out),
             NextAction::OpenSite => out.push(Effect::CopyText {
                 text: self.config.site_url.clone(),
             }),
@@ -54,7 +55,7 @@ impl<M: HostText> App<M> {
 
     /// Reopens what failed; the fold keeps its cursor, so nothing already seen is lost. A
     /// member without an identity may have one now: that attempt starts over.
-    fn retry(&mut self, out: &mut Vec<Effect>) {
+    pub(super) fn retry(&mut self, out: &mut Vec<Effect>) {
         let Screen::Error(error) = self.screen.clone() else {
             return;
         };
@@ -102,6 +103,9 @@ impl<M: HostText> App<M> {
     pub(super) fn key(&mut self, key: &str, out: &mut Vec<Effect>) {
         if self.screen == Screen::Live && self.panel.is_some() {
             return self.panel_key(key, out);
+        }
+        if self.is_link_shut() {
+            return;
         }
         if key == "Enter" {
             if let Some(primary) = self.screen.actions().first().copied() {

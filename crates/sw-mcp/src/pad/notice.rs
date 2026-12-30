@@ -24,11 +24,24 @@ impl PadState {
         }
         Some(cursor)
     }
+
+    /// Records that another agent's work collides with `agent`'s; only `agent` is woken.
+    pub fn overlap_in(&mut self, agent: &str, repo: &str, text: &str, exp: u64) -> u64 {
+        let cursor = self.append(EventKind::Overlap, "", Some(text.to_owned()), exp);
+        if let Some(e) = self.events.last_mut() {
+            e.subject = Some(repo.to_owned());
+            e.agent = Some(agent.to_owned());
+        }
+        cursor
+    }
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use super::super::wake::Waiting;
     use super::*;
 
     #[test]
@@ -47,10 +60,11 @@ mod tests {
             s.notice_in(EventKind::JoinRequested, "ab", "Acme", "x", 10)
                 .is_none()
         );
-        let e = s.next_event(0).unwrap();
+        let mut next = || s.next_for(0, Waiting::default(), &BTreeSet::new());
+        let e = next().unwrap();
         assert_eq!((e.cursor, e.kind), (c, EventKind::JoinRequested));
         assert_eq!(e.subject.as_deref(), Some("Acme"));
         // Handed out once: the next waiter after 0 gets nothing.
-        assert!(s.next_event(0).is_none());
+        assert!(next().is_none());
     }
 }

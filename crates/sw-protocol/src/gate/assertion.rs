@@ -7,10 +7,51 @@ use sw_crypto::kid_of;
 use sw_model::IdFp;
 
 use super::Refusal;
+use crate::body::Body;
+use crate::payload::Payload;
 use crate::ports::{IdentityPort, SignInClaims};
+use crate::signed::SwMessage;
 
-/// The audiences whose assertions may enrol an Endpoint here.
-pub const SIGN_IN_AUDIENCES: [&str; 2] = ["sw-mcp", "synchronized.work"];
+/// What a Device signed in for: the audience of the assertion that enrols it. No other
+/// audience may enrol an Endpoint here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignedInFor {
+    /// `sw-mcp`: one of the Person's machines.
+    Machine,
+    /// `synchronized.work`: the app, which reads along and writes notes.
+    App,
+}
+
+impl SignedInFor {
+    pub const fn audience(self) -> &'static str {
+        match self {
+            Self::Machine => "sw-mcp",
+            Self::App => "synchronized.work",
+        }
+    }
+
+    pub fn of(audience: &str) -> Option<Self> {
+        [Self::Machine, Self::App]
+            .into_iter()
+            .find(|k| k.audience() == audience)
+    }
+
+    /// What the ENROL by assertion in `enrol` says it is for. For one that [`super::verify`]
+    /// accepted before: nothing is verified again, and the issuer's key is not needed.
+    pub fn of_accepted_enrol(enrol: &[u8]) -> Option<Self> {
+        let SwMessage::Signed { typ: 11, signed } = SwMessage::from_bytes(enrol).ok()? else {
+            return None;
+        };
+        let Payload::Enrol(e) = Body::from_bytes(&signed.body.0).ok()?.payload else {
+            return None;
+        };
+        // sign-in-with-citadel §6: 0x01 ‖ u16be(len aud) ‖ aud ‖ …
+        let blob = e.assertion?.0;
+        let (head, rest) = blob.split_first_chunk::<3>()?;
+        let len = usize::from(u16::from_be_bytes([head[1], head[2]]));
+        Self::of(std::str::from_utf8(rest.get(..len)?).ok()?)
+    }
+}
 
 const DEVICE_SLUG_MAX: usize = 64;
 
@@ -36,7 +77,7 @@ pub(super) fn check_sign_in(
     let Ok(claims) = identity.open_assertion(blob, issuer) else {
         return refuse(AssertionRefusal::Invalid);
     };
-    if !SIGN_IN_AUDIENCES.contains(&claims.aud.as_str()) {
+    if SignedInFor::of(&claims.aud).is_none() {
         return refuse(AssertionRefusal::WrongAudience);
     }
     if now_ms / 1000 >= claims.exp_s {

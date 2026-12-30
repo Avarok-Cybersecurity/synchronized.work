@@ -13,7 +13,7 @@ use crate::fit::Area;
 use crate::measure::HostText;
 use crate::pace::Tier;
 use crate::painter::{CitadelPainter, Frame, FrameError, RectOnlyPainter};
-use crate::screen::{AppError, Screen};
+use crate::screen::{AppError, EmptyReason, NextAction, Screen};
 use crate::screens;
 use crate::toolbar;
 
@@ -21,14 +21,22 @@ impl<M: HostText> App<M> {
     fn ops(&self) -> Result<Vec<DrawOp>, AppError> {
         let (theme, size) = (&self.ctx.theme, self.ctx.size);
         if self.screen != Screen::Live {
-            return Ok(screens::ops(&self.screen, theme, size, &self.text));
+            let shut = Screen::Empty(EmptyReason::SignedIn);
+            let screen = if self.is_link_shut() {
+                &shut
+            } else {
+                &self.screen
+            };
+            let mut actions = screen.actions();
+            actions.extend(self.has_talk().then_some(NextAction::OpenTalk));
+            return Ok(screens::ops(screen, &actions, theme, size, &self.text));
         }
         if let Some(panel) = &self.panel {
-            return Ok(panel.ops(&self.notes, theme, size, &self.text));
+            return Ok(panel.ops(&self.notes, self.ctx.is_personal(), theme, size, &self.text));
         }
         let footer = composer::footer(self.composer, theme, size, &self.text);
-        let actions = toolbar::live_actions(&self.notes);
-        let bar = toolbar::bar(actions, theme, footer.top, &self.config.fit, &self.text);
+        let actions = toolbar::live_actions(&self.notes, self.has_talk());
+        let bar = toolbar::bar(&actions, theme, footer.top, &self.config.fit, &self.text);
         let area = Area {
             x: theme.margin,
             y: theme.margin,

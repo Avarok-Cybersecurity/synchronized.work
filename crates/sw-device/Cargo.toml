@@ -1,0 +1,23 @@
+[package]
+name = "sw-device"
+description = "PURE. One Device of a Person, wherever it runs: finishing a sign-in and checking the assertion, the issuer's pinned key, the messages it signs, and what Devices are called. sw-mcp and the Citadel App are both one."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+sw-model.workspace = true
+sw-protocol.workspace = true
+sw-crypto.workspace = true
+citadel-identity.workspace = true
+ciborium.workspace = true
+data-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true

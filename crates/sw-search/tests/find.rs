@@ -138,3 +138,29 @@ fn a_large_project_is_read_a_step_at_a_time_and_answers_meanwhile() {
     let under = search.find(tasks, "step", Some("t001"), 5).unwrap();
     assert_eq!(under.len(), 1);
 }
+
+/// The index over all Tasks is approximate: of 500 near-alike titles it passed over the nearest
+/// for four questions in ten, and for which ones differed between machines.
+#[test]
+fn the_nearest_of_many_alike_is_the_one_found_whichever_is_asked_for() {
+    use sw_model::embedding::{cosine, embed};
+    let title = |i: usize| format!("Step {i} of part {}", i % 9);
+    let mut tasks = vec![task("p", "The project", None)];
+    tasks.extend((0..500).map(|i| task(&format!("t{i}"), &title(i), Some("p"))));
+    let nearest = |question: &str| {
+        let like = embed(question, "");
+        let all = (0..500).map(|i| (cosine(&like, &embed(&title(i), "")), i));
+        let best = all.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        format!("t{}", best.unwrap().1)
+    };
+    let mut search = TaskSearch::new();
+    let mut missed = Vec::new();
+    for i in (0..500).step_by(7) {
+        let question = format!("step {i}");
+        let found = search.find(tasks.clone(), &question, None, 3).unwrap();
+        if found[0].id != nearest(&question) {
+            missed.push(i);
+        }
+    }
+    assert_eq!(missed, [0usize; 0]);
+}

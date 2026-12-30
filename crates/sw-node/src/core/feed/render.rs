@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 use sw_model::IdFp;
 use sw_model::visibility::{Level, Viewer, bodies_shown, level, title_shown};
 use sw_protocol::payload::{
-    Event, EventBody, Payload, StatusUpdate, TaskFields, TaskOp, TaskWrite,
+    Event, EventBody, Payload, ProgressEvent, ProgressItem, StatusUpdate, TaskFields, TaskOp,
+    TaskWrite,
 };
 use sw_protocol::signed::SwMessage;
 use sw_protocol::wire::{Raw, Wire};
@@ -74,6 +75,7 @@ fn event(
 ) -> Result<Vec<u8>, WireError> {
     let kind = match typ {
         2 => "status_update",
+        3 => "progress_event",
         _ => "task_write",
     };
     let event = Event {
@@ -140,6 +142,25 @@ fn agent_event(tree: &Tree, lens: &Lens<'_>, m: &AgentMark) -> Result<Option<Vec
     .map(Some)
 }
 
+/// An Agent's last line, for viewers who are shown bodies.
+fn line_event(
+    tree: &Tree,
+    lens: &Lens<'_>,
+    m: &AgentMark,
+    cursor: u64,
+    item: &ProgressItem,
+) -> Result<Option<Vec<u8>>, WireError> {
+    let task = tree.get(&m.status.task_id);
+    if !task.is_some_and(|t| bodies_shown(lens.level(t))) {
+        return Ok(None);
+    }
+    let line = ProgressEvent {
+        agent_id: m.status.agent_id.clone(),
+        events: vec![item.clone()],
+    };
+    event(&m.project, cursor, 3, &m.by, Payload::ProgressEvent(line)).map(Some)
+}
+
 /// The `EVENT` bytes `entry` makes for this viewer, if it may see anything of it.
 pub fn render(
     tree: &Tree,
@@ -149,5 +170,6 @@ pub fn render(
     match entry {
         Entry::Task(m) => task_event(tree, lens, m),
         Entry::Agent(m) => agent_event(tree, lens, m),
+        Entry::Progress(m, cursor, item) => line_event(tree, lens, m, cursor, item),
     }
 }

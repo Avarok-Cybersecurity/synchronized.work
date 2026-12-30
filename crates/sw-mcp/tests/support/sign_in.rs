@@ -17,14 +17,6 @@ pub fn hex32(j: &Json, key: &str) -> [u8; 32] {
         .unwrap()
 }
 
-pub fn state(j: &Json) -> [u8; 16] {
-    BASE64URL_NOPAD
-        .decode(j["state_b64url"].as_str().unwrap().as_bytes())
-        .unwrap()
-        .try_into()
-        .unwrap()
-}
-
 pub fn issuer_key(j: &Json) -> ServerKey {
     let seed = hex32(&j["issuer"]["key"], "seed_hex");
     ServerKey::from_seed(&seed)

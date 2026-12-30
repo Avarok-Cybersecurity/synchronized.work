@@ -24,10 +24,10 @@ impl IssuerPort for Pinned {
     }
 }
 
-fn config(port: u16) -> String {
+fn config(port: u16, name: &str) -> String {
     format!(
         r#"server = "ws://127.0.0.1:{port}/citadel"
-device_slug = "dev"
+device_slug = "{name}"
 sign_in_issuer = "{ISSUER}"
 approval_mode_new_controller_hours = 24
 ack_timeout_s = 600
@@ -49,12 +49,12 @@ refusals_per_min_before_pause = 3
     )
 }
 
-pub fn write(dir: &str, port: u16, seed: &str) -> Result<String, String> {
+pub fn write(dir: &str, port: u16, seed: &str, name: &str) -> Result<String, String> {
     let e = |e: &dyn std::fmt::Display| e.to_string();
     let identity = Identity::from_seed(&super::seed32(seed)?);
     let home = Home::locate(Some(dir.into())).map_err(|x| e(&x))?;
     home.ensure_layout().map_err(|x| e(&x))?;
-    write_private(&home.config(), config(port).as_bytes()).map_err(|x| e(&x))?;
+    write_private(&home.config(), config(port, name).as_bytes()).map_err(|x| e(&x))?;
     let keys = DeviceKeys::generate(&mut OsEntropy);
     write_private(
         &home.device_keys(),
@@ -79,7 +79,7 @@ pub fn write(dir: &str, port: u16, seed: &str) -> Result<String, String> {
     let assertion = SignInAssertion {
         identity: MlDsa65Pk::from_bytes(identity.public_key().as_bytes())
             .map_err(|x| format!("{x:?}"))?,
-        device: keys.device_label("dev"),
+        device: keys.device_label(name),
         aud: "sw-mcp".into(),
         exp_s: now_ms() / 1000 + 86_400,
         nonce: [0x42; 32],

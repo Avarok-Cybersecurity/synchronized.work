@@ -9,7 +9,7 @@ use crate::column::Column;
 use crate::copy;
 use crate::ctx::{AppTheme, Size};
 use crate::painter::TextMeasure;
-use crate::screen::{EmptyReason, Screen};
+use crate::screen::{EmptyReason, NextAction, Screen};
 
 pub use crate::composer::{Composer, composer_footer};
 
@@ -18,9 +18,10 @@ pub(crate) fn inner_width(theme: &AppTheme, size: Size) -> f32 {
 }
 
 /// The draw list of every screen but [`Screen::Live`] (an empty list for that one), laid out
-/// for a pane of `size` with the host's `measure`.
+/// with a button for each of `actions`, for a pane of `size` with the host's `measure`.
 pub fn ops(
     screen: &Screen,
+    actions: &[NextAction],
     theme: &AppTheme,
     size: Size,
     measure: &dyn TextMeasure,
@@ -37,6 +38,11 @@ pub fn ops(
         Screen::Empty(EmptyReason::NoProject) => (
             copy::EMPTY_NO_PROJECT_TITLE,
             own(copy::EMPTY_NO_PROJECT_BODY),
+            theme.muted,
+        ),
+        Screen::Empty(EmptyReason::SignedIn) => (
+            copy::EMPTY_SIGNED_IN_TITLE,
+            own(copy::EMPTY_SIGNED_IN_BODY),
             theme.muted,
         ),
         Screen::Empty(EmptyReason::NothingYet) => (
@@ -71,7 +77,7 @@ pub fn ops(
             }
         }
     }
-    c.buttons(&screen.actions());
+    c.buttons(actions);
     c.ops
 }
 

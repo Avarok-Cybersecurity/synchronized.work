@@ -60,6 +60,9 @@ impl NodeCore {
             self.inbox.load(cid, q);
         } else if !self.pad_load(key, value).map_err(fail)?
             && !self.invite_load(key, value).map_err(fail)?
+            && !self.board_load(key, value).map_err(fail)?
+            && !self.sign_out_load(key, value).map_err(fail)?
+            && !self.members_load(key, value).map_err(fail)?
             && !self.link_load(key, value).map_err(fail)?
             && !self.feed_load(key, value).map_err(fail)?
         {

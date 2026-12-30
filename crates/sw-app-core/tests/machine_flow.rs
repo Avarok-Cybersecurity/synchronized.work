@@ -6,7 +6,6 @@
 mod support;
 
 use support::*;
-use sw_app_core::link::storage_key;
 use sw_app_core::*;
 use sw_protocol::payload::{Payload, Subscribe};
 
@@ -29,7 +28,7 @@ fn the_first_run_reads_the_link_opens_the_session_and_asks_for_a_code() {
     let mut app = app(granted(true, true), CanvasAbi::Cw5);
     let start = app.start();
     assert!(start.contains(&Effect::ReadUserStorage {
-        key: storage_key(NODE)
+        key: format!("sw-link/{NODE}")
     }));
     assert!(start.contains(&Effect::SessionOpen {
         server: "synchronized.work".into()
@@ -65,7 +64,7 @@ fn a_redeemed_code_is_saved_and_subscribes_the_bound_project() {
         body: receipt(pending, true, "p1", None),
     });
     assert!(out.contains(&Effect::WriteUserStorage {
-        key: storage_key(NODE),
+        key: format!("sw-link/{NODE}"),
         value: linked_to("p1")
     }));
     assert_eq!(subscribed(&out), Some(("p1".into(), 0)));
@@ -194,4 +193,33 @@ fn without_the_notifications_grant_a_notify_is_dropped() {
         })
         .is_empty()
     );
+}
+
+/// The agent answers a second window's open while it still connects the first one's: "connecting",
+/// and no CID yet. What this app signs carries the CID, so it asks again once connected.
+#[test]
+fn a_session_opened_before_its_cid_was_known_is_opened_again_for_it() {
+    let mut app = app(granted(true, true), CanvasAbi::Cw5);
+    let open = Effect::SessionOpen {
+        server: "synchronized.work".into(),
+    };
+    app.start();
+    app.handle(Input::LinkLoaded {
+        record: Some(linked_to("p1")),
+    });
+    app.handle(Input::SessionOpened {
+        cid: 0,
+        status: HostSessionStatus::Connecting,
+    });
+    let connected = Input::SessionState {
+        status: HostSessionStatus::Connected,
+    };
+    let out = app.handle(connected);
+    assert!(out.contains(&open), "{out:?}");
+    assert!(!out.iter().any(|e| matches!(e, Effect::SessionSend { .. })));
+    let out = app.handle(Input::SessionOpened {
+        cid: 0x1234,
+        status: HostSessionStatus::Connected,
+    });
+    assert_eq!(subscribed(&out), Some(("p1".into(), 0)));
 }

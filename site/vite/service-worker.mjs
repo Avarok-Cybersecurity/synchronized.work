@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const siteDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 /** Precached besides the build's own files; each is a file in public/ (or the shell, "/"). */
-export const SHELL = ['/', '/offline', '/offline.css', '/logo.svg', '/favicon.svg', '/site.webmanifest', '/icon-192.png'];
+export const SHELL = ['/', '/theme.js', '/offline', '/offline.css', '/logo.svg', '/favicon.svg', '/site.webmanifest', '/icon-192.png'];
 const PUBLIC_FILE = { '/offline': 'offline.html' };
 
 /** The plugin, for a build of the commit in SITE_BUILD_SHA (required: no build is unversioned). */
@@ -23,21 +23,25 @@ export function serviceWorker() {
   return {
     name: 'synchronized-work-service-worker',
     apply: 'build',
-    generateBundle(_options, bundle) {
-      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html').map((f) => `/${f}`).sort();
-      const digest = createHash('sha3-256');
-      for (const f of built) digest.update(`${f}\n`);
-      for (const url of SHELL.filter((u) => u !== '/')) {
-        digest.update(`${url}\n`).update(readFileSync(path.join(siteDir, 'public', PUBLIC_FILE[url] ?? url.slice(1))));
-      }
-      const source = readFileSync(path.join(siteDir, 'sw', 'sw.js'), 'utf8');
-      digest.update(source);
-      const version = `${buildSha}-${digest.digest('hex').slice(0, 16)}`;
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: `const VERSION = ${JSON.stringify(version)};\nconst PRECACHE = ${JSON.stringify([...SHELL, ...built])};\n${source}`,
-      });
+    // Last: vite drops the pages' empty entry chunks from the bundle in this same hook.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.html')).map((f) => `/${f}`).sort();
+        const digest = createHash('sha3-256');
+        for (const f of built) digest.update(`${f}\n`);
+        for (const url of SHELL.filter((u) => u !== '/')) {
+          digest.update(`${url}\n`).update(readFileSync(path.join(siteDir, 'public', PUBLIC_FILE[url] ?? url.slice(1))));
+        }
+        const source = readFileSync(path.join(siteDir, 'sw', 'sw.js'), 'utf8');
+        digest.update(source);
+        const version = `${buildSha}-${digest.digest('hex').slice(0, 16)}`;
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: `const VERSION = ${JSON.stringify(version)};\nconst PRECACHE = ${JSON.stringify([...SHELL, ...built])};\n${source}`,
+        });
+      },
     },
   };
 }

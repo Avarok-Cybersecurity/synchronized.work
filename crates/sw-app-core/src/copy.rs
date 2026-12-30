@@ -18,10 +18,16 @@ pub const LINK_FIELD_LABEL: &str = "Link code";
 pub const LINK_PENDING: &str = "Checking the code with synchronized.work...";
 pub const LINK_REFUSED: &str = "That code was not accepted. Get a new one and try again.";
 
-pub const EMPTY_NO_PROJECT_TITLE: &str = "Linked, with no project for this page yet";
+pub const EMPTY_NO_PROJECT_TITLE: &str = "Linked, with no project yet";
 pub const EMPTY_NO_PROJECT_BODY: &[&str] = &[
     "Get a code for a project with sw-mcp link-code,",
     "then link again with the new code.",
+];
+pub const EMPTY_SIGNED_IN_TITLE: &str = "No project is linked here";
+pub const EMPTY_SIGNED_IN_BODY: &[&str] = &[
+    "synchronized.work takes a link code only while this app is signed out.",
+    "Under Your machines, choose Sign this app out. Then choose Project board,",
+    "type the code there, and sign in again.",
 ];
 pub const EMPTY_NOTHING_TITLE: &str = "Nothing to show yet";
 pub const EMPTY_NOTHING_BODY: &[&str] = &[
@@ -41,6 +47,7 @@ pub const ACTION_FIND_TASK: &str = "Find a task";
 pub const ACTION_OPEN_NOTES: &str = "Project notes";
 pub const ACTION_SAVE_NOTE: &str = "Save note";
 pub const ACTION_CLOSE_PANEL: &str = "Back to the tree";
+pub const ACTION_OPEN_TALK: &str = "Your machines";
 
 pub const FIND_TITLE: &str = "Find a task";
 pub const FIND_FIELD_LABEL: &str = "Words of the task";
@@ -53,6 +60,7 @@ pub const NOTES_TITLE: &str = "Project notes";
 pub const NOTES_FIELD_LABEL: &str = "New note";
 pub const NOTES_HINT: &str = "Type a note and press Enter. Everyone with this page can read and \
      change these notes. They reach a member while you both have the page open.";
+pub const NOTES_HINT_PERSONAL: &str = "Type a note and press Enter. Only you see these notes.";
 pub const NOTES_OPENING: &str = "Opening the notes...";
 pub const NOTES_NONE: &str = "No notes yet.";
 pub const NOTE_NOT_SAVED: &str = "The note was not saved:";

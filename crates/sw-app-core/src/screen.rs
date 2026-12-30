@@ -2,6 +2,7 @@
 
 use crate::copy;
 use crate::link::{CodeEntry, Refused};
+pub use crate::next_action::NextAction;
 use crate::painter::FrameError;
 use crate::refusal::OpenRefusal;
 
@@ -31,6 +32,8 @@ pub struct LinkScreen {
 pub enum EmptyReason {
     /// The link bound no Project to this node.
     NoProject,
+    /// Not linked, and signed in for the conversation: the node takes no code from the app then.
+    SignedIn,
     /// Subscribed; no Task is visible yet.
     NothingYet,
 }
@@ -71,68 +74,6 @@ pub enum AppError {
         reason: String,
     },
     Frame(FrameError),
-}
-
-/// What the screen's button does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NextAction {
-    /// Reopen the transport; the fold resumes from its cursor.
-    Retry,
-    EnterLinkCode,
-    SubmitCode,
-    /// Hand the member the site's address (the host opens internal links only).
-    OpenSite,
-    /// Look for a Task by its words.
-    FindTask,
-    /// The Project's shared notes.
-    OpenNotes,
-    SaveNote,
-    /// Back to the tree.
-    ClosePanel,
-}
-
-impl NextAction {
-    /// The region id of its button (in the contract's id grammar).
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Retry => "retry",
-            Self::EnterLinkCode => "enter-code",
-            Self::SubmitCode => "submit-code",
-            Self::OpenSite => "open-site",
-            Self::FindTask => "find-task",
-            Self::OpenNotes => "open-notes",
-            Self::SaveNote => "save-note",
-            Self::ClosePanel => "close-panel",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        [
-            Self::Retry,
-            Self::EnterLinkCode,
-            Self::SubmitCode,
-            Self::OpenSite,
-            Self::FindTask,
-            Self::OpenNotes,
-            Self::SaveNote,
-            Self::ClosePanel,
-        ]
-        .into_iter()
-        .find(|a| a.id() == id)
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Retry => copy::ACTION_RETRY,
-            Self::EnterLinkCode => copy::ACTION_ENTER_CODE,
-            Self::SubmitCode => copy::ACTION_SUBMIT_CODE,
-            Self::OpenSite => copy::ACTION_OPEN_SITE,
-            Self::FindTask => copy::ACTION_FIND_TASK,
-            Self::OpenNotes => copy::ACTION_OPEN_NOTES,
-            Self::SaveNote => copy::ACTION_SAVE_NOTE,
-            Self::ClosePanel => copy::ACTION_CLOSE_PANEL,
-        }
-    }
 }
 
 impl AppError {
@@ -239,7 +180,9 @@ impl Screen {
             Self::Empty(EmptyReason::NoProject) => {
                 vec![NextAction::EnterLinkCode, NextAction::OpenSite]
             }
-            Self::Empty(EmptyReason::NothingYet) => vec![NextAction::OpenSite],
+            Self::Empty(EmptyReason::SignedIn | EmptyReason::NothingYet) => {
+                vec![NextAction::OpenSite]
+            }
             Self::Error(e) => e.actions(),
         }
     }

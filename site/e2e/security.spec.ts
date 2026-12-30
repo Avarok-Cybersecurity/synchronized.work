@@ -9,7 +9,7 @@ test('every page and asset carries the Worker\'s strict CSP', async ({ request }
   const html = await page.text();
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   expect(asset, 'the shell names its script').toBeTruthy();
-  for (const path of ['/', '/p/demo', '/auth/return', String(asset), '/favicon.svg', '/og-image.png', '/sw.js', '/site.webmanifest', '/healthz']) {
+  for (const path of ['/', '/p/demo', '/sign-in', '/auth/return', '/theme.js', String(asset), '/favicon.svg', '/og-image.png', '/sw.js', '/site.webmanifest', '/healthz']) {
     const csp = (await request.get(path)).headers()['content-security-policy'] ?? '';
     for (const directive of STRICT) expect(csp, `${path}: ${directive}`).toContain(directive);
     expect(csp, path).not.toContain('unsafe-inline');
@@ -17,13 +17,14 @@ test('every page and asset carries the Worker\'s strict CSP', async ({ request }
   expect(page.headers()['x-content-type-options']).toBe('nosniff');
 });
 
-test('the landing and the demo run with no CSP violation and no third-party request', async ({ page, baseURL }) => {
+test('the home page, sign-in and the demo run with no CSP violation and no third-party request', async ({ page, baseURL }) => {
   const violations = await watchCsp(page);
   const foreign: string[] = [];
   page.on('request', (r) => {
     if (new URL(r.url()).origin !== baseURL) foreign.push(r.url());
   });
   await page.goto('/');
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('.sign-in')).toHaveAttribute('data-health', 'unprovisioned');
   await page.getByRole('link', { name: 'Demo', exact: true }).click();
   await expect(page.locator('.react-flow__node')).toHaveCount(14);
@@ -47,5 +48,7 @@ test('the installers are served as the scripts they are', async ({ request }) =>
   expect(await ps1.text()).toContain('sw-mcp-windows-x64.zip');
   const sh = await request.get('/install.sh');
   expect(sh.status()).toBe(200);
-  expect(await sh.text()).toContain('sw-mcp-linux-x64.tar.gz');
+  const script = await sh.text();
+  expect(script).toContain('sw-mcp-linux-x64.tar.gz');
+  expect(script).toContain('sw-mcp-linux-arm64.tar.gz');
 });

@@ -157,9 +157,6 @@ fn expired_notes_are_deleted_and_not_delivered() {
         .iter()
         .any(|e| matches!(e, sw_node::core::Effect::Delete { key } if key.starts_with("pad/")));
     assert!(deleted, "the expired note is deleted");
-    assert!(
-        !later
-            .iter()
-            .any(|e| matches!(e, sw_node::core::Effect::Send { .. }))
-    );
+    let sent = w.apply(later);
+    assert!(to(&sent, &note).is_empty());
 }
