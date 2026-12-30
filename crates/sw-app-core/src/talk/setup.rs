@@ -34,6 +34,8 @@ const WORDS: usize = 6;
 pub struct Setup {
     known: BTreeSet<String>,
     pub waited_ms: u64,
+    /// The person asked for it. Shown unasked, where no machine is signed in, it never runs late.
+    asked: bool,
 }
 
 impl Setup {
@@ -41,7 +43,21 @@ impl Setup {
         Self {
             known: devices.machines().map(|(kid, _)| kid.clone()).collect(),
             waited_ms: 0,
+            asked: true,
         }
+    }
+
+    /// Where no machine is signed in: whichever signs in is the one waited for.
+    pub fn first() -> Self {
+        Self {
+            known: BTreeSet::new(),
+            waited_ms: 0,
+            asked: false,
+        }
+    }
+
+    pub fn asked(&self) -> bool {
+        self.asked
     }
 
     /// The machine that was not there when the person asked, and is signed in now.
@@ -55,7 +71,7 @@ impl Setup {
 
     /// Whether time still changes what is shown.
     pub fn waits(&self, devices: &Devices) -> bool {
-        self.waited_ms < LATE_MS && self.arrived(devices).is_none()
+        self.asked && self.waited_ms < LATE_MS && self.arrived(devices).is_none()
     }
 }
 
@@ -82,18 +98,13 @@ fn step(heading: &str, says: &str, label: &str, text: &str) -> ConversationStep 
 
 fn steps() -> Vec<ConversationStep> {
     vec![
-        step(
-            "Mac or Linux",
-            "In a terminal. It prints a short link and three words: open the link where you are signed in to Citadel, check the words, and type the code it shows into the terminal.",
-            "Copy the line",
-            LINE,
-        ),
-        step(
-            "A machine without a screen",
-            "The same line, over SSH. Open the link it prints on this computer: the machine itself needs no browser.",
-            "Copy the line",
-            LINE,
-        ),
+        ConversationStep {
+            lines: vec![
+                "In a terminal. It prints a short link and three words: open the link where you are signed in to Citadel, check the words, and type the code it shows into the terminal.".into(),
+                "On a machine without a screen, run it over SSH and open the link on this computer: the machine itself needs no browser.".into(),
+            ],
+            ..step("Mac or Linux", "", "Copy the line", LINE)
+        },
         step(
             "Windows, first",
             "In PowerShell, on Windows x64. It installs sw-mcp.",
@@ -122,6 +133,10 @@ fn status(setup: &Setup, devices: &Devices, listing: Listing) -> (ConversationSt
         return (said(Kind::Done, &text), fingerprint(kid));
     }
     let status = match listing {
+        Listing::Listed if !setup.asked => said(
+            Kind::Waiting,
+            "Waiting for your first machine. It appears here by itself.",
+        ),
         Listing::Listed if setup.waited_ms < LATE_MS => said(
             Kind::Waiting,
             "Waiting for a new machine. Nothing has appeared yet.",
@@ -151,14 +166,33 @@ pub fn card(setup: &Setup, devices: &Devices, listing: Listing) -> ConversationC
         id: id.into(),
         label: label.into(),
     };
-    let mut actions = vec![act(action::NOTES, "Back to the notes")];
-    if status.kind == Kind::Done {
+    let done = status.kind == Kind::Done;
+    let mut actions = Vec::new();
+    if setup.asked || done {
+        let label = if done {
+            "See the notes"
+        } else {
+            "Back to the notes"
+        };
+        actions.push(act(action::NOTES, label));
+    }
+    if done {
         actions.push(act(action::SETUP, "Set up another"));
     }
+    let (heading, lead) = match setup.asked {
+        true => (
+            "Set up a machine",
+            "Run one line on each machine whose coding agents should appear here. This page waits, and says when the machine is there.",
+        ),
+        false => (
+            "Add your first machine",
+            "Run this line on a machine whose coding agents should appear here. This page waits, and says when the machine is there.",
+        ),
+    };
     ConversationCard {
-        heading: "Set up a machine".into(),
+        heading: heading.into(),
         lines: vec![
-            "Run one line on each machine whose coding agents should appear here. This page waits, and says when the machine is there.".into(),
+            lead.into(),
             line(&format!(
                 "The line installs sw-mcp, signs the machine in as you, keeps it running, and offers to add itself to each coding agent it finds there: {agents}."
             )),

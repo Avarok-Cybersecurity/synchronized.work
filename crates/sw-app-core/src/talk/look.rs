@@ -3,9 +3,9 @@
 
 use citadel_app_sdk_types::calls::DialogAction;
 use citadel_app_sdk_types::calls::conversation::{
-    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationBot, ConversationIcon as Icon,
-    ConversationItem, ConversationLayout, ConversationLook, ConversationParty, ConversationSection,
-    ConversationSkin,
+    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationBot, ConversationCard,
+    ConversationGuide, ConversationIcon as Icon, ConversationItem, ConversationLayout,
+    ConversationLook, ConversationParty, ConversationSection, ConversationSkin, ConversationStep,
 };
 
 use super::boards::Boards;
@@ -77,6 +77,33 @@ fn sections() -> Vec<ConversationSection> {
     ]
 }
 
+/// What signing in will ask for, said before it starts.
+pub fn welcome(card: &mut ConversationCard) {
+    let step = |heading: &str, says: &str| ConversationStep {
+        heading: heading.into(),
+        lines: vec![says.into()],
+        copy: None,
+    };
+    card.heading = "See your bots work together".into();
+    card.guide = Some(Box::new(ConversationGuide {
+        steps: vec![
+            step(
+                "1 · Open the link",
+                "In a browser where you are signed in to Citadel.",
+            ),
+            step(
+                "2 · Compare three words",
+                "The page there shows the same ones as here.",
+            ),
+            step(
+                "3 · Type the code",
+                "Approve there, then type the one-time code it gives you here.",
+            ),
+        ],
+        status: None,
+    }));
+}
+
 /// Before the app is one of the person's devices: no sections, the cards alone.
 pub fn outside(loading: bool) -> ConversationLook {
     ConversationLook {
@@ -105,10 +132,24 @@ pub fn inside(page: Page, devices: &Devices, loading: bool) -> ConversationLook 
             };
             let bots = live().map(|(_, d)| d.agents.len()).sum();
             let on = count(live().count(), "machine").to_lowercase();
-            ("Your bots", format!("{} on {on}", count(bots, "bot")))
+            match bots {
+                0 => ("Your bots", "No bots yet".to_owned()),
+                _ => ("Your bots", format!("{} on {on}", count(bots, "bot"))),
+            }
         }
         Page::Setup => ("Setup", "One line on each machine".to_owned()),
     };
+    inside_with(page, title, subtitle, loading)
+}
+
+/// The first machine's line, shown unasked on "Your bots" where no machine is signed in.
+pub fn first_machine(devices: &Devices) -> ConversationLook {
+    let mut look = inside(Page::Bots, devices, false);
+    (look.layout, look.add) = (ConversationLayout::Notes, None);
+    look
+}
+
+fn inside_with(page: Page, title: &str, subtitle: String, loading: bool) -> ConversationLook {
     let add = (page != Page::Setup).then(|| DialogAction {
         id: action::SETUP.into(),
         label: "Set up a machine".into(),

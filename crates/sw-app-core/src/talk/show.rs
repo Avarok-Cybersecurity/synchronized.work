@@ -15,6 +15,7 @@ const ROWS_AT_ONCE: usize = 25;
 
 impl Talk {
     pub(super) fn show(&mut self) {
+        self.offer_the_first_machine();
         let face = self.face();
         if self.shown.as_ref() != Some(&face) {
             self.shown = Some(face.clone());
@@ -43,6 +44,25 @@ impl Talk {
         }
     }
 
+    /// No machine is signed in, and the node said so: the line to run is what a person needs,
+    /// so it is shown without being asked for. Once, until a machine has been there.
+    fn offer_the_first_machine(&mut self) {
+        let signed = matches!(self.phase, Phase::Signed { leaving: false, .. });
+        let alone = self.alone() && self.listing() == Listing::Listed;
+        if !alone {
+            self.offered &= self.alone();
+        } else if self.dressed && signed && self.setup.is_none() && !self.offered {
+            (self.offered, self.page) = (true, Page::Bots);
+            self.setup = Some(setup::Setup::first());
+        }
+    }
+
+    /// No machine of the person's is signed in.
+    pub(super) fn alone(&self) -> bool {
+        let mut machines = self.devices.machines();
+        !machines.any(|(_, d)| d.signed_out_ms.is_none())
+    }
+
     /// The page forgot what it was shown (the canvas was shown in its place): all of it again.
     pub fn show_again(&mut self) -> Vec<Out> {
         self.shown = None;
@@ -56,7 +76,13 @@ impl Talk {
             Phase::Reading => return (ConversationFace::Card(faces::loading()), outside(true)),
             Phase::Unreadable(why) => faces::unreadable(why),
             Phase::Undeleted(why) => faces::undeleted(why),
-            Phase::Without(why, error) => faces::sign_in(why, error.as_deref()),
+            Phase::Without(why, error) => {
+                let mut card = faces::sign_in(why, error.as_deref());
+                if self.dressed && *why == faces::Without::NeverSignedIn {
+                    look::welcome(&mut card);
+                }
+                card
+            }
             Phase::Linking(l) => faces::code(l),
             Phase::Signed { leaving: true, .. } => {
                 faces::leaving(&self.config.device_name, self.notes.len())
@@ -73,8 +99,10 @@ impl Talk {
         let loading = nobody && listing == Listing::Asking;
         let dress = |page| Some(Box::new(look::inside(page, &self.devices, loading)));
         let look = self.dressed.then_some(self.page).and_then(dress);
-        if let (Page::Setup, Some(setup)) = (self.page, &self.setup) {
+        if let Some(setup) = &self.setup {
             let card = setup::card(setup, &self.devices, listing);
+            let first = || Some(Box::new(look::first_machine(&self.devices)));
+            let look = if setup.asked() { look } else { first() };
             return (ConversationFace::Card(card), look);
         }
         let work = self.boards.aside(&self.devices, self.now, self.dressed);

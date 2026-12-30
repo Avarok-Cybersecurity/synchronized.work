@@ -84,6 +84,8 @@ pub struct Talk {
     page: look::Page,
     /// The person is setting a machine up, and since when.
     setup: Option<setup::Setup>,
+    /// The first machine's line was shown unasked, and no machine has been there since.
+    offered: bool,
     shown: Option<(ConversationFace, Option<Box<ConversationLook>>)>,
     out: Vec<Out>,
 }
@@ -107,6 +109,7 @@ impl Talk {
             dressed: false,
             page: look::Page::default(),
             setup: None,
+            offered: false,
             shown: None,
             out: Vec::new(),
         }

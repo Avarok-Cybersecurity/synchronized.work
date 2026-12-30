@@ -126,8 +126,12 @@ impl Talk {
             action::SETUP => Page::Setup,
             _ => Page::Notes,
         };
-        let setup = || Setup::begin(&self.devices);
-        self.setup = (self.page == Page::Setup).then(setup);
+        let alone = self.alone() && self.listing() == super::online::Listing::Listed;
+        self.setup = match self.page {
+            Page::Setup => Some(Setup::begin(&self.devices)),
+            Page::Bots if alone => Some(Setup::first()),
+            Page::Bots | Page::Notes => None,
+        };
     }
 
     /// A fresh address, with why the one before it is no longer good.

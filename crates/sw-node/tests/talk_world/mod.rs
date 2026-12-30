@@ -5,6 +5,7 @@
 mod issuer;
 pub use issuer::config;
 use issuer::issuer_key;
+pub mod dressed;
 pub mod written;
 pub use written::hex;
 

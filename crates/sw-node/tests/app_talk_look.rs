@@ -11,40 +11,9 @@ use citadel_app_sdk_types::calls::conversation::{
     ConversationBot, ConversationComposer, ConversationLayout, ConversationSkin,
     ConversationStatusKind as Kind,
 };
-use sw_app_core::talk::{In, LATE_MS, LINE, Talk, action, fingerprint};
+use sw_app_core::talk::{In, LATE_MS, LINE, action, fingerprint};
+use talk_world::dressed::*;
 use talk_world::*;
-
-/// A third machine of the same person, not signed in yet.
-const M3: u8 = 6;
-
-fn dressed() -> TalkWorld {
-    let mut w = TalkWorld::new();
-    w.dressed = true;
-    w.talk = Talk::new(config()).dressed(true);
-    w
-}
-
-fn signed_in(mut w: TalkWorld) -> TalkWorld {
-    w.act(action::SIGN_IN, None);
-    w.act(action::ENTER, Some(CODE));
-    w
-}
-
-fn dressed_and_signed_in() -> TalkWorld {
-    let mut w = dressed();
-    w.start();
-    w.connect();
-    signed_in(w)
-}
-
-fn kid(w: &TalkWorld, who: u8) -> String {
-    hex(&sw_crypto::kid_of(w.pad.dev(who).sign.public_key()))
-}
-
-fn status(w: &TalkWorld) -> (Kind, String) {
-    let status = w.card().guide.as_ref().unwrap().status.clone().unwrap();
-    (status.kind, status.text)
-}
 
 #[test]
 fn where_the_page_draws_no_looks_the_conversation_is_as_it_was() {
