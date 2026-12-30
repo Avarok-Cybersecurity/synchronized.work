@@ -75,6 +75,8 @@ fn guidance(e: &PadEvent) -> &'static str {
         (EventKind::MembersChanged, _) => {
             "Another of your user's own devices changed who is in a project they own. Tell your user the names (scratchpad_members) now. If they did not do it, they must sign that device out with `sw-mcp device sign-out <name>`."
         }
+        // `crate::hand::words` has the frame of these.
+        (EventKind::Offer | EventKind::Handoff, _) => "",
         (EventKind::Joined, _) => {
             "A person was admitted to a project (your user, or someone joining your user's project). Tell your user; scratchpad_members now lists them."
         }

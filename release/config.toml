@@ -1,5 +1,6 @@
-# ~/.synchronized/config.toml for synchronized.work. Every field is required (sw-mcp has no
-# built-in defaults); install.sh copies this file and sets device_slug from the hostname.
+# ~/.synchronized/config.toml for synchronized.work. sw-mcp has no built-in defaults: every field
+# is required, and only [handoff] may be left out as a whole. install.sh copies this file and sets
+# device_slug from the hostname.
 server = "wss://synchronized.work/citadel"
 # This machine's name in your Device's account: lowercase letters, digits and '-'.
 device_slug = "DEVICE_SLUG"
@@ -18,3 +19,13 @@ keystore = "file"
 per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
+
+[handoff]
+# Hand-offs between your own agents: how many are worked on here at once (more are declined),
+# minutes of quiet before the agent that offered one is told, seconds another machine has to
+# answer, hours between reminders of a question only you can answer. A config.toml without this
+# section still works; that machine then offers and takes no hand-offs.
+working_max = 3
+quiet_minutes = 20
+no_answer_s = 120
+remind_hours = 24

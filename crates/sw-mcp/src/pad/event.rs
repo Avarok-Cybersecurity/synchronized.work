@@ -6,6 +6,8 @@ use serde::Serialize;
 use super::state::{DeviceKind, EventKind, EventRec, PadState, person_of};
 use super::words::frame;
 use crate::frame::sanitize_bounded;
+use crate::hand::news::Told;
+use crate::hand::words;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -55,6 +57,9 @@ pub struct PadEvent {
     pub reply: Option<String>,
     pub reason: Option<String>,
     pub at: u64,
+    /// What happened to a hand-off; its texts are data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hand_off: Option<Told>,
     pub frame: String,
 }
 
@@ -81,8 +86,47 @@ fn trust_of(state: &PadState, id_fp: &str, kind: Option<DeviceKind>, own: &str) 
     }
 }
 
+/// An event of a hand-off, which only this Person's own machines have.
+fn render_hand_off(state: &PadState, rec: &EventRec, own: &str) -> Option<PadEvent> {
+    let told: Told = serde_json::from_str(rec.detail.as_deref()?).ok()?;
+    let device_kind = Some(if told.here {
+        DeviceKind::ThisMachine
+    } else {
+        DeviceKind::Machine
+    });
+    let trust = trust_of(state, own, device_kind, own);
+    let clean = |t: &str| sanitize_bounded(t, TEXT_BYTES);
+    Some(PadEvent {
+        cursor: rec.cursor,
+        kind: rec.kind,
+        project: String::new(),
+        note_id: rec.note_id.clone(),
+        from: Some(Party {
+            id_fp: own.to_owned(),
+            label: None,
+            device: Some(clean(&told.device)),
+            device_kind,
+            calls_itself: told.agent.as_deref().map(clean),
+        }),
+        verified: true,
+        confirmed_member: None,
+        trust,
+        body: clean(&told.goal),
+        refs: Vec::new(),
+        to_agents: rec.about.iter().cloned().collect(),
+        reply: None,
+        reason: None,
+        at: 0,
+        frame: words::frame(&told, trust),
+        hand_off: Some(told),
+    })
+}
+
 /// Renders `rec` from the state, or `None` if what it refers to is gone.
 pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEvent> {
+    if matches!(rec.kind, EventKind::Offer | EventKind::Handoff) {
+        return render_hand_off(state, rec, own_id_fp);
+    }
     let clean = |t: &str| sanitize_bounded(t, TEXT_BYTES);
     let party = |id: &str, device: &Option<String>, device_kind, agent: &Option<String>| Party {
         id_fp: id.to_owned(),
@@ -125,7 +169,9 @@ pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEv
         | EventKind::Overlap
         | EventKind::DeviceAdded
         | EventKind::DeviceSignedOut
-        | EventKind::MembersChanged => (
+        | EventKind::MembersChanged
+        | EventKind::Offer
+        | EventKind::Handoff => (
             rec.subject.clone().unwrap_or_default(),
             None,
             rec.detail.clone().unwrap_or_default(),
@@ -170,6 +216,7 @@ pub fn render(state: &PadState, rec: &EventRec, own_id_fp: &str) -> Option<PadEv
         reply: reply.as_deref().map(clean),
         reason: (rec.kind == EventKind::Refused).then(|| rec.detail.clone().unwrap_or_default()),
         at,
+        hand_off: None,
         frame: String::new(),
     };
     event.frame = frame(&event);

@@ -48,8 +48,9 @@ pub struct Standing {
     pub arrived: Option<String>,
     /// The latest report that whoever took it is quiet, if nothing has moved since.
     pub quiet: Option<String>,
-    /// When that machine was last asked whether it is there.
+    /// When that machine was last asked whether it is there, and the question, if it is open.
     pub pinged: Option<u64>,
+    pub ping: Option<String>,
     /// When it was first and last asked, of the questions since its last answer.
     pub unanswered: Option<(u64, u64)>,
 }
@@ -116,6 +117,7 @@ pub fn standing<'a>(
         arrived: None,
         quiet: None,
         pinged: None,
+        ping: None,
         unanswered: None,
     };
     let mut turns: BTreeMap<u32, Vec<&Fact>> = BTreeMap::new();
@@ -161,8 +163,10 @@ fn reports(now: &mut Standing, facts: &BTreeMap<&str, &Fact>) {
         .collect();
     let pings = said(Step::Ping);
     let open = pings.iter().rev().take_while(|p| !answered.contains(&p.id));
-    let open: Vec<u64> = open.map(|p| p.at).collect();
-    now.pinged = pings.last().map(|p| p.at);
-    now.unanswered = open.last().copied().zip(open.first().copied());
+    let open: Vec<&&Fact> = open.collect();
+    let (first, last) = (open.last().map(|p| p.at), open.first().map(|p| p.at));
+    let ping = open.first().map(|p| p.id.clone());
+    let pinged = pings.last().map(|p| p.at);
+    (now.pinged, now.ping, now.unanswered) = (pinged, ping, first.zip(last));
     (now.arrived, now.quiet) = (arrived, quiet);
 }

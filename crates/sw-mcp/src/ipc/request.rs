@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::HandRequest;
 use crate::shown::ShowIn;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,6 +115,11 @@ pub enum Request {
     AgentGone {
         agent_id: String,
     },
+    /// The agent that asks did something itself, in `cwd`: its sign of life.
+    Acted {
+        cwd: String,
+    },
+    Hand(HandRequest),
     PadMembers {
         project: Option<String>,
     },

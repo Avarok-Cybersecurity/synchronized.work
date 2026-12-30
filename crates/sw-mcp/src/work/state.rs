@@ -8,15 +8,11 @@ use serde::Serialize;
 use sw_model::Cid;
 use sw_model::work::{Overlap, Work, overlap};
 
+pub use super::mine::Mine;
+use super::mine::joined;
+
 /// The least time between two reports to one agent about one other Device.
 pub const COLLISION_SPACING_MS: u64 = 60_000;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mine {
-    pub work: Work,
-    pub since: u64,
-    pub until: u64,
-}
 
 /// The Device another agent's work was announced from, as its own proof names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +67,8 @@ pub struct Collision {
 #[derive(Debug, Default)]
 pub struct WorkState {
     mine: BTreeMap<String, Mine>,
+    /// The files of hand-offs taken here. Not announced by the agents, so no lease ends them.
+    held: Vec<Mine>,
     boards: BTreeMap<(String, Cid), Board>,
     /// The collisions already reported: (this agent, that one, how).
     told: BTreeSet<(String, Option<Cid>, String, Vec<String>)>,
@@ -113,8 +111,14 @@ impl WorkState {
         self.mine.remove(agent).is_some()
     }
 
-    pub fn mine(&self) -> impl Iterator<Item = &Mine> {
-        self.mine.values()
+    /// What the hand-offs worked on here hold now, in place of what they held before.
+    pub fn hold(&mut self, held: Vec<Mine>) {
+        self.held = held;
+    }
+
+    /// Everybody's work here: announced, or held by a hand-off.
+    pub fn mine(&self) -> impl Iterator<Item = Mine> {
+        joined(self.mine.values(), &self.held).into_iter()
     }
 
     /// Replaces what `from` announced to `project`; `false` for one older than what is held.
@@ -150,8 +154,8 @@ impl WorkState {
     pub fn prune(&mut self, now: u64) {
         self.mine.retain(|_, m| m.until > now);
         self.boards.retain(|_, b| b.exp > now);
-        let live = &self.mine;
-        self.told.retain(|(mine, ..)| live.contains_key(mine));
+        let live: BTreeSet<String> = self.mine().map(|m| m.work.agent).collect();
+        self.told.retain(|(mine, ..)| live.contains(mine));
         self.told_at
             .retain(|_, at| now < *at + COLLISION_SPACING_MS);
     }
@@ -166,8 +170,7 @@ impl WorkState {
     ) -> Vec<Shown> {
         let compare = |w: &Work| against.and_then(|a| overlap(a, w));
         let local = self
-            .mine
-            .values()
+            .mine()
             .filter(|m| Some(m.work.agent.as_str()) != except)
             .map(|m| {
                 (
@@ -176,13 +179,14 @@ impl WorkState {
                 )
             });
         // One agent can be on a Person's own board and on a shared project's: shown once.
-        let remote: BTreeMap<(Cid, &str), (&Source, &Work, u64)> = self
+        let remote: BTreeMap<(Cid, &str, &str), (&Source, &Work, u64)> = self
             .boards
             .values()
             .flat_map(|b| {
-                b.items
-                    .iter()
-                    .map(move |(w, since)| ((b.from.cid, w.agent.as_str()), (&b.from, w, *since)))
+                b.items.iter().map(move |(w, since)| {
+                    let key = (b.from.cid, w.agent.as_str(), w.repo.as_str());
+                    (key, (&b.from, w, *since))
+                })
             })
             .collect();
         let remote = remote
@@ -202,7 +206,7 @@ impl WorkState {
 
     /// The collisions nobody here was told of yet, each reported once.
     pub fn collisions(&mut self, here: &Source, now: u64) -> Vec<Collision> {
-        let mine: Vec<Work> = self.mine.values().map(|m| m.work.clone()).collect();
+        let mine: Vec<Work> = self.mine().map(|m| m.work).collect();
         let mut out = Vec::new();
         for work in mine {
             for with in self.others(here, Some(&work.agent), Some(&work)) {

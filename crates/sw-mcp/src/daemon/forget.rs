@@ -94,6 +94,7 @@ impl Daemon {
         self.save_projects();
         self.drop_from_rosters();
         self.end_notes_of(kid);
+        self.end_hands_with(kid);
         self.save_pad();
         self.wake_pad();
         done

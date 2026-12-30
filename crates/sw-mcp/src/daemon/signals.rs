@@ -207,6 +207,7 @@ impl Daemon {
         }
         self.check_enrolment(now);
         self.repeat_decided(now);
+        self.hand_tick(now);
         self.work_tick(now);
         self.wake_pad();
         self.expire_onboard();

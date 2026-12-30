@@ -52,11 +52,11 @@ pub fn due(s: &Standing, l: Limits, connected: Option<u64>, now: u64) -> Vec<Due
     let Some(connected) = connected.filter(|_| runs && !s.is_on_one_machine()) else {
         return out;
     };
-    if s.state == State::Offered
-        && s.arrived.is_none()
-        && past(s.since.max(connected), l.no_answer_ms)
-    {
-        out.push(Due::NotArrived);
+    // One that never said it has the offer may not know the question either.
+    if s.state == State::Offered && s.arrived.is_none() {
+        let due = past(s.since.max(connected), l.no_answer_ms);
+        out.extend(due.then_some(Due::NotArrived));
+        return out;
     }
     let ask_at = match (s.unanswered, s.pinged) {
         (Some((first, last)), _) => {

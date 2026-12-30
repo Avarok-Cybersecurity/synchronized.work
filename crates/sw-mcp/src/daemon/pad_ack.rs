@@ -19,7 +19,7 @@ use crate::pad::state::{DeviceKind, Received};
 const BAD_RECIPIENTS: &str = "BadRecipients";
 
 /// A reply, if there is one, and the agent that gives it, if it has a name.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Answer {
     reply: Option<String>,
     by: Option<AgentName>,
@@ -104,7 +104,7 @@ impl Daemon {
 
     /// The acknowledgement and its id. Who gives it is said inside the sealed reply, so one
     /// with a name has a reply, which may be empty.
-    fn signed_ack(
+    pub(super) fn signed_ack(
         &mut self,
         note: &Received,
         note_id: &str,

@@ -7,6 +7,7 @@
 
 pub mod adapters;
 pub mod cli;
+pub mod cli_hand;
 pub mod cli_onboard;
 pub mod cli_pad;
 pub mod cli_show;
@@ -16,6 +17,7 @@ pub mod config;
 pub mod daemon;
 pub mod frame;
 pub mod gate;
+pub mod hand;
 pub mod home;
 pub mod hook;
 pub mod ipc;

@@ -20,6 +20,12 @@ keystore = "file"
 per_kid_per_min = 10
 pending_max = 50
 refusals_per_min_before_pause = 3
+
+[handoff]
+working_max = 3
+quiet_minutes = 20
+no_answer_s = 120
+remind_hours = 24
 "#;
 
 #[test]
@@ -54,6 +60,17 @@ fn every_missing_field_is_named() {
         };
         assert!(why.contains(field), "{field}: {why}");
     }
+}
+
+/// A file from before hand-offs still works, and says by leaving it out that there are none.
+#[test]
+fn hand_offs_are_configured_as_a_whole_or_not_at_all() {
+    let (before, _) = FULL.split_once("[handoff]").unwrap();
+    assert_eq!(Config::parse(before).unwrap().handoff, None);
+    assert_eq!(Config::parse(FULL).unwrap().handoff.unwrap().working_max, 3);
+    let none = FULL.replace("working_max = 3", "working_max = 0");
+    let why = Config::parse(&none).unwrap_err().to_string();
+    assert!(why.contains("handoff.working_max"), "{why}");
 }
 
 #[test]

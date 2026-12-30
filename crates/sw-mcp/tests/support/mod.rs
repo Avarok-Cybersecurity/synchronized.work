@@ -4,6 +4,8 @@
 
 pub mod device;
 pub mod dishonest;
+pub mod hands;
+pub mod link;
 pub mod mcp;
 pub mod node;
 pub mod onboard_flow;

@@ -92,6 +92,18 @@ impl Name {
         }
     }
 
+    /// Tells the daemon that this session's agent does something now, in `cwd`.
+    pub(super) async fn acted(&self, cwd: &str) -> Result<(), String> {
+        let acted = Request::Acted {
+            cwd: cwd.to_owned(),
+        };
+        let (acted, _) = self.asking(acted).await?;
+        match call_async(self.socket.clone(), acted, 0).await {
+            Err(e) if !e.starts_with(NOT_A_REQUEST) => Err(e),
+            _ => Ok(()),
+        }
+    }
+
     pub(super) async fn leave(&self) -> Result<(), String> {
         let gone = Request::AgentGone {
             agent_id: self.agent_id.clone(),

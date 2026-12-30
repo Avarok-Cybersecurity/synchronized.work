@@ -70,6 +70,10 @@ impl Home {
     pub fn pad_state(&self) -> PathBuf {
         self.root.join("pad.json")
     }
+    /// The hand-offs this Device takes part in (`crate::hand::ledger`), 0600.
+    pub fn hands(&self) -> PathBuf {
+        self.root.join("hands.json")
+    }
     /// The projects this Device created, joined or asked to join (`crate::projects`), 0600.
     pub fn projects(&self) -> PathBuf {
         self.root.join("projects.json")
@@ -98,6 +102,7 @@ impl Home {
             self.assertion(),
             self.enrol_proof(),
             self.pad_state(),
+            self.hands(),
             self.projects(),
             self.trusted_controllers(),
             self.replay_log(),

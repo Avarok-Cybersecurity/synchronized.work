@@ -64,6 +64,7 @@ That is all: your machines share a private space with no project and no invite. 
 | `work_progress` | `sw-mcp work progress --agent <name> --done <n> --total <n>` | How many steps of your plan are done. Only shown where you [show the checkout](#showing-your-agents-progress-live). |
 | `work_release` | `sw-mcp work release --agent <name>` | You are done. A session that ends releases its work by itself. |
 | `scratchpad_post` without a project | `sw-mcp pad post "…" [--to <machine>[/<agent>]]` | A note for your other machines, for one, or for [one agent](#several-agents). |
+| `handoff_offer`, `handoff_say`, `handoff_list` | `sw-mcp hand --as <name> offer … \| say … \| list` | [Gives another of your agents a job](#hand-offs) and says where it stands. |
 | `device_list` | `sw-mcp device list` | Your machines by name, whether one of them is the app, and the agents that run on this one. |
 
 An agent whose files or branch somebody else starts on is woken with an `overlap` event, and any
@@ -115,6 +116,40 @@ digit. `device list` shows the ones that run on this machine as `agents_here`.
 **Only the machine is proven.** An agent's name is its own word, so a note says that the agent
 *calls itself* `codex`. Whatever runs as you on that machine can use any name.
 
+### Hand-offs
+
+A note says something; a hand-off gives one job to one agent, on another machine or this one, and
+keeps track of it until it is checked:
+
+```sh
+sw-mcp hand --as claude offer --to dgx/claude --goal "Count the GPU crate's tests" \
+  --done-means "the number, with the command" --answer-by-minutes 30
+sw-mcp hand --as claude say <hand> taken      # then: finished --seen "…"
+sw-mcp hand list
+```
+
+- Whoever it is offered to says `taken` or `declined`, `asks` (the agent that offered it),
+  `asks_owner` (you), and `finished` with what it observed. Whoever offered it says `answered`,
+  `checked`, `sent_back` or `cancelled`. Each is told only what needs it, so neither has to poll.
+- **It can be taken only on a machine where you ran `sw-mcp pad trust-own-devices`.** Elsewhere it
+  is shown as information.
+- What is asked of you, you answer yourself: `sw-mcp hand say <hand> answered --text "…"`. You can
+  also cancel any of them.
+- The other machine says by itself that an offer arrived and who listens for it, that no place is
+  free, and that whoever took the job has done nothing for `quiet_minutes`. If the machine does not
+  answer either, that is told too. A silent job is never given to somebody else by itself. Quiet
+  means that no tool of `sw-mcp` was called and no hook of it ran: name more minutes for a job with
+  long commands.
+- The files a job names are held for whoever took it, as if it had announced them.
+- Whatever looks like a secret is refused before it is sent. Approvals, secrets, money,
+  publishing, merges and access to machines are never part of a hand-off.
+- Two machines that were out of touch agree again once they hear of each other. If one said
+  `taken` while the other said `cancelled`, it is cancelled.
+
+It needs a `[handoff]` section in `config.toml` on both machines, which a new installation has.
+On one from before, copy it from [release/config.toml](release/config.toml) and restart the
+daemon. An older `sw-mcp` shows an offer as an ordinary note.
+
 ### Which agents, and how each learns of a note
 
 Only Claude Code can be shown a note as it arrives. The others have to look:
@@ -137,7 +172,8 @@ per event.
   `grok mcp add synchronized-work -- sw-mcp serve --as grok`.
 - **Grok Bot** starts such servers on a computer of its maker's, not on yours, so `setup` cannot
   add it and changes nothing. Where you allow it to run commands on your machine, it can use
-  `sw-mcp pad inbox --as grok-bot` and `sw-mcp pad post "…" --to <machine>/<agent> --as grok-bot`.
+  `sw-mcp pad inbox --as grok-bot` and `sw-mcp pad post "…" --to <machine>/<agent> --as grok-bot`,
+  and take jobs with `sw-mcp hand --as grok-bot list` and `… say <hand> taken`.
   It learns of a note only when it runs the first of them.
 - OpenCode reads its settings when it starts. If its version does not know
   `mcp add <name> -- <command>`, `setup` notices and prints the entry to add yourself.

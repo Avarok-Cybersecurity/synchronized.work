@@ -1,7 +1,7 @@
 //! Join events in the Device's event log: what the node's `NOTIFY` said, kept as data and
 //! handed to one waiter, like an ack. The node's text names people only by `id_fp`.
 
-use super::state::{EventKind, PadState};
+use super::state::{EventKind, EventRec, PadState};
 
 impl PadState {
     /// Records a join event once per `NOTIFY` id; returns its cursor, or `None` if seen.
@@ -33,6 +33,26 @@ impl PadState {
             e.agent = Some(agent.to_owned());
         }
         cursor
+    }
+
+    /// Records what happened to the hand-off `hand` for the agent `about` here. `detail` is
+    /// [`crate::hand::news::Told`].
+    pub fn hand_in(
+        &mut self,
+        kind: EventKind,
+        (hand, about): (&str, &str),
+        detail: String,
+        exp: u64,
+    ) -> u64 {
+        let cursor = self.append(kind, hand, Some(detail), exp);
+        self.last_is_about(Some(about.to_owned()));
+        cursor
+    }
+
+    /// The offer of `hand` was answered or withdrawn: nobody is shown it any more.
+    pub fn offer_over(&mut self, hand: &str) {
+        let offer = |e: &EventRec| e.kind == EventKind::Offer && e.note_id == hand;
+        self.events.retain(|e| !offer(e));
     }
 }
 

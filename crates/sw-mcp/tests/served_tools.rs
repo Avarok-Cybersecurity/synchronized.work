@@ -25,6 +25,7 @@ fn every_composed_router_is_served() {
         "work_announce",
         "work_progress",
         "device_list",
+        "handoff_offer",
     ] {
         assert!(server.get_tool(name).is_some(), "{name} is not served");
     }

@@ -37,6 +37,7 @@ fn lost(minute: u64) -> Due {
 fn an_offer_that_does_not_arrive_or_is_not_taken_is_due() {
     assert_eq!(at(&[offer()], 1), []);
     assert_eq!(at(&[offer()], 2), [Due::NotArrived]);
+    assert_eq!(at(&[offer()], 30), [Due::NotTaken, Due::NotArrived]);
     let arrived = [offer(), fact("dgx", S::Arrived, 0, 1)];
     assert_eq!(at(&arrived, 29), [], "control");
     assert_eq!(at(&arrived, 30), [Due::NotTaken, Due::Ping]);
