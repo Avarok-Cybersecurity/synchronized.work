@@ -10,10 +10,12 @@ mod held;
 mod inbound;
 mod keep;
 mod linking;
+mod look;
 mod notes;
 mod online;
 mod ports;
 mod rows;
+mod setup;
 mod show;
 mod steps;
 mod tasks;
@@ -22,15 +24,18 @@ mod wire;
 mod words;
 mod writing;
 
-pub use faces::action;
+pub use faces::{AUDIENCE, action};
 pub use ports::{DRAW_BYTES, Now, System};
+pub use setup::{AGENTS, LATE_MS, LINE, WINDOWS, fingerprint};
 pub use types::{Answered, In, Out, SignInConfig};
 
 pub use tasks::aside as tasks;
 
 use std::collections::VecDeque;
 
-use citadel_app_sdk_types::calls::conversation::{ConversationAside, ConversationFace};
+use citadel_app_sdk_types::calls::conversation::{
+    ConversationAside, ConversationFace, ConversationLook,
+};
 use sw_protocol::signed::SwMessage;
 
 use boards::Boards;
@@ -74,7 +79,12 @@ pub struct Talk {
     save: keep::Save,
     /// Why the sign-in is not kept on this computer.
     unkept: Option<String>,
-    shown: Option<ConversationFace>,
+    /// The page draws looks (`AppContext::has_look`).
+    dressed: bool,
+    page: look::Page,
+    /// The person is setting a machine up, and since when.
+    setup: Option<setup::Setup>,
+    shown: Option<(ConversationFace, Option<Box<ConversationLook>>)>,
     out: Vec<Out>,
 }
 
@@ -94,9 +104,19 @@ impl Talk {
             burst: false,
             save: keep::Save::default(),
             unkept: None,
+            dressed: false,
+            page: look::Page::default(),
+            setup: None,
             shown: None,
             out: Vec::new(),
         }
+    }
+
+    /// Whether the page draws looks: without, the conversation is said as it always was.
+    #[must_use]
+    pub fn dressed(mut self, dressed: bool) -> Self {
+        self.dressed = dressed;
+        self
     }
 
     /// The first reads.
@@ -116,7 +136,8 @@ impl Talk {
     }
 
     pub fn wants_frames(&self) -> bool {
-        let waits = self.awaits_the_node() || self.awaits_a_receipt();
+        let setup = (self.setup.as_ref()).is_some_and(|s| s.waits(&self.devices));
+        let waits = self.awaits_the_node() || self.awaits_a_receipt() || setup;
         self.burst || !self.queue.is_empty() || self.save.due() || waits
     }
 

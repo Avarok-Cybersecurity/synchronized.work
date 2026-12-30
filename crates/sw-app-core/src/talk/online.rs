@@ -17,6 +17,17 @@ const ANSWER_MS: u64 = 10_000;
 /// Enrolments on one connection.
 const TRIES: u8 = 1;
 
+/// What is known of who is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Listing {
+    Unconnected,
+    /// Connected, and the node has not answered yet.
+    Asking,
+    /// The node answered, and does not list this app.
+    Unknown,
+    Listed,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Line {
     cid: Option<Cid>,
@@ -133,6 +144,15 @@ impl Talk {
         if self.line.tries <= TRIES {
             self.enrol(system);
             self.ask_who_is_there();
+        }
+    }
+
+    pub(super) fn listing(&self) -> Listing {
+        match (self.line.outbound.is_some(), self.line.listed) {
+            (false, _) => Listing::Unconnected,
+            (true, true) => Listing::Listed,
+            (true, false) if self.is_unknown() => Listing::Unknown,
+            (true, false) => Listing::Asking,
         }
     }
 

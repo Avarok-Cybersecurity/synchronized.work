@@ -1,7 +1,7 @@
 //! What the conversation is told, and what it asks of the App.
 
 use citadel_app_sdk_types::calls::conversation::{
-    ConversationAside, ConversationEvent, ConversationFace, ConversationRow,
+    ConversationAside, ConversationEvent, ConversationFace, ConversationLook, ConversationRow,
 };
 use citadel_identity::MlDsa65Pk;
 use sw_model::Cid;
@@ -65,7 +65,8 @@ pub enum Out {
     /// `POST /sign-in/complete` with this JSON.
     Complete(Vec<u8>),
     Send(Vec<u8>),
-    Show(Box<ConversationFace>),
+    /// What is shown, and how it is dressed where the page draws looks.
+    Show(Box<ConversationFace>, Option<Box<ConversationLook>>),
     Rows {
         put: Vec<ConversationRow>,
         gone: Vec<String>,

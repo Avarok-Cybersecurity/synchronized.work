@@ -44,7 +44,7 @@ fn nothing(key: &'static str) -> Input {
 
 fn shown(effects: &[Effect]) -> Option<String> {
     effects.iter().rev().find_map(|e| match e {
-        Effect::Talk(Out::Show(face)) => Some(match face.as_ref() {
+        Effect::Talk(Out::Show(face, _)) => Some(match face.as_ref() {
             ConversationFace::Card(c) => c.heading.clone(),
             ConversationFace::View(_) => "the conversation".into(),
         }),

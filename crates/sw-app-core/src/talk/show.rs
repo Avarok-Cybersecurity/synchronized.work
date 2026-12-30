@@ -1,10 +1,14 @@
 //! What changed since the page was last told, and nothing else.
 
-use citadel_app_sdk_types::calls::conversation::{ConversationFace, ConversationLine};
+use citadel_app_sdk_types::calls::conversation::{
+    ConversationComposer, ConversationFace, ConversationLine, ConversationLook,
+};
 
 use super::faces::{self, Around, line};
+use super::look::{self, Page};
+use super::online::Listing;
 use super::rows::row;
-use super::{Out, Phase, Talk};
+use super::{Out, Phase, Talk, setup};
 
 /// Rows the page takes at once, puts and removals alike, and few enough for one message.
 const ROWS_AT_ONCE: usize = 25;
@@ -14,12 +18,13 @@ impl Talk {
         let face = self.face();
         if self.shown.as_ref() != Some(&face) {
             self.shown = Some(face.clone());
-            self.out.push(Out::Show(Box::new(face)));
+            let (face, look) = face;
+            self.out.push(Out::Show(Box::new(face), look));
         }
         let (mut put, mut gone) = (Vec::new(), Vec::new());
         for id in self.notes.take_changed() {
             match self.notes.get(&id) {
-                Some(n) => put.push(row(&id, n, &self.devices, self.now)),
+                Some(n) => put.push(row(&id, n, &self.devices, self.now, self.dressed)),
                 None => gone.push(id),
             }
         }
@@ -45,9 +50,10 @@ impl Talk {
         self.finish()
     }
 
-    fn face(&self) -> ConversationFace {
-        ConversationFace::Card(match &self.phase {
-            Phase::Reading => faces::loading(),
+    fn face(&self) -> (ConversationFace, Option<Box<ConversationLook>>) {
+        let outside = |loading| self.dressed.then(|| Box::new(look::outside(loading)));
+        let card = match &self.phase {
+            Phase::Reading => return (ConversationFace::Card(faces::loading()), outside(true)),
             Phase::Unreadable(why) => faces::unreadable(why),
             Phase::Undeleted(why) => faces::undeleted(why),
             Phase::Without(why, error) => faces::sign_in(why, error.as_deref()),
@@ -55,20 +61,46 @@ impl Talk {
             Phase::Signed { leaving: true, .. } => {
                 faces::leaving(&self.config.device_name, self.notes.len())
             }
-            Phase::Signed { held, .. } => {
-                return ConversationFace::View(faces::view(Around {
-                    devices: &self.devices,
-                    since_ms: held.since_ms,
-                    notice: self.notice(),
-                    reconnect: self.line.down.is_some(),
-                    composer: self.composer(),
-                    asides: [self.boards.aside(&self.devices, self.now)]
-                        .into_iter()
-                        .chain(self.tasks.clone())
-                        .collect(),
-                }));
+            Phase::Signed { held, .. } => return self.inside(held.since_ms),
+        };
+        (ConversationFace::Card(card), outside(false))
+    }
+
+    /// What a signed-in person sees: the notes, the bots, or how to set a machine up.
+    fn inside(&self, since_ms: u64) -> (ConversationFace, Option<Box<ConversationLook>>) {
+        let listing = self.listing();
+        let nobody = self.devices.machines().next().is_none();
+        let loading = nobody && listing == Listing::Asking;
+        let dress = |page| Some(Box::new(look::inside(page, &self.devices, loading)));
+        let look = self.dressed.then_some(self.page).and_then(dress);
+        if let (Page::Setup, Some(setup)) = (self.page, &self.setup) {
+            let card = setup::card(setup, &self.devices, listing);
+            return (ConversationFace::Card(card), look);
+        }
+        let work = self.boards.aside(&self.devices, self.now, self.dressed);
+        let mut view = faces::view(Around {
+            devices: &self.devices,
+            since_ms,
+            nobody: look::nobody(listing),
+            notice: self.notice(),
+            reconnect: self.line.down.is_some(),
+            composer: self.composer(),
+            asides: [work].into_iter().chain(self.tasks.clone()).collect(),
+        });
+        if nobody {
+            // Nobody to write to: the page offers the setup in the box's place.
+            view.composer = ConversationComposer::Absent;
+        }
+        if self.page == Page::Bots {
+            view.parties = look::bots(&self.devices, &self.boards, self.now);
+            view.composer = ConversationComposer::Absent;
+            view.asides.truncate(1);
+            view.asides.push(look::machines(&self.devices, listing));
+            if view.parties.is_empty() && !nobody {
+                view.empty = "No bot has written a note yet. A coding agent appears here with its first one.".into();
             }
-        })
+        }
+        (ConversationFace::View(view), look)
     }
 
     fn notice(&self) -> Option<ConversationLine> {

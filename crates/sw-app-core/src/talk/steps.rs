@@ -4,7 +4,9 @@ use citadel_app_sdk_types::calls::conversation::ConversationEvent;
 
 use super::faces::Without;
 use super::linking::{self, Linking, Outcome};
+use super::look::Page;
 use super::ports::System;
+use super::setup::Setup;
 use super::{In, Out, Phase, Talk, action, keep};
 
 impl Talk {
@@ -16,6 +18,9 @@ impl Talk {
                 self.work(system);
             }
             self.wait(ms, system);
+            if let Some(setup) = &mut self.setup {
+                setup.waited_ms = setup.waited_ms.saturating_add(ms);
+            }
             self.wait_for_receipts(ms);
         } else if let In::Message(m) = input {
             self.queue.push_back(m);
@@ -94,6 +99,11 @@ impl Talk {
     fn act(&mut self, id: &str, text: Option<String>, system: &mut dyn System) {
         match (id, &mut self.phase) {
             (action::BOARD, _) => self.out.push(Out::Board),
+            (action::NOTES | action::BOTS | action::SETUP, Phase::Signed { .. })
+                if self.dressed =>
+            {
+                self.go(id);
+            }
             (action::RETRY, Phase::Unreadable(_)) => self.reread(),
             (action::RETRY, Phase::Signed { .. }) => self.out.push(Out::Reconnect),
             (action::SIGN_IN, Phase::Without(..) | Phase::Linking(_)) => self.link(None, system),
@@ -108,6 +118,16 @@ impl Talk {
             }
             _ => {}
         }
+    }
+
+    fn go(&mut self, id: &str) {
+        self.page = match id {
+            action::BOTS => Page::Bots,
+            action::SETUP => Page::Setup,
+            _ => Page::Notes,
+        };
+        let setup = || Setup::begin(&self.devices);
+        self.setup = (self.page == Page::Setup).then(setup);
     }
 
     /// A fresh address, with why the one before it is no longer good.

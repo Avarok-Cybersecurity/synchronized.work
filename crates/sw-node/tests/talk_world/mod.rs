@@ -11,7 +11,8 @@ pub use written::hex;
 use std::collections::BTreeMap;
 
 use citadel_app_sdk_types::calls::conversation::{
-    ConversationCard, ConversationEvent, ConversationFace, ConversationRow, ConversationView,
+    ConversationCard, ConversationEvent, ConversationFace, ConversationLook, ConversationRow,
+    ConversationView,
 };
 use citadel_identity::{MlDsa65Pk, ServerKey, SignInAssertion};
 use data_encoding::BASE64URL_NOPAD;
@@ -58,6 +59,9 @@ pub struct TalkWorld {
     pub kept: BTreeMap<String, Vec<u8>>,
     pub rows: BTreeMap<String, ConversationRow>,
     pub face: Option<ConversationFace>,
+    pub look: Option<ConversationLook>,
+    /// The page draws looks.
+    pub dressed: bool,
     pub log: Vec<String>,
     pub sent: Vec<Vec<u8>>,
     pub boards: usize,
@@ -92,6 +96,8 @@ impl TalkWorld {
             kept: BTreeMap::new(),
             rows: BTreeMap::new(),
             face: None,
+            look: None,
+            dressed: false,
             log: Vec::new(),
             sent: Vec::new(),
             boards: 0,
@@ -125,7 +131,7 @@ impl TalkWorld {
     pub fn reopen(&mut self) {
         self.close();
         self.pad.node.disconnected(APP_CID);
-        self.talk = Talk::new(config());
+        self.talk = Talk::new(config()).dressed(self.dressed);
         self.rows.clear();
         self.start();
     }
@@ -204,7 +210,7 @@ impl TalkWorld {
                         Err(e) => self.log.push(format!("the node refused: {e:?}")),
                     }
                 }
-                Out::Show(face) => self.face = Some(*face),
+                Out::Show(face, look) => (self.face, self.look) = (Some(*face), look.map(|l| *l)),
                 Out::Rows { put, gone } => {
                     assert!(put.len() <= 100 && gone.len() <= 100);
                     for id in gone {

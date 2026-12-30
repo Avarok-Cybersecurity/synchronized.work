@@ -11,7 +11,10 @@ use super::words;
 /// The party of what is written in this app.
 pub const ME: &str = "me";
 
-pub fn row(id: &str, n: &Note, devices: &Devices, now: Now) -> ConversationRow {
+/// `dressed`: the page draws bots, so the row says which one wrote it.
+pub fn row(id: &str, n: &Note, devices: &Devices, now: Now, dressed: bool) -> ConversationRow {
+    let by_app = n.own || devices.get(&n.from).is_some_and(|d| d.app);
+    let agent = n.agent.as_ref().filter(|_| dressed && !by_app);
     let to: Vec<String> =
         n.to.iter()
             .filter_map(|cid| devices.machine_at(*cid))
@@ -39,6 +42,7 @@ pub fn row(id: &str, n: &Note, devices: &Devices, now: Now) -> ConversationRow {
         text: n.text.clone(),
         waiting: waiting(n, &to, &agents, devices, now).map(|w| line(&w)),
         acks: n.answers.iter().map(|a| ack(a, devices)).collect(),
+        bot: agent.map(|agent| super::look::bot(&n.from, agent)),
     }
 }
 

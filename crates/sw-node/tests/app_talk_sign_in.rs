@@ -59,7 +59,7 @@ fn an_address_three_words_and_a_code_make_the_app_a_device_of_its_person() {
         2,
         "both machines, and never the app itself"
     );
-    assert_eq!(app.audience, "Only you see this.");
+    assert_eq!(app.audience, sw_app_core::talk::AUDIENCE);
     let enrolled = SignedInFor::of_accepted_enrol(&w.sent[0]);
     assert_eq!(enrolled, Some(SignedInFor::App));
     assert!(w.log.is_empty(), "{:?}", w.log);

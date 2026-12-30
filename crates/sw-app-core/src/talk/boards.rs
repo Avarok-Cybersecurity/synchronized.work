@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use citadel_app_sdk_types::calls::conversation::{
-    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationItem, ConversationLine,
+    CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationBot, ConversationItem,
+    ConversationLine,
 };
 use sw_protocol::payload::WorkItem;
 
@@ -35,14 +36,23 @@ impl Boards {
         }
     }
 
-    pub fn aside(&self, devices: &Devices, now: Now) -> ConversationAside {
+    /// What `agent` on the machine `kid` says it works on now.
+    pub fn says(&self, kid: &str, agent: &str, now: Now) -> Option<&str> {
+        let board = self.0.get(kid).filter(|b| b.exp_ms > now.ms)?;
+        let item = board.items.iter().find(|i| i.agent == agent)?;
+        Some(item.summary.as_str())
+    }
+
+    /// `dressed`: the page draws bots, so each item says whose it is.
+    pub fn aside(&self, devices: &Devices, now: Now, dressed: bool) -> ConversationAside {
         let current = self
             .0
             .iter()
             .filter(|(kid, b)| b.exp_ms > now.ms && !devices.is_signed_out(kid));
         let items = current.flat_map(|(kid, b)| {
             let machine = devices.name(kid);
-            b.items.iter().map(move |i| item(&machine, i))
+            let bot = move |i: &WorkItem| dressed.then(|| super::look::bot(kid, &i.agent));
+            b.items.iter().map(move |i| item(&machine, i, bot(i)))
         });
         ConversationAside {
             heading: "Work".into(),
@@ -52,7 +62,7 @@ impl Boards {
     }
 }
 
-fn item(machine: &str, i: &WorkItem) -> ConversationItem {
+fn item(machine: &str, i: &WorkItem, bot: Option<ConversationBot>) -> ConversationItem {
     let place = match &i.branch {
         Some(branch) => format!("{}, {branch}", i.repo),
         None => i.repo.clone(),
@@ -73,5 +83,6 @@ fn item(machine: &str, i: &WorkItem) -> ConversationItem {
     ConversationItem {
         title: line(&format!("{machine} · {}", i.agent)),
         lines,
+        bot,
     }
 }

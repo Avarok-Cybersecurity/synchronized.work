@@ -14,6 +14,8 @@ use super::words;
 
 /// Longer than any code, so that a pasted one with spaces fits.
 const CODE_CHARS: u32 = 64;
+/// Whose this is, beside what the page says of it.
+pub const AUDIENCE: &str = "This shows your own machines and bots. Others who open this tab see theirs. A project's notes are seen by its members.";
 const KEYS_LINE: &str = "The app keeps its keys on this computer. Whoever controls this computer account can read them. Signing the app out deletes them.";
 
 /// The actions of the cards and the view, by id.
@@ -25,6 +27,10 @@ pub mod action {
     pub const SIGN_OUT_NOW: &str = "sign_out_now";
     pub const STAY: &str = "stay";
     pub const RETRY: &str = "retry";
+    /// The sections of a dressed conversation.
+    pub const NOTES: &str = "notes";
+    pub const BOTS: &str = "bots";
+    pub const SETUP: &str = "setup";
 }
 
 fn act(id: &str, label: &str) -> DialogAction {
@@ -49,6 +55,7 @@ fn card(heading: &str, lines: &[&str], actions: Vec<DialogAction>) -> Conversati
         error: None,
         busy: false,
         actions,
+        guide: None,
     }
 }
 
@@ -171,6 +178,8 @@ pub fn leaving(name: &str, notes: usize) -> ConversationCard {
 pub struct Around<'a> {
     pub devices: &'a Devices,
     pub since_ms: u64,
+    /// What to say where no machine is shown.
+    pub nobody: &'static str,
     pub notice: Option<ConversationLine>,
     /// Whether the person can ask for the session again.
     pub reconnect: bool,
@@ -186,8 +195,7 @@ pub fn view(a: Around<'_>) -> ConversationView {
         .map(|(kid, d)| party(kid, d, a.devices))
         .collect();
     let empty = if parties.is_empty() {
-        "None of your machines is signed in to synchronized.work yet. Set up sw-mcp on one, signed in as yourself, and it appears here."
-            .into()
+        a.nobody.into()
     } else {
         words::when(
             "Earlier notes cannot be read here. No notes since",
@@ -203,7 +211,7 @@ pub fn view(a: Around<'_>) -> ConversationView {
     let actions = actions.map(|(id, label, _)| act(id, label)).collect();
     ConversationView {
         notice: a.notice,
-        audience: "Only you see this.".into(),
+        audience: AUDIENCE.into(),
         empty,
         parties,
         everyone: "Every machine".into(),
@@ -214,21 +222,25 @@ pub fn view(a: Around<'_>) -> ConversationView {
 }
 
 fn party(kid: &str, d: &Device, all: &Devices) -> ConversationParty {
-    let state = match (d.signed_out_ms, d.heard_ms) {
-        (Some(at), _) => words::when("signed out", at),
-        (None, Some(at)) => words::when("last heard", at),
-        (None, None) => "not heard from yet".into(),
-    };
     let agents: Vec<&str> = d.agents.iter().map(String::as_str).collect();
     ConversationParty {
         id: kid.to_owned(),
         name: line(&all.name(kid)),
-        state,
+        state: state_of(d),
         lines: (!agents.is_empty())
             .then(|| line(&agents.join(", ")))
             .into_iter()
             .collect(),
         group: Some("Your machines".into()),
         writable: d.signed_out_ms.is_none(),
+        bot: None,
+    }
+}
+
+pub fn state_of(d: &Device) -> ConversationLine {
+    match (d.signed_out_ms, d.heard_ms) {
+        (Some(at), _) => words::when("signed out", at),
+        (None, Some(at)) => words::when("last heard", at),
+        (None, None) => "not heard from yet".into(),
     }
 }

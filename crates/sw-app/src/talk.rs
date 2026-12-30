@@ -2,7 +2,7 @@
 //! issuer through this app's service over `net.host`, and the page (`ui.conversation`). What each answer means is the
 //! core's.
 
-use citadel_app_sdk::types::calls::conversation::ConversationFace;
+use citadel_app_sdk::types::calls::conversation::{ConversationFace, ConversationLook};
 use citadel_app_sdk::{Refused, conversation, log, net, storage, system};
 use sw_app_core::Input;
 use sw_app_core::talk::{In, Now, Out, System};
@@ -54,7 +54,7 @@ impl SwApp {
                 }
             }),
             Out::Complete(json) => complete(json),
-            Out::Show(face) => show(*face),
+            Out::Show(face, look) => show(*face, look),
             Out::Rows { put, gone } => conversation::rows(put, gone).then(told("rows")),
             Out::Answer { send, refused } => {
                 conversation::answer(send, refused).then(told("answer"));
@@ -69,8 +69,11 @@ impl SwApp {
     }
 }
 
-fn show(face: ConversationFace) {
-    conversation::show(face).then(told("conversation"));
+fn show(face: ConversationFace, look: Option<Box<ConversationLook>>) {
+    match look {
+        Some(look) => conversation::show_with(face, *look).then(told("conversation")),
+        None => conversation::show(face).then(told("conversation")),
+    }
 }
 
 fn complete(json: Vec<u8>) {

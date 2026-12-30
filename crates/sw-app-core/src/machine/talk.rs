@@ -84,7 +84,7 @@ impl<M: HostText> App<M> {
                         out.push(Effect::Fault { reason });
                     }
                 }
-                Out::Show(_) | Out::Rows { .. } if !self.talks() => {}
+                Out::Show(..) | Out::Rows { .. } if !self.talks() => {}
                 Out::Board => self.leave_talk(out),
                 Out::Reconnect => self.retry(out),
                 o => out.push(Effect::Talk(o)),

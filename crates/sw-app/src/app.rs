@@ -162,7 +162,8 @@ impl App for SwApp {
         let sign_in = sign_in::sign_in_config(place.is_personal()).ok_or(InitFailure::DECLINED)?;
         let mut core = Core::new(place, config::app_config(), HostMeasure);
         if context::may_talk(&ctx) {
-            core = core.with_talk(Talk::new(sign_in), Box::new(HostSystem));
+            let talk = Talk::new(sign_in).dressed(ctx.has_look());
+            core = core.with_talk(talk, Box::new(HostSystem));
         }
         Ok(SwApp {
             core,

@@ -93,5 +93,6 @@ fn item(state: &ProjectState, task: &TaskView) -> ConversationItem {
     ConversationItem {
         title: line(task.title.as_deref().unwrap_or(HIDDEN)),
         lines,
+        bot: None,
     }
 }
