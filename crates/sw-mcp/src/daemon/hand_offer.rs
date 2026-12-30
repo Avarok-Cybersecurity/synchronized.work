@@ -15,9 +15,8 @@ use crate::hand::when::utc;
 use crate::hand::words::seen_when;
 use crate::ipc::OfferIn;
 
-const MINUTE_MS: u64 = 60_000;
-/// Minutes a brief may name: the longest a note lives.
-const MINUTES_MAX: u64 = super::hand::KEEP_MS / MINUTE_MS;
+/// Seconds a brief may name: the longest a note lives.
+const SECONDS_MAX: u64 = super::hand::KEEP_MS / 1000;
 pub(super) const NO_NAME: &str =
     "say which agent you are: `sw-mcp hand --as <name> …`; the answers go to that name";
 const NO_SECTION: &str = "this machine makes no hand-offs: its config.toml has no [handoff] section. Your user can turn it on there (the README's part on hand-offs says how) and restart the daemon";
@@ -34,13 +33,14 @@ impl Daemon {
             return Err("not connected to the node; try again shortly".into());
         }
         let (machine, agent) = self.hand_target(&i.to, &me)?;
-        let quiet_minutes = i.quiet_minutes.unwrap_or(limits.quiet_minutes);
-        for (what, minutes) in [
-            ("answer_by_minutes", i.answer_by_minutes),
-            ("quiet_minutes", quiet_minutes),
-        ] {
-            if !(1..=MINUTES_MAX).contains(&minutes) {
-                return Err(format!("{what} is 1 to {MINUTES_MAX}"));
+        let usual = limits.quiet_minutes.saturating_mul(60);
+        let quiet_s = i.quiet_s.unwrap_or(usual);
+        for (what, s) in [("time to answer", i.answer_by_s), ("quiet time", quiet_s)] {
+            if !(1..=SECONDS_MAX).contains(&s) {
+                let days = SECONDS_MAX / 86_400;
+                return Err(format!(
+                    "the {what} is more than nothing and at most {days} days"
+                ));
             }
         }
         let some = |t: Option<String>| t.filter(|t| !t.trim().is_empty());
@@ -53,8 +53,8 @@ impl Daemon {
             limits: some(i.limits),
             not_to_touch: some(i.not_to_touch),
             done_means: some(Some(i.done_means)).ok_or("say when it is done, in `done_means`")?,
-            answer_by_ms: now + i.answer_by_minutes * MINUTE_MS,
-            quiet_minutes,
+            answer_by_ms: now + i.answer_by_s * 1000,
+            quiet_s,
             for_machine: machine,
             for_agent: agent.to_string(),
         };

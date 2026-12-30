@@ -25,7 +25,7 @@ fn brief() -> Brief {
         not_to_touch: None,
         done_means: "the number".into(),
         answer_by_ms: AT + 60_000,
-        quiet_minutes: 20,
+        quiet_s: 1200,
         for_machine: kid(DGX),
         for_agent: "bob".into(),
     }

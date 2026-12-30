@@ -36,7 +36,7 @@ pub struct Brief {
     pub not_to_touch: Option<String>,
     pub done_means: String,
     pub answer_by_ms: u64,
-    pub quiet_minutes: u64,
+    pub quiet_s: u64,
     /// The machine it is for, by its key's id, and the agent there.
     pub for_machine: String,
     pub for_agent: String,
@@ -138,7 +138,7 @@ fn strings<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
 
 impl Brief {
     pub fn quiet_ms(&self) -> u64 {
-        self.quiet_minutes.saturating_mul(60_000)
+        self.quiet_s.saturating_mul(1000)
     }
 }
 

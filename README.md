@@ -133,8 +133,11 @@ sw-mcp hand list
   `checked`, `sent_back` or `cancelled`. Each is told only what needs it, so neither has to poll.
 - **It can be taken only on a machine where you ran `sw-mcp pad trust-own-devices`.** Elsewhere it
   is shown as information.
-- What is asked of you, you answer yourself: `sw-mcp hand say <hand> answered --text "…"`. You can
-  also cancel any of them.
+- What is asked of you, you answer yourself, at a terminal: `sw-mcp hand say <hand> answered --text
+  "…"` shows the question and your answer and waits for you to type `yes`. You can cancel any
+  hand-off the same way (`… say <hand> cancelled`). This stops an agent that slips, or is talked
+  into answering for you. It does not stop a program that fakes a terminal: your agents run as you,
+  and `sw-mcp` cannot tell you apart from them.
 - The other machine says by itself that an offer arrived and who listens for it, that no place is
   free, and that whoever took the job has done nothing for `quiet_minutes`. If the machine does not
   answer either, that is told too. A silent job is never given to somebody else by itself. Quiet

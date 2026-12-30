@@ -46,6 +46,19 @@ fn complete(step: Step, said: &Said) -> Result<(), String> {
     there.then_some(()).ok_or_else(|| format!("say {why}"))
 }
 
+/// Whether the person typed yes to what stands now. This stops an agent that slips, or is talked
+/// into answering for its user. It does not stop a program that fakes a terminal or writes this
+/// field itself: agent and person run as the same user, so nothing here can tell them apart.
+fn confirmed(turn: Option<u32>, now: u32) -> Result<(), String> {
+    match turn {
+        None => Err("that is for your user to say, who confirms it at a terminal: `sw-mcp hand say <hand> answered --text \"…\"`, or `cancelled`. An agent says which it is (`--as <name>`)".into()),
+        Some(t) if t != now => {
+            Err("not taken: it moved on after you were shown it; look at it again".into())
+        }
+        Some(_) => Ok(()),
+    }
+}
+
 impl Daemon {
     pub(super) fn hand_say(&mut self, who: Option<AgentName>, i: SayIn) -> Result<Value, String> {
         let step = said_step(&i.step)?;
@@ -54,6 +67,9 @@ impl Daemon {
         // Without a name it is the person who speaks, and a person answers or cancels.
         if who.is_none() && !matches!(step, Step::Answered | Step::Cancelled) {
             return Err(NO_NAME.into());
+        }
+        if who.is_none() {
+            confirmed(i.confirmed_turn, now.turn)?;
         }
         let said = Said {
             text: filled(i.text),

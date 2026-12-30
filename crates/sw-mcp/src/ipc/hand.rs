@@ -18,9 +18,10 @@ pub struct OfferIn {
     pub limits: Option<String>,
     pub not_to_touch: Option<String>,
     pub done_means: String,
-    pub answer_by_minutes: u64,
+    /// From now.
+    pub answer_by_s: u64,
     /// Absent: what this machine's configuration says.
-    pub quiet_minutes: Option<u64>,
+    pub quiet_s: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +34,11 @@ pub struct SayIn {
     pub seen: Vec<String>,
     pub guessed: Vec<String>,
     pub spent: Option<String>,
+    /// The turn a person was shown at a terminal and typed yes to. What is said without a name is
+    /// said as the person, and is refused without this: also from an older or hand-made call,
+    /// which is why leaving it out is allowed and means no.
+    #[serde(default)]
+    pub confirmed_turn: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

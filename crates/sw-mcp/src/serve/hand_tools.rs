@@ -50,8 +50,8 @@ impl SwServer {
             limits: i.limits,
             not_to_touch: i.not_to_touch,
             done_means: i.done_means,
-            answer_by_minutes: i.answer_by_minutes,
-            quiet_minutes: i.quiet_minutes,
+            answer_by_s: i.answer_by_minutes.saturating_mul(60),
+            quiet_s: i.quiet_minutes.map(|m| m.saturating_mul(60)),
         };
         self.ask_as(Request::Hand(HandRequest::Offer(offer)), 0)
             .await
@@ -72,6 +72,7 @@ impl SwServer {
             seen: i.seen.unwrap_or_default(),
             guessed: i.guessed.unwrap_or_default(),
             spent: i.spent,
+            confirmed_turn: None,
         };
         self.ask_as(Request::Hand(HandRequest::Say(say)), 0).await
     }

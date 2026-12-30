@@ -28,8 +28,8 @@ async fn an_older_machine_sees_a_note_and_its_answer_is_shown() {
         limits: None,
         not_to_touch: None,
         done_means: "the number".into(),
-        answer_by_minutes: 30,
-        quiet_minutes: None,
+        answer_by_s: 1800,
+        quiet_s: None,
     };
     let offer = Request::Hand(HandRequest::Offer(offer));
     w.as_agent("grok", offer).await.unwrap();

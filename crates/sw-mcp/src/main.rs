@@ -50,7 +50,7 @@ enum Command {
     /// Jobs handed from one of your agents to another: offer one, say where it stands, list them.
     Hand {
         /// Do this as the agent of this name on this device. Without it, as you: you can list
-        /// them, answer a question and cancel.
+        /// them and, at a terminal, answer a question and cancel.
         #[arg(long = "as", value_name = "NAME", global = true)]
         name: Option<AgentName>,
         #[command(subcommand)]
@@ -163,7 +163,11 @@ fn main() -> ExitCode {
                 }
             };
         }
-        Command::Hand { name, cmd } => sw_mcp::cli_hand::hand(&home, name.as_ref(), cmd),
+        Command::Hand { name, cmd } => {
+            // Standard output keeps the answer alone.
+            let mut t = sw_mcp::terminal::Stdio { to_stderr: true };
+            sw_mcp::cli_hand::hand(&home, &mut t, name.as_ref(), cmd)
+        }
         Command::Hook { event } => {
             let kind = if event == "stop" {
                 HookKind::Stop

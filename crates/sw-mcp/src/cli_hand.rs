@@ -4,12 +4,15 @@
 use std::path::Path;
 
 use clap::Subcommand;
+use serde_json::Value;
 use sw_protocol::agent::AgentName;
 
 use crate::cli_pad::{ask, print};
+use crate::hand::words::quoted;
 use crate::home::Home;
 use crate::ipc::{HandRequest, OfferIn, Request, SayIn};
 use crate::serve::hand_tools::files_in;
+use crate::terminal::Terminal;
 
 #[derive(Debug, Subcommand)]
 pub enum HandCmd {
@@ -69,7 +72,65 @@ pub enum HandCmd {
     },
 }
 
-pub fn hand(home: &Home, name: Option<&AgentName>, cmd: HandCmd) -> Result<(), String> {
+const BY_A_PERSON: [&str; 2] = ["answered", "cancelled"];
+
+/// Shows the person what they answer or cancel, and asks for a typed yes; the turn they saw.
+fn confirm(
+    home: &Home,
+    t: &mut impl Terminal,
+    hand: &str,
+    step: &str,
+    text: Option<&str>,
+) -> Result<u32, String> {
+    if !t.interactive() {
+        return Err(format!(
+            "your user says {step} at a terminal, by typing yes there, and this is none. An agent says which it is (`--as <name>`)"
+        ));
+    }
+    let list = ask(
+        home,
+        None,
+        Request::Hand(HandRequest::List { over: false }),
+        0,
+    )?;
+    let all = list["hand_offs"].as_array();
+    let shown = all.and_then(|all| all.iter().find(|h| h["hand"] == hand));
+    let shown =
+        shown.ok_or("no open hand-off of that name is known here; see `sw-mcp hand list`")?;
+    let turn = shown["turn"].as_u64().and_then(|n| u32::try_from(n).ok());
+    let turn = turn.ok_or("the daemon did not say where that hand-off stands")?;
+    let word = |v: &Value| quoted(v.as_str().unwrap_or_default());
+    t.say(&format!("Job: {}", word(&shown["brief"]["goal"])));
+    t.say(&format!(
+        "Offered by {} to {}; it is {}",
+        word(&shown["offered_by"]),
+        word(&shown["offered_to"]),
+        word(&shown["state"])
+    ));
+    let last = shown["said"].as_array().and_then(|all| all.last());
+    if let Some(last) = last.filter(|l| l["said"]["text"].is_string()) {
+        t.say(&format!(
+            "{} said: {}",
+            word(&last["by"]),
+            word(&last["said"]["text"])
+        ));
+    }
+    t.say(&match text {
+        Some(text) => format!("You say {step}: {}", quoted(text)),
+        None => format!("You say {step}"),
+    });
+    let typed = t.ask("Send this as your own word? Type yes to confirm: ")?;
+    let yes = typed.is_some_and(|l| l.trim() == "yes");
+    yes.then_some(turn).ok_or_else(|| "nothing was sent".into())
+}
+
+/// `t` is the person's terminal, needed only for what is said without a name.
+pub fn hand(
+    home: &Home,
+    t: &mut impl Terminal,
+    name: Option<&AgentName>,
+    cmd: HandCmd,
+) -> Result<(), String> {
     let request = match cmd {
         HandCmd::Offer {
             to,
@@ -92,8 +153,8 @@ pub fn hand(home: &Home, name: Option<&AgentName>, cmd: HandCmd) -> Result<(), S
                 limits,
                 not_to_touch,
                 done_means,
-                answer_by_minutes,
-                quiet_minutes,
+                answer_by_s: answer_by_minutes.saturating_mul(60),
+                quiet_s: quiet_minutes.map(|m| m.saturating_mul(60)),
             })
         }
         HandCmd::Say {
@@ -103,14 +164,23 @@ pub fn hand(home: &Home, name: Option<&AgentName>, cmd: HandCmd) -> Result<(), S
             seen,
             guessed,
             spent,
-        } => HandRequest::Say(SayIn {
-            hand,
-            step,
-            text,
-            seen,
-            guessed,
-            spent,
-        }),
+        } => {
+            let confirmed_turn = match name {
+                None if BY_A_PERSON.contains(&step.as_str()) => {
+                    Some(confirm(home, t, &hand, &step, text.as_deref())?)
+                }
+                _ => None,
+            };
+            HandRequest::Say(SayIn {
+                hand,
+                step,
+                text,
+                seen,
+                guessed,
+                spent,
+                confirmed_turn,
+            })
+        }
         HandCmd::List { over } => HandRequest::List { over },
     };
     print(&ask(home, name, Request::Hand(request), 0)?)

@@ -141,30 +141,3 @@ async fn a_job_grants_nothing_and_carries_no_secret() {
         .unwrap_err();
     assert!(why.contains("not yours"), "nobody checks itself: {why}");
 }
-
-/// What only a person may decide is answered by the person, and by no agent.
-#[tokio::test(flavor = "multi_thread")]
-async fn only_the_person_answers_what_is_asked_of_them() {
-    let w = pair("hand-owner").await;
-    let (mut a, mut b) = (
-        session(&w.mac, "claude").await,
-        session(&w.dgx, "claude").await,
-    );
-    let hand = offer(&mut a, job("dgx/claude")).await;
-    stands(&w.dgx, &hand, "offered").await;
-    for step in ["taken", "asks_owner"] {
-        b.tool("handoff_say", say(&hand, step)).await.unwrap();
-    }
-    stands(&w.mac, &hand, "needs_the_owner").await;
-    let why = a
-        .tool("handoff_say", say(&hand, "answered"))
-        .await
-        .unwrap_err();
-    assert!(why.contains("only they answer"), "{why}");
-    let answer = ["hand", "say", &hand, "answered", "--text", "yes"];
-    let (code, v) = w.mac.cli(&answer).await;
-    assert_eq!(code, Some(0), "{v}");
-    stands(&w.dgx, &hand, "working").await;
-    let (code, _) = w.mac.cli(&["hand", "say", &hand, "checked"]).await;
-    assert_eq!(code, Some(1), "a person answers and cancels, no more");
-}

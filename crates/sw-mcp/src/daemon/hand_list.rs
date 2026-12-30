@@ -76,7 +76,7 @@ impl Daemon {
         }
         json!({
             "hand": name, "offered_by": side(&s.offered_by), "offered_to": side(&s.offered_to),
-            "state": s.state.name(), "since": utc(s.since), "brief": brief, "said": said,
+            "state": s.state.name(), "turn": s.turn, "since": utc(s.since), "brief": brief, "said": said,
             "arrived": arrived, "quiet": quiet, "machine_does_not_answer_since": lost,
         })
     }
