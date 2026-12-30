@@ -10,7 +10,7 @@ mod talk_world;
 use citadel_app_sdk_types::calls::conversation::{
     ConversationFace, ConversationStatusKind as Kind,
 };
-use sw_app_core::talk::{LATE_MS, LINE, action, fingerprint};
+use sw_app_core::talk::{In, LATE_MS, LINE, Talk, action, fingerprint};
 use talk_world::dressed::*;
 use talk_world::*;
 
@@ -84,4 +84,28 @@ fn a_first_visit_says_what_signing_in_will_ask_for() {
     let mut plain = TalkWorld::new();
     plain.start();
     assert!(plain.card().guide.is_none());
+}
+
+/// Closing the pane no longer ends the session: the next open finds it connected, and the node
+/// hears a second greeting on a connection that never dropped.
+#[test]
+fn opened_again_on_a_session_that_stayed_the_app_is_answered_as_before() {
+    let mut w = dressed_and_signed_in();
+    w.close();
+    w.talk = Talk::new(config()).dressed(true);
+    w.rows.clear();
+    w.start();
+    let sent = w
+        .pad
+        .raw(pad_support::APP_CID, &pad_support::hello())
+        .unwrap();
+    w.deliver(sent);
+    w.feed(In::Online {
+        cid: pad_support::APP_CID,
+    });
+    w.tick(16);
+    assert!(w.log.is_empty(), "{:?}", w.log);
+    assert_eq!(w.look.as_ref().unwrap().title, "Conversation");
+    assert_eq!(w.view().parties.len(), 2);
+    assert!(!w.look.as_ref().unwrap().loading);
 }

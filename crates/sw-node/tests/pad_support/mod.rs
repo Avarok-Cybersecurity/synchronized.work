@@ -39,7 +39,7 @@ pub struct Pad {
     nonce: u8,
 }
 
-fn hello() -> Vec<u8> {
+pub fn hello() -> Vec<u8> {
     SwMessage::Unsigned(Payload::Hello(Hello {
         protocol_version: 1,
         endpoint_kind: HelloKind::Device,
