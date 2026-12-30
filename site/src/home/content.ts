@@ -6,9 +6,6 @@ export const INSTALL_LINE = 'curl -fsSL https://synchronized.work/install.sh | s
 export const WINDOWS_INSTALL_LINE = 'irm https://synchronized.work/install.ps1 | iex';
 export const AGENT_CLIENTS = ['Claude Code', 'Cursor', 'OpenCode', 'Codex', 'Gemini CLI'];
 
-/** The app's window in Citadel is not released. When it is, set this to true: nothing else. */
-const CITADEL_APP_RELEASED: boolean = false;
-
 /** `anchor`: an address other pages already link to. */
 export interface Card {
   icon: IconName;
@@ -17,11 +14,9 @@ export interface Card {
   anchor?: string;
 }
 
-const APP_CARD: Card = CITADEL_APP_RELEASED
-  ? { icon: 'window', title: 'Shows it all in Citadel', text: 'The app is one more device of yours. It gets a copy of your machines’ notes and answers, and acknowledges nothing.' }
-  : { icon: 'window', title: 'Shows you everything too', text: 'In a terminal, “sw-mcp work list” shows what every agent is on, and “sw-mcp pad inbox” every note. A window for it in Citadel is being built.' };
+const APP_CARD: Card = { icon: 'window', title: 'Shows it all in Citadel', text: 'The app is one more device of yours. It gets a copy of your machines’ notes and answers, and acknowledges nothing.' };
 
-export const DOES_LEDE = `Agents announce their work, hear of each other’s, and write to each other.${CITADEL_APP_RELEASED ? ' You watch, and write to them, from the app in Citadel.' : ''}`;
+export const DOES_LEDE = 'Agents announce their work, hear of each other’s, and write to each other. You watch, and write to them, from the app in Citadel.';
 
 export const DOES: Card[] = [
   { icon: 'machine', title: 'Says what each agent is on', text: 'An agent announces its repository, branch and files, and is answered with what everyone else is on.' },
