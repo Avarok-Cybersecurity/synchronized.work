@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use support::pad_world::{MemStore, person, start_node_on, vars};
 use support::sqlite_host::accounts_at;
 use support::world::{Machine, devices};
+use sw_mcp::home::write_private;
 
 const ACCOUNTS: &str = "accounts.sqlite";
 const RECORDS: &str = "records.json";
@@ -24,6 +25,9 @@ const EXPECTED: &str = "expected.json";
 /// where it was. Below every system's range for free ports, which the other tests listen on.
 const PORT: u16 = 18_791;
 const MACHINES: [&str; 2] = ["mac", "linux"];
+/// What a machine writes for its owner alone (`home::write_private`), and refuses to read when
+/// others could. Git keeps no such mode, so a checkout of the fixture has lost it.
+const PRIVATE: [&str; 3] = ["keys", "pad.json", "hands.json"];
 /// Left behind in a home by a daemon that ran; no state.
 const NOT_STATE: [&str; 2] = ["log", "config.toml"];
 
@@ -39,6 +43,19 @@ fn copy(from: &Path, to: &Path) {
             copy(&entry.path(), &to.join(name));
         } else if kind.is_file() {
             std::fs::copy(entry.path(), to.join(name)).unwrap();
+        }
+    }
+}
+
+/// A recorded machine at `home`, its private files private again.
+fn restore(recorded: &Path, home: &Path) {
+    copy(recorded, home);
+    let mut left: Vec<PathBuf> = PRIVATE.iter().map(|name| home.join(name)).collect();
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            left.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+        } else if path.exists() {
+            write_private(&path, &std::fs::read(&path).unwrap()).unwrap();
         }
     }
 }
@@ -119,15 +136,19 @@ async fn what_0_6_0_stored_is_read_and_nobody_signs_in_again() {
     let recorded = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stored-state/0.6.0");
     let here = Path::new(env!("CARGO_TARGET_TMPDIR")).join("stored-state");
     let _ = std::fs::remove_dir_all(&here);
-    copy(&recorded, &here);
+    std::fs::create_dir_all(&here).unwrap();
+    std::fs::copy(recorded.join(ACCOUNTS), here.join(ACCOUNTS)).unwrap();
     let expected: Value =
-        serde_json::from_slice(&std::fs::read(here.join(EXPECTED)).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(recorded.join(EXPECTED)).unwrap()).unwrap();
 
-    let store = load_records(&here.join(RECORDS));
+    let store = load_records(&recorded.join(RECORDS));
     let accounts = accounts_at(&here.join(ACCOUNTS));
     let (port, _core) = start_node_on(store, vars::complete(), accounts, PORT);
-    let resume = |slug: &str| Machine::resume(here.join(slug), slug, port, "main");
-    let (mac, linux) = (resume(MACHINES[0]), resume(MACHINES[1]));
+    for slug in MACHINES {
+        restore(&recorded.join(slug), &here.join(slug));
+    }
+    let resume = |slug: &'static str| Machine::resume(here.join(slug), slug, port, "main");
+    let (mac, linux) = (resume(MACHINES[0]).await, resume(MACHINES[1]).await);
 
     // Signed in as before, on the account each had: a second one would have another CID.
     let now = json!({ "mac": who(&mac).await, "linux": who(&linux).await });
