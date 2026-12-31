@@ -19,6 +19,8 @@ update-ca-certificates >/dev/null
 cat > /etc/nginx/conf.d/one-line.conf <<EOF
 ssl_certificate $tls/web.crt;
 ssl_certificate_key $tls/web.key;
+# As the public addresses: the hybrid sw-mcp insists on, and X25519 for curl and older clients.
+ssl_ecdh_curve X25519MLKEM768:X25519;
 server {
   listen 127.0.0.1:443 ssl; server_name synchronized.work;
   location = /install.sh { root /srv/one-line; }
