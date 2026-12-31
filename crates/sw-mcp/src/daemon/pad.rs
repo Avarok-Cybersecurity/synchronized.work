@@ -2,7 +2,6 @@
 //! `pad_in`), members, inbox, ack, wait, policy and trust. `PadWait` is the one wake-up path:
 //! `serve`'s channel push and `sw-mcp pad wait` both use it.
 
-use serde_json::json;
 use sw_protocol::agent::AgentName;
 use sw_protocol::pad::Place;
 use sw_protocol::payload::PadText;
@@ -13,9 +12,7 @@ use super::{Daemon, now_ms};
 use crate::hand::text::names_a_hand_off;
 use crate::home::{Home, read_private, write_private};
 use crate::ipc::Reply;
-use crate::pad::event::render;
 use crate::pad::state::{PadLimits, PadState};
-use crate::pad::wake::Waiting;
 
 /// How long a post or members request waits for the node's directory.
 pub const ASK_TIMEOUT_MS: u64 = 30_000;
@@ -125,52 +122,6 @@ impl Daemon {
             .as_ref()
             .map(|s| s.id_fp.as_str().to_owned())
             .unwrap_or_default()
-    }
-
-    /// Answers every waiter that has an event, or whose time is up.
-    pub(crate) fn wake_pad(&mut self) {
-        let now = now_ms();
-        let own = self.own_id();
-        let mut changed = false;
-        self.pad_waiters.retain(|w| !w.reply.is_closed());
-        let here = self.names_here();
-        for w in std::mem::take(&mut self.pad_waiters) {
-            let event = {
-                let known = |id: &String| self.here.name_of(id, now);
-                let name = w.name.clone().or_else(|| w.agent.as_ref().and_then(known));
-                let who = Waiting {
-                    agent: w.agent.as_deref(),
-                    name: name.as_ref().map(AgentName::as_str),
-                };
-                self.pad.next_for(w.after, who, &here)
-            };
-            changed |= event.is_some();
-            match event.and_then(|rec| render(&self.pad, &rec, &own)) {
-                Some(e) => match serde_json::to_value(&e) {
-                    Ok(v) => drop(w.reply.send(Reply::Ok(v))),
-                    Err(err) => drop(w.reply.send(Reply::Error(err.to_string()))),
-                },
-                None if now >= w.deadline_ms => {
-                    let _ = w
-                        .reply
-                        .send(Reply::Ok(json!({"timeout": true, "cursor": w.after})));
-                }
-                None => self.pad_waiters.push(w),
-            }
-        }
-        self.note_listeners(now);
-        for ask in std::mem::take(&mut self.pad_asks) {
-            if now >= ask.deadline_ms {
-                let _ = ask.reply.send(Reply::Error(
-                    "the node did not answer the directory request".into(),
-                ));
-            } else {
-                self.pad_asks.push(ask);
-            }
-        }
-        if changed {
-            self.save_pad();
-        }
     }
 
     /// The requests answered later: a post or members list (after the directory) and a wait.

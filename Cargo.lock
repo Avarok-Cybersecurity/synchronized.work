@@ -3772,12 +3772,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpassword"
+version = "7.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2da316a15f47e3d053de9cb2c439650bd8fa4aaeb9365f2e5f27f492ff73c196"
+dependencies = [
+ "libc",
+ "rtoolbox",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rsqlite-vfs"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rtoolbox"
+version = "0.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4455,7 +4476,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "sw-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "citadel-app-data",
  "citadel-app-sdk",
@@ -4473,7 +4494,7 @@ dependencies = [
 
 [[package]]
 name = "sw-app-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "citadel-app-sdk-types",
@@ -4494,7 +4515,7 @@ dependencies = [
 
 [[package]]
 name = "sw-bench"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "citadel-identity",
  "citadel_io",
@@ -4510,7 +4531,7 @@ dependencies = [
 
 [[package]]
 name = "sw-client"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "data-encoding",
@@ -4524,7 +4545,7 @@ dependencies = [
 
 [[package]]
 name = "sw-crypto"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "aes-gcm",
  "hkdf 0.13.0",
@@ -4539,7 +4560,7 @@ dependencies = [
 
 [[package]]
 name = "sw-device"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "citadel-identity",
@@ -4554,7 +4575,7 @@ dependencies = [
 
 [[package]]
 name = "sw-devnode"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "citadel-app-net-policy",
@@ -4576,7 +4597,7 @@ dependencies = [
 
 [[package]]
 name = "sw-graph"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-test",
@@ -4584,7 +4605,7 @@ dependencies = [
 
 [[package]]
 name = "sw-mcp"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "ciborium",
@@ -4600,6 +4621,7 @@ dependencies = [
  "openssl",
  "reqwest",
  "rmcp",
+ "rpassword",
  "rusqlite",
  "schemars",
  "serde",
@@ -4619,7 +4641,7 @@ dependencies = [
 
 [[package]]
 name = "sw-model"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "sw-crypto",
  "unicode-normalization",
@@ -4629,7 +4651,7 @@ dependencies = [
 
 [[package]]
 name = "sw-node"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "ciborium",
@@ -4657,7 +4679,7 @@ dependencies = [
 
 [[package]]
 name = "sw-protocol"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "data-encoding",
@@ -4672,7 +4694,7 @@ dependencies = [
 
 [[package]]
 name = "sw-release-sign"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "data-encoding",
  "getrandom 0.3.4",
@@ -4682,7 +4704,7 @@ dependencies = [
 
 [[package]]
 name = "sw-search"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "citadel-app-data",
  "futures",
@@ -4692,7 +4714,7 @@ dependencies = [
 
 [[package]]
 name = "sw-store-do"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "js-sys",
@@ -4706,7 +4728,7 @@ dependencies = [
 
 [[package]]
 name = "sw-testkit"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "data-encoding",
@@ -4720,7 +4742,7 @@ dependencies = [
 
 [[package]]
 name = "sw-view"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "sw-client",
@@ -4732,7 +4754,7 @@ dependencies = [
 
 [[package]]
 name = "sw-view-wasm"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "data-encoding",
@@ -4747,7 +4769,7 @@ dependencies = [
 
 [[package]]
 name = "sw-winacl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "tokio",
  "windows-sys 0.61.2",
@@ -4755,7 +4777,7 @@ dependencies = [
 
 [[package]]
 name = "sw-worker"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "citadel_sdk",
@@ -5855,7 +5877,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ciborium",
  "serde_json",

@@ -14,12 +14,14 @@ mod request;
 pub mod transport;
 #[cfg(unix)]
 mod unix;
+mod wake;
 #[cfg(windows)]
 mod windows;
 
 pub use hand::{HandRequest, OfferIn, SayIn};
 pub use request::{BlockerIn, Request, WorkIn};
 pub use transport::{Listener, Transport};
+pub use wake::WakeRequest;
 
 /// This platform's endpoint.
 #[cfg(unix)]
@@ -80,7 +82,9 @@ pub async fn call_async<T: Transport>(
     // The write half stays open until the answer is read: the daemon takes a hang-up as the
     // client giving up.
     let (read, mut write) = tokio::io::split(stream);
-    let mut line = serde_json::to_string(&request).map_err(|e| e.to_string())?;
+    // A request can hold a key (`WakeRequest::Set`).
+    let line = serde_json::to_string(&request).map_err(|e| e.to_string())?;
+    let mut line = zeroize::Zeroizing::new(line);
     line.push('\n');
     write
         .write_all(line.as_bytes())

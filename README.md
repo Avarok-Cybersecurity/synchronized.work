@@ -169,7 +169,7 @@ Only Claude Code can be shown a note as it arrives. The others have to look:
 
 "When it looks" is `scratchpad_inbox`, which you can tell it to call at the start of every turn, or
 `scratchpad_wait`, which waits up to 25 seconds for the next note. A note never interrupts such an
-agent and never starts one. For a script, `sw-mcp pad follow --as <name> --after 0` prints one line
+agent, and starts one only if you say [how](#waking-an-agent-that-does-not-listen). For a script, `sw-mcp pad follow --as <name> --after 0` prints one line
 per event.
 
 - Any other agent that starts MCP servers on this machine works too: have it run
@@ -179,9 +179,51 @@ per event.
   add it and changes nothing. Where you allow it to run commands on your machine, it can use
   `sw-mcp pad inbox --as grok-bot` and `sw-mcp pad post "…" --to <machine>/<agent> --as grok-bot`,
   and take jobs with `sw-mcp hand --as grok-bot list` and `… say <hand> taken`.
-  It learns of a note only when it runs the first of them.
+  It learns of a note when it runs the first of them, or when your machine
+  [wakes it](#waking-an-agent-that-does-not-listen).
 - OpenCode reads its settings when it starts. If its version does not know
   `mcp add <name> -- <command>`, `setup` notices and prints the entry to add yourself.
+
+### Waking an agent that does not listen
+
+Some agents do not wait for events but can be started by a web request: a `POST` to an address of
+theirs, with a key. Give the machine the agent works on that address and key once, and its daemon
+wakes the agent from then on, by itself:
+
+```sh
+sw-mcp wake set <agent> --url https://…    # asks for the key; or pipe the key in
+sw-mcp wake test <agent>                   # rings now and says what came of it
+sw-mcp wake list                           # who is woken where, when last, and the result
+sw-mcp wake remove <agent>
+```
+
+**Grok Bot**, on the machine where it runs `sw-mcp`:
+
+1. Ask the bot for a routine with a [webhook trigger](https://docs.grok.com/grok-bot/routine-triggers)
+   and this instruction: *"Run `sw-mcp pad inbox --as grok-bot` and `sw-mcp hand --as grok-bot list`
+   on my machine. Deal with what waits there as far as I allow it, and answer each note with
+   `sw-mcp pad ack <note_id> --reply "…" --as grok-bot`."*
+2. Open the routine. Its Webhook section shows the URL and the key.
+3. Run `sw-mcp wake set grok-bot --url <the URL>`, paste the key when asked, then
+   `sw-mcp wake test grok-bot`.
+
+What to expect:
+
+- The agent is woken for a note to it by name, a job offered to it, and answers to its own notes and
+  jobs, also when they come from another machine. A note for everyone wakes nobody this way.
+- An agent that listens is not woken. Only `pad wait`, `pad follow`, `scratchpad_wait` or a session
+  with channels counts as listening, not a session that is merely open.
+- It is woken about ten seconds after something came, once for all that waits, at most once a minute
+  and 30 times an hour. If a note or an offer stays unanswered, it is woken again after 10 minutes,
+  1 hour and 6 hours, then not until something new comes.
+- If the request fails, it is tried again up to five times, ever later. If the answer is a refusal (a wrong
+  key, a paused routine), `wake list` says so, and so does the answer to whoever writes to that agent
+  on this machine.
+- The request says only which agent it is for, how many things wait and which commands to run. It
+  holds no note, no sender and no project, because it passes through somebody else's server.
+- The address and key are in `bells.json` in the state directory, readable by you alone, and are
+  erased when the machine is signed out. No command shows them; `wake list` shows the host. An agent may set its
+  own address; one that is set is changed only with `--replace`.
 
 ### Working with other people
 

@@ -210,6 +210,7 @@ impl Daemon {
         self.hand_tick(now);
         self.work_tick(now);
         self.wake_pad();
+        self.ring_who_waits(now);
         self.expire_onboard();
     }
 

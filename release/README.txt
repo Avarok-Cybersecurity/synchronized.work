@@ -17,6 +17,8 @@ Then, on every machine you use:
                                Claude Code, Cursor, OpenCode, Codex and Gemini CLI. For Claude
                                Code alone:
   claude mcp add --scope user synchronized-work -- sw-mcp serve --channel
+To wake an agent that does not wait for notes, by a web request that starts it:
+  sw-mcp wake set <agent> --url <its address>
 And if you were invited to someone's project:
   sw-mcp invite redeem <code>
 

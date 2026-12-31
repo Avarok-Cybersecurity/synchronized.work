@@ -74,6 +74,14 @@ impl Home {
     pub fn hands(&self) -> PathBuf {
         self.root.join("hands.json")
     }
+    /// How agents here are woken (`crate::bell`), 0600: it holds their keys.
+    pub fn bells(&self) -> PathBuf {
+        self.root.join("bells.json")
+    }
+    /// When each was rung and for what (`crate::bell::record`), 0600; no key is in it.
+    pub fn rings(&self) -> PathBuf {
+        self.root.join("rings.json")
+    }
     /// The projects this Device created, joined or asked to join (`crate::projects`), 0600.
     pub fn projects(&self) -> PathBuf {
         self.root.join("projects.json")
@@ -94,7 +102,7 @@ impl Home {
     }
 
     /// Erases what a signed-out Device must not keep: its keys, sign-in, notes, projects,
-    /// trusted controllers and queued prompts. The configuration stays.
+    /// the keys that wake its agents, trusted controllers and queued prompts. The configuration stays.
     pub fn erase_device(&self) -> io::Result<()> {
         for file in [
             self.device_keys(),
@@ -103,6 +111,8 @@ impl Home {
             self.enrol_proof(),
             self.pad_state(),
             self.hands(),
+            self.bells(),
+            self.rings(),
             self.projects(),
             self.trusted_controllers(),
             self.replay_log(),

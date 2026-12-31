@@ -41,7 +41,8 @@ pub(super) fn bind<T: Transport>(endpoint: &T, to_daemon: Inbound) -> Result<(),
 
 async fn serve_one(stream: impl Conn, to_daemon: Inbound) -> Result<(), String> {
     let (read, mut write) = tokio::io::split(stream);
-    let mut line = String::new();
+    // A request can hold a key (`WakeRequest::Set`).
+    let mut line = zeroize::Zeroizing::new(String::new());
     let mut reader = BufReader::new(read).take(MAX_REQUEST_BYTES as u64);
     reader
         .read_line(&mut line)

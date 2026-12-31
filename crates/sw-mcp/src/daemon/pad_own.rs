@@ -175,8 +175,8 @@ impl Daemon {
             self.store_note(note, retention)?
         };
         done["for"] = json!(name);
-        done["then"] = json!(if here && self.names_here().contains(agent.as_str()) {
-            format!("{agent} runs on this device now and is shown the note.")
+        done["then"] = json!(if here {
+            self.reaches(agent.as_str())
         } else {
             format!(
                 "Only an agent called {agent} there is shown the note. If none runs now, it waits until one does, at most until expires_at."

@@ -36,6 +36,9 @@ impl Daemon {
         ) {
             return self.pad_deferred(who, request, reply);
         }
+        if let Request::Wake(r) = request {
+            return self.wake_request(r, reply);
+        }
         if request.waits_for_the_node() {
             return self.onboard_deferred(request, reply);
         }
