@@ -4,7 +4,7 @@ use sw_client::SessionPort;
 
 use super::{App, Effect};
 use crate::ctx::CanvasAbi;
-use crate::link;
+use crate::link::{self, CodeEntry};
 use crate::measure::HostText;
 use crate::panel::PanelKind;
 use crate::screen::{AppError, LinkScreen, NextAction, Screen};
@@ -37,9 +37,12 @@ impl<M: HostText> App<M> {
         }
     }
 
-    fn perform(&mut self, action: NextAction, out: &mut Vec<Effect>) {
+    pub(super) fn perform(&mut self, action: NextAction, out: &mut Vec<Effect>) {
         match action {
-            NextAction::Retry => self.retry(out),
+            NextAction::Retry => {
+                self.again.ask();
+                self.retry(out);
+            }
             NextAction::EnterLinkCode => self.set(Screen::NeedsLink(LinkScreen::default())),
             NextAction::SubmitCode => self.submit(),
             NextAction::FindTask => self.open_panel(PanelKind::Find),
@@ -73,6 +76,23 @@ impl<M: HostText> App<M> {
                 self.advance(out);
             }
         }
+    }
+
+    /// What the person chose on the board's card. A code comes with it, typed on the page.
+    pub(super) fn on_board(
+        &mut self,
+        action: NextAction,
+        text: Option<String>,
+        out: &mut Vec<Effect>,
+    ) {
+        if let (NextAction::SubmitCode, Screen::NeedsLink(screen)) = (action, &mut self.screen)
+            && screen.pending.is_none()
+        {
+            let entry = text.as_deref().and_then(CodeEntry::of);
+            (screen.incomplete, screen.refused) = (entry.is_none(), None);
+            screen.entry = entry.unwrap_or_default();
+        }
+        self.perform(action, out);
     }
 
     pub(super) fn activate(&mut self, id: &str, out: &mut Vec<Effect>) {

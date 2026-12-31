@@ -3,6 +3,7 @@
 //! order with the SDK; it decides nothing itself.
 
 mod actions;
+mod again;
 mod draw;
 mod finish;
 mod flow;
@@ -11,6 +12,7 @@ mod panel;
 mod talk;
 mod types;
 
+pub use again::PAUSES_MS;
 pub use types::{Effect, Input};
 
 use std::collections::VecDeque;
@@ -45,6 +47,7 @@ pub struct App<M> {
     fallback: FallbackPort,
     /// This attempt's open was refused with `no_identity` (until the next attempt).
     no_identity: bool,
+    again: again::Again,
     /// Whether this session's `HELLO` (and `SUBSCRIBE`) went out since it last connected.
     greeted: bool,
     link: Option<Option<LinkRecord>>,
@@ -94,6 +97,7 @@ impl<M: HostText> App<M> {
             transport: None,
             fallback: FallbackPort::new(),
             no_identity: false,
+            again: again::Again::default(),
             greeted: false,
             link: None,
             live: None,
@@ -166,7 +170,10 @@ impl<M: HostText> App<M> {
                     self.on_status(status, &mut out);
                 }
             }
-            Input::SessionMessage { body } => self.session_message(body, &mut out),
+            Input::SessionMessage { body } => {
+                self.again.heard();
+                self.session_message(body, &mut out);
+            }
             Input::SessionOpenFailed { reason } => self.open_failed(&reason, &mut out),
             Input::HttpResponse { status, body } => self.http_response(status, &body, &mut out),
             Input::HttpFailed { reason } => {
@@ -175,12 +182,13 @@ impl<M: HostText> App<M> {
             Input::Talk(input) => self.talk_input(input, &mut out),
             // The page is over the canvas.
             Input::Activate { .. } | Input::PointerUp { .. } | Input::Key { .. }
-                if self.talks() => {}
+                if !self.has_canvas() => {}
             Input::Activate { id } => self.activate(&id, &mut out),
             Input::PointerUp { x, y } => self.pointer_up(x, y, &mut out),
             Input::Key { key } => self.key(&key, &mut out),
             Input::Frame { dt_ms } => {
                 self.frame_tick(dt_ms);
+                self.again_tick(dt_ms.max(0.0) as u64, &mut out);
                 if self.talk_wants_frames() {
                     self.talk_input(In::Tick(dt_ms.max(0.0) as u64), &mut out);
                 }

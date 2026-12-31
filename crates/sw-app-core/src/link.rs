@@ -31,6 +31,15 @@ impl CodeEntry {
         self.code.chars().count() == Link::CODE_LEN
     }
 
+    /// A whole code as somebody pasted or typed it, spaces and dashes left out.
+    pub fn of(text: &str) -> Option<Self> {
+        let apart = |c: &char| !c.is_whitespace() && *c != '-';
+        let code: String = text.chars().filter(apart).collect();
+        let whole = code.chars().all(|c| c.is_ascii_alphanumeric());
+        let entry = Self { code };
+        (whole && entry.is_complete()).then_some(entry)
+    }
+
     /// One `KeyEvent.key`: an ASCII letter or digit is appended (up to the code's length),
     /// `Backspace` removes the last one. Returns whether the entry changed.
     pub fn key(&mut self, key: &str) -> bool {

@@ -13,6 +13,7 @@
 //! gains them, are `sw-protocol`'s ML-DSA-65 / ML-KEM-1024.
 
 pub mod board;
+pub mod board_card;
 pub mod card;
 mod column;
 pub mod command;
@@ -45,7 +46,7 @@ pub use command::{DrawCommand, RegionRole};
 pub use ctx::{
     AppConfig, AppCtx, AppTheme, CanvasAbi, Granted, PollConfig, Scope, SessionLimits, Size,
 };
-pub use machine::{App, Effect, Input};
+pub use machine::{App, Effect, Input, PAUSES_MS};
 pub use measure::HostText;
 pub use painter::{
     CitadelPainter, Frame, FrameError, FrameRegion, RectOnlyPainter, RectOnlyParams, TextMeasure,

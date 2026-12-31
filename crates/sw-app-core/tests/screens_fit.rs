@@ -103,14 +103,14 @@ fn every_screen() -> Vec<Screen> {
         Screen::NeedsLink(LinkScreen {
             entry: typed.clone(),
             pending: Some([7; 32]),
-            refused: None,
+            ..LinkScreen::default()
         }),
         Screen::NeedsLink(LinkScreen {
             entry: typed,
-            pending: None,
             refused: Some(Refused {
                 reason: Some("the code expired a while ago; ask for a new one".repeat(3)),
             }),
+            ..LinkScreen::default()
         }),
         Screen::Empty(EmptyReason::NoProject),
         Screen::Empty(EmptyReason::SignedIn),

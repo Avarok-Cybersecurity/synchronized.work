@@ -72,6 +72,14 @@ impl Talk {
 
     fn face(&self) -> (ConversationFace, Option<Box<ConversationLook>>) {
         let outside = |loading| self.dressed.then(|| Box::new(look::outside(loading)));
+        if let Some(card) = self.board_card() {
+            let mut look = match self.phase {
+                Phase::Signed { .. } => self.look(false),
+                _ => outside(false),
+            };
+            look.iter_mut().for_each(|l| l.add = None);
+            return (ConversationFace::Card(card), look);
+        }
         let card = match &self.phase {
             Phase::Reading => return (ConversationFace::Card(faces::loading()), outside(true)),
             Phase::Unreadable(why) => faces::unreadable(why),
@@ -92,13 +100,21 @@ impl Talk {
         (ConversationFace::Card(card), outside(false))
     }
 
+    /// The page the person is on, dressed.
+    fn look(&self, loading: bool) -> Option<Box<ConversationLook>> {
+        let known = self.listing() == Listing::Listed || !self.knows_nobody();
+        let dress = |page| Box::new(look::inside(page, &self.devices, known, loading));
+        self.dressed.then_some(self.page).map(dress)
+    }
+
     /// What a signed-in person sees: the notes, the bots, or how to set a machine up.
     fn inside(&self, since_ms: u64) -> (ConversationFace, Option<Box<ConversationLook>>) {
         let listing = self.listing();
-        let nobody = self.devices.machines().next().is_none();
-        let loading = nobody && listing == Listing::Asking;
-        let dress = |page| Some(Box::new(look::inside(page, &self.devices, loading)));
-        let look = self.dressed.then_some(self.page).and_then(dress);
+        let nobody = self.knows_nobody();
+        // Dressed, a first attempt to connect looks like the question it leads to.
+        let connecting = self.dressed && listing == Listing::Unconnected && !self.is_down();
+        let loading = nobody && (listing == Listing::Asking || connecting);
+        let mut look = self.look(loading);
         if let Some(setup) = &self.setup {
             let mut card = setup::card(setup, &self.devices, listing);
             // Whose it is, where a new person asks: the sentence the notes carry.
@@ -113,10 +129,19 @@ impl Talk {
             since_ms,
             nobody: look::nobody(listing),
             notice: self.notice(),
-            reconnect: self.line.down.is_some(),
+            // Dressed, it is offered beside what happened.
+            reconnect: self.line.down.is_some() && !self.dressed,
             composer: self.composer(),
             asides: [work].into_iter().chain(self.tasks.clone()).collect(),
         });
+        if let Some(look) = &mut look {
+            if nobody && listing == Listing::Unknown {
+                view.notice = None; // the page's empty place says it
+                look::answer(look, false);
+            } else if view.notice.is_some() {
+                look::answer(look, self.is_down() && !self.is_trying());
+            }
+        }
         if nobody {
             // Nobody to write to: the page offers the setup in the box's place.
             view.composer = ConversationComposer::Absent;
@@ -125,7 +150,9 @@ impl Talk {
             view.parties = look::bots(&self.devices, &self.boards, self.now);
             view.composer = ConversationComposer::Absent;
             view.asides.truncate(1);
-            view.asides.push(look::machines(&self.devices, listing));
+            if !nobody {
+                view.asides.push(look::machines(&self.devices, listing));
+            }
             if view.parties.is_empty() && !nobody {
                 view.empty = "No bot has written a note yet. A coding agent appears here with its first one.".into();
             }
@@ -137,7 +164,14 @@ impl Talk {
         if self.line.cid().is_none() {
             let at_ms = self.line.updated_ms;
             let last = at_ms.map(|_| "Last updated");
-            let said = [Some("Not connected."), self.line.down.as_deref(), last];
+            let state = match (self.dressed, self.is_down() && !self.is_trying()) {
+                (true, true) => None, // what happened says it
+                (true, false) => Some("Connecting to synchronized.work."),
+                (false, _) => Some("Not connected."),
+            };
+            let down = self.line.down.as_deref();
+            let down = down.filter(|_| !(self.dressed && self.is_trying()));
+            let said = [state, down, last];
             let said: Vec<&str> = said.into_iter().flatten().collect();
             let text = line(&said.join(" "));
             return Some(ConversationLine { text, at_ms });

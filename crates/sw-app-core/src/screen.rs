@@ -26,6 +26,8 @@ pub struct LinkScreen {
     pub pending: Option<[u8; 32]>,
     /// The node refused the last code.
     pub refused: Option<Refused>,
+    /// What was entered is no whole code; nothing was sent.
+    pub incomplete: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +141,47 @@ impl AppError {
         self.title() == copy::ERROR_TITLE
     }
 
+    /// Whether trying again later may do without anybody having done anything.
+    pub fn may_pass(&self) -> bool {
+        match self {
+            Self::SessionClosed { .. }
+            | Self::Send { .. }
+            | Self::Http { .. }
+            | Self::HttpFailed { .. } => true,
+            Self::OpenFailed { reason } => OpenRefusal::of(reason).may_pass(),
+            Self::NoTransport
+            | Self::NoIdentity
+            | Self::NotLinkedOnFallback
+            | Self::Wire
+            | Self::Receive { .. }
+            | Self::Tree { .. }
+            | Self::Storage { .. }
+            | Self::Frame(_) => false,
+        }
+    }
+
+    /// What happened, as one whole sentence.
+    pub fn what_happened(&self) -> String {
+        let first = self.lines().into_iter().next().unwrap_or_default();
+        match first.strip_suffix(':') {
+            Some(said) => format!("{said}."),
+            None => first,
+        }
+    }
+
+    /// What follows [`Self::what_happened`]: a reason, and what to do.
+    pub fn advice(&self) -> Vec<String> {
+        let lines = self.lines();
+        match lines.split_first() {
+            Some((first, [reason, rest @ ..])) if first.ends_with(':') => {
+                let reason = format!("{} {reason}.", copy::REFUSED_DETAIL);
+                [reason].into_iter().chain(rest.iter().cloned()).collect()
+            }
+            Some((_, rest)) => rest.to_vec(),
+            None => Vec::new(),
+        }
+    }
+
     /// The paragraphs under the title.
     pub fn lines(&self) -> Vec<String> {
         let own = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect();
@@ -162,7 +205,7 @@ impl AppError {
             Self::Send { reason } => with(copy::ERROR_SEND, reason.clone()),
             Self::Receive { reason } => with(copy::ERROR_RECEIVE, reason.clone()),
             Self::Tree { reason } => with(copy::ERROR_TREE, reason.clone()),
-            Self::Http { status } => with(copy::ERROR_HTTP, status.to_string()),
+            Self::Http { status } => with(copy::ERROR_HTTP, format!("status {status}")),
             Self::HttpFailed { reason } => with(copy::ERROR_HTTP_FAILED, reason.clone()),
             Self::Storage { reason } => with(copy::ERROR_STORAGE, reason.clone()),
             Self::Frame(e) => with(copy::ERROR_FRAME, format!("{e:?}")),

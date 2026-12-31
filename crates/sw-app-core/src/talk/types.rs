@@ -1,11 +1,14 @@
 //! What the conversation is told, and what it asks of the App.
 
 use citadel_app_sdk_types::calls::conversation::{
-    ConversationAside, ConversationEvent, ConversationFace, ConversationLook, ConversationRow,
+    ConversationAside, ConversationCard, ConversationEvent, ConversationFace, ConversationLook,
+    ConversationRow,
 };
 use citadel_identity::MlDsa65Pk;
 use sw_model::Cid;
 use sw_protocol::signed::SwMessage;
+
+use crate::next_action::NextAction;
 
 /// Where and as whom this app signs in (the allowlist of `sign-in-with-citadel.md` §2).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +52,8 @@ pub enum In {
     },
     /// The linked project's tasks changed.
     Tasks(ConversationAside),
+    /// The project's board: `None` while its tree is there, else what is shown for it.
+    Board(Option<Box<ConversationCard>>),
     /// Something [`Talk::takes`].
     Message(SwMessage),
     Completed(Answered),
@@ -80,6 +85,11 @@ pub enum Out {
     Reconnect,
     /// The person asked for the project's board.
     Board,
+    /// They chose an action of the board's card, with its field's text where it has one.
+    OnBoard {
+        action: NextAction,
+        text: Option<String>,
+    },
     /// A defect or a refused message, for the host's log.
     Log(String),
 }
