@@ -72,7 +72,10 @@ fi
 if [ "$mode" != live ]; then
   sudo mkdir -p /srv/one-line
   sudo cp site/public/install.sh "$dist"/sw-mcp-linux-* /srv/one-line/
-  sudo tools/one-line-web.sh "$node" "$issuer"
+  # sw-mcp goes through this server in `stand-ins` only: there it speaks the hybrid sw-mcp insists on, as the public
+  # addresses do, and X25519 for curl. `archive` only fetches from it, on an older system whose OpenSSL has no hybrid.
+  groups=auto; [ "$mode" != stand-ins ] || groups=X25519MLKEM768:X25519
+  sudo tools/one-line-web.sh "$node" "$issuer" "$groups"
   cp /etc/hosts "$work/hosts"
   echo "127.0.0.1 $names" | sudo tee -a /etc/hosts >/dev/null
 fi
