@@ -72,6 +72,7 @@ where
 {
     citadel_sdk::test_common::node_builder()
         .with_link_manager(LinkManagerMode::Legacy)
+        .with_direct_path(PRODUCTION_DIRECT_PATH_POLICY)
         .with_max_security_level(citadel_sdk::test_common::localhost_max_security_level())
         .with_stun_servers(LOCALHOST_STUN_SERVERS)
         .build(ClientKernel::new(f))

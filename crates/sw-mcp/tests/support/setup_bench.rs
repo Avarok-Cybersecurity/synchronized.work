@@ -29,6 +29,7 @@ pub fn machines(online: bool, names: &[(&str, bool)]) -> Machines {
     };
     Machines {
         online,
+        offline_because: None,
         devices: names.iter().map(listed).collect(),
     }
 }

@@ -203,6 +203,7 @@ impl Daemon {
         let mut list = json!({
             "id_fp": self.own_id(), "online": self.online, "devices": devices, "agents_here": self.names_here(), "version": VERSION
         });
+        self.say_why_offline(&mut list);
         if let Some(said) = reads_along(all) {
             list["reads_along"] = json!(said);
         }

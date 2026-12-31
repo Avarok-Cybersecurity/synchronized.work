@@ -1,0 +1,12 @@
+{
+  "linux": {
+    "device": "linux#ib1TBBlAMo0goPukaRSsFxb4i-PPxhVpomBKqo1EZZc",
+    "device_cid": 10647129975832247139,
+    "signed_in": "eybjltvi26sokmqm"
+  },
+  "mac": {
+    "device": "mac#6WifjZoquFZZX_uou1v0jFJQueTvPcA363plz-sE3Jk",
+    "device_cid": 14484492969213974564,
+    "signed_in": "eybjltvi26sokmqm"
+  }
+}

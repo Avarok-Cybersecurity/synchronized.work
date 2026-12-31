@@ -80,6 +80,7 @@ pub fn start() -> StandInNode {
             let node = citadel_sdk::test_common::node_builder()
                 .with_node_type(NodeType::Server(ANY_PORT))
                 .with_link_manager(LinkManagerMode::Legacy)
+                .with_direct_path(PRODUCTION_DIRECT_PATH_POLICY)
                 .with_max_security_level(citadel_sdk::test_common::localhost_max_security_level())
                 .with_server_limits(citadel_sdk::test_common::localhost_server_limits())
                 .with_backend(BackendType::InMemory)

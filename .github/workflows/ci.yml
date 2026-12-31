@@ -119,6 +119,28 @@ jobs:
       - name: Onboarding end to end against wrangler dev (provisioned with the KAT issuer)
         run: tools/onboard-e2e.sh
 
+  # The node of this branch, spoken to by the Citadel agent people run: the agent's library at a
+  # released commit opens the app's session and a message goes each way. It fails when the two
+  # are too far apart to talk (tools/agent-session/Cargo.toml names the release).
+  released-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The agent is another repository's code; its warnings are not this one's to refuse.
+      RUSTFLAGS: ""
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - run: cargo fmt --check
+        working-directory: tools/agent-session
+      - run: cargo build --locked -p sw-devnode
+      - name: a released agent opens the app's session to this node
+        working-directory: tools/agent-session
+        env:
+          SW_DEVNODE: ${{ github.workspace }}/target/debug/sw-devnode
+        run: cargo test --locked
+
   # sw-mcp natively on Windows (MSVC): the named pipe, the owner-only ACLs, the daemon end to end.
   # OpenSSL is vendored as the release builds it (PowerShell's PATH finds Strawberry Perl).
   windows:

@@ -25,7 +25,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -36,22 +36,22 @@ repository = "https://github.com/Avarok-Cybersecurity/synchronized.work"
 # no_std-capable and draws no randomness unless asked, so the pure crates stay
 # wasm32-unknown-unknown clean without getrandom.
 [workspace.dependencies]
-sw-model = { path = "crates/sw-model", version = "0.6.0" }
-sw-protocol = { path = "crates/sw-protocol", version = "0.6.0" }
-sw-crypto = { path = "crates/sw-crypto", version = "0.6.0" }
-sw-client = { path = "crates/sw-client", version = "0.6.0" }
-sw-device = { path = "crates/sw-device", version = "0.6.0" }
-sw-graph = { path = "crates/sw-graph", version = "0.6.0" }
-sw-view = { path = "crates/sw-view", version = "0.6.0" }
-sw-app-core = { path = "crates/sw-app-core", version = "0.6.0" }
-sw-app = { path = "crates/sw-app", version = "0.6.0" }
-sw-testkit = { path = "crates/sw-testkit", version = "0.6.0" }
-sw-node = { path = "crates/sw-node", version = "0.6.0" }
-sw-mcp = { path = "crates/sw-mcp", version = "0.6.0" }
-sw-store-do = { path = "crates/sw-store-do", version = "0.6.0" }
-sw-search = { path = "crates/sw-search", version = "0.6.0" }
-sw-worker = { path = "crates/sw-worker", version = "0.6.0" }
-sw-winacl = { path = "crates/sw-winacl", version = "0.6.0" }
+sw-model = { path = "crates/sw-model", version = "0.7.0" }
+sw-protocol = { path = "crates/sw-protocol", version = "0.7.0" }
+sw-crypto = { path = "crates/sw-crypto", version = "0.7.0" }
+sw-client = { path = "crates/sw-client", version = "0.7.0" }
+sw-device = { path = "crates/sw-device", version = "0.7.0" }
+sw-graph = { path = "crates/sw-graph", version = "0.7.0" }
+sw-view = { path = "crates/sw-view", version = "0.7.0" }
+sw-app-core = { path = "crates/sw-app-core", version = "0.7.0" }
+sw-app = { path = "crates/sw-app", version = "0.7.0" }
+sw-testkit = { path = "crates/sw-testkit", version = "0.7.0" }
+sw-node = { path = "crates/sw-node", version = "0.7.0" }
+sw-mcp = { path = "crates/sw-mcp", version = "0.7.0" }
+sw-store-do = { path = "crates/sw-store-do", version = "0.7.0" }
+sw-search = { path = "crates/sw-search", version = "0.7.0" }
+sw-worker = { path = "crates/sw-worker", version = "0.7.0" }
+sw-winacl = { path = "crates/sw-winacl", version = "0.7.0" }
 ml-dsa = { version = "0.1.1", default-features = false, features = ["alloc", "zeroize"] }
 ml-kem = { version = "0.3.2", default-features = false, features = ["alloc", "zeroize", "hazmat"] }
 sha3 = { version = "0.11", default-features = false }
@@ -69,14 +69,16 @@ data-encoding = { version = "2.10", default-features = false, features = ["alloc
 wasm-bindgen-test = "=0.3.79"
 wasm-bindgen = "=0.2.129"
 
-# The Citadel SDK at master (2026-11-21: required ServerLimits, CertVerification, ML-KEM-1024), without default features
-# so the wasm32 build carries no filesystem backend; native builds add `std`.
-citadel_sdk = { git = "https://github.com/Avarok-Cybersecurity/Citadel-Protocol", rev = "ddae84679552c7b1f3175f53c7aeb98a4726a1c0", default-features = false }
-citadel_io = { git = "https://github.com/Avarok-Cybersecurity/Citadel-Protocol", rev = "ddae84679552c7b1f3175f53c7aeb98a4726a1c0", default-features = false }
-citadel_user = { git = "https://github.com/Avarok-Cybersecurity/Citadel-Protocol", rev = "ddae84679552c7b1f3175f53c7aeb98a4726a1c0", default-features = false }
+# The Citadel SDK as Citadel Workspaces releases it (the folder citadel-protocol/, at the commit of
+# tag agent-v0.15.44, protocol 0.12.20), without default features so the wasm32 build carries no
+# filesystem backend; native builds add `std`. A released agent takes part only with a node at its
+# SDK's oldest admitted protocol version or later: the `released-agent` CI job holds this pin to it.
+citadel_sdk = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5", default-features = false }
+citadel_io = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5", default-features = false }
+citadel_user = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5", default-features = false }
 # The portable identity (lane I1, frozen identity-api contract): the IdentityPort adapter and the
-# server key behind /.well-known/citadel. Pinned to the published batch-1116 commit.
-citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-internal-service", rev = "5b2374ec9958a31f7b4e2a45b37ca454e14911db" }
+# server key behind /.well-known/citadel, from the same commit as the SDK.
+citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
 # The Citadel app guest SDK and its ABI types (citadel_app_abi_1, minor 1: node pages, the
 # citadel.session group, the canvas extension), pinned to the published feat/sw-look-030 commit (minor 3: the look of a conversation).
 # Only sw-app uses them; the SDK itself builds for wasm32-unknown-unknown alone, so sw-app takes
@@ -108,6 +110,15 @@ schemars = "1"
 clap = { version = "4.5", features = ["derive"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 getrandom = "0.3"
+
+# The forks the SDK is built and tested with. A `[patch]` applies only in the workspace that
+# declares it, so the SDK's own does not reach this one; its Cargo.toml says why each is needed.
+[patch.crates-io]
+quinn-proto = { git = "https://github.com/Avarok-Cybersecurity/quinn", rev = "5413bbaa53a1df59b25b75da5f572369a0c811f7" }
+citadel-wtransport = { git = "https://github.com/Avarok-Cybersecurity/wtransport", rev = "b96d48c9b15850548d67e2d6ba023dd81e880557" }
+citadel-wtransport-proto = { git = "https://github.com/Avarok-Cybersecurity/wtransport", rev = "b96d48c9b15850548d67e2d6ba023dd81e880557" }
+stun = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+sctp-proto = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

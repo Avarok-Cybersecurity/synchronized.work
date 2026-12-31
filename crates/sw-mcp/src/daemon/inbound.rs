@@ -27,17 +27,26 @@ impl Daemon {
         match session.state() {
             SessionState::Connected { cid } if !self.online => {
                 self.online = true;
+                self.offline_because = None;
                 self.on_connected(cid);
             }
             SessionState::Connected { .. } => {}
             SessionState::Disconnected { reason } => {
                 self.online = false;
                 log::warn!("session to the node dropped: {reason}");
+                self.offline_because = Some(reason);
             }
             SessionState::Connecting => {
                 self.online = false;
                 log::debug!("connecting to the node");
             }
+        }
+    }
+
+    /// Adds why this Device is not connected to what a tool or the terminal shows.
+    pub(super) fn say_why_offline(&self, shown: &mut serde_json::Value) {
+        if let Some(why) = &self.offline_because {
+            shown["offline_because"] = serde_json::json!(why);
         }
     }
 

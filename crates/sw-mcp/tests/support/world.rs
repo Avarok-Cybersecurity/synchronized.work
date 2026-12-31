@@ -49,6 +49,30 @@ impl Machine {
         }
     }
 
+    /// The machine whose home is already at `root`, against a node on `port`. Fails with the
+    /// daemon's own words when it does not take the home.
+    pub async fn resume(root: PathBuf, slug: &str, port: u16, branch: &str) -> Self {
+        let home = Home::locate(Some(root)).unwrap();
+        std::fs::write(home.config(), config_text(port, slug)).unwrap();
+        let said = root_sibling(home.root());
+        let mut daemon = sw(home.root(), &["daemon"])
+            .stderr(std::fs::File::create(&said).unwrap())
+            .spawn()
+            .unwrap();
+        // One that refuses its home ends at once; one that takes it stays.
+        while !answers(home.root()).await {
+            if let Some(ended) = daemon.try_wait().unwrap() {
+                let words = std::fs::read_to_string(&said).unwrap();
+                panic!("{slug}: the daemon ended ({ended}):\n{words}");
+            }
+        }
+        Self {
+            checkout: checkout(&format!("resumed-{slug}"), branch),
+            home,
+            daemon,
+        }
+    }
+
     pub async fn agent(&self) -> Mcp {
         Mcp::start(self.home.root(), &self.checkout, false).await.0
     }
@@ -95,6 +119,16 @@ impl Machine {
     pub fn start_again(&mut self) {
         self.daemon = sw(self.home.root(), &["daemon"]).spawn().unwrap();
     }
+}
+
+/// Where the daemon of the home at `root` says what goes wrong: beside the home.
+fn root_sibling(root: &Path) -> PathBuf {
+    root.with_extension("said")
+}
+
+/// Whether a daemon runs on the home at `root`.
+async fn answers(root: &Path) -> bool {
+    run(root, &["gate", "list"]).await.0 == Some(0)
 }
 
 pub fn devices(v: &Value) -> usize {

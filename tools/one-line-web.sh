@@ -2,10 +2,10 @@
 # The public names of the setup line, on this machine: one TLS web server for all three, at the
 # address tools/one-line-e2e.sh gives them in /etc/hosts and no other, with a
 # certificate this machine trusts for the length of the job (tools/one-line-e2e.sh, as root).
-#   tools/one-line-web.sh <node port> <issuer port>      files from /srv/one-line
+#   tools/one-line-web.sh <node port> <issuer port> <TLS groups>      files from /srv/one-line
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}${SUDO_USER:-}" = runner ] || { echo "for a CI runner only" >&2; exit 2; }
-node=$1 issuer=$2 tls=/etc/one-line
+node=$1 issuer=$2 groups=$3 tls=/etc/one-line
 names=DNS:synchronized.work,DNS:github.com,DNS:work.avarok.net
 mkdir -p "$tls"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj "/CN=one-line CA" \
@@ -19,6 +19,7 @@ update-ca-certificates >/dev/null
 cat > /etc/nginx/conf.d/one-line.conf <<EOF
 ssl_certificate $tls/web.crt;
 ssl_certificate_key $tls/web.key;
+ssl_ecdh_curve $groups;
 server {
   listen 127.0.0.1:443 ssl; server_name synchronized.work;
   location = /install.sh { root /srv/one-line; }

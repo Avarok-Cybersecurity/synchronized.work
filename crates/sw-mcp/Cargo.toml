@@ -31,6 +31,7 @@ data-encoding.workspace = true
 serde_json.workspace = true
 citadel_sdk = { workspace = true, features = ["std", "filesystem"] }
 citadel_user.workspace = true
+citadel_io.workspace = true
 citadel-identity.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "time", "sync", "fs", "signal"] }
 rmcp.workspace = true
@@ -54,6 +55,8 @@ sw-testkit.workspace = true
 # The end-to-end scratchpad test runs the production node in-process.
 sw-node.workspace = true
 async-trait.workspace = true
+# tests/stored_state.rs: SQLite stands in for the Durable Object's (the same engine).
+rusqlite = { version = "0.44", features = ["bundled"] }
 # The wake-path test drives the shipped binary as Claude Code and Monitor would.
 tokio = { workspace = true, features = ["process"] }
 

@@ -1,4 +1,5 @@
 /target/
+/tools/agent-session/target/
 **/*.rs.bk
 .DS_Store
 /pkg/

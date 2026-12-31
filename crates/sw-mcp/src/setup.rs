@@ -12,6 +12,7 @@ pub const MCP_NAME: &str = "synchronized-work";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Machines {
     pub online: bool,
+    pub offline_because: Option<String>, // once a sign-in failed
     pub devices: Vec<Listed>,
 }
 
@@ -213,8 +214,7 @@ async fn agents(
 /// The proof that it all works: the node knows this machine, and says which others there are.
 async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String> {
     t.say("Your machines: asking synchronized.work ...");
-    let mut last = Err("the daemon has not answered".to_owned());
-    let mut same = 0;
+    let (mut last, mut same) = (Err("the daemon has not answered".to_owned()), 0);
     for _ in 0..LOOKS {
         let now = host.machines().await;
         let here = now
@@ -229,7 +229,9 @@ async fn prove(t: &mut impl Terminal, host: &mut impl Host) -> Result<(), String
     }
     let machines = last?;
     if !machines.online || !machines.devices.iter().any(|d| d.this) {
-        return Err("the daemon runs but has not reached synchronized.work yet".into());
+        let mut said = "the daemon runs but has not reached synchronized.work yet".to_owned();
+        said.extend(machines.offline_because.map(|why| format!(": {why}")));
+        return Err(said);
     }
     for d in &machines.devices {
         let what = match d {

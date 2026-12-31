@@ -1,11 +1,11 @@
 # cargo-deny: licences are an allowlist (MIT / Apache / BSD family only), sources are
-# crates.io plus the three Avarok repositories the node is built from, and advisories fail
+# crates.io plus the Avarok repositories the node is built from, and advisories fail
 # the build.
 
 [graph]
 all-features = false
-# The targets this workspace builds for; a dependency only some other target pulls in (the
-# SDK's WASI-only tokio fork) is not part of anything shipped from here.
+# The targets this workspace builds for; a dependency only some other target pulls in
+# is not part of anything shipped from here.
 targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc", "wasm32-unknown-unknown"]
 
 [advisories]
@@ -33,9 +33,6 @@ ignore = [
     # sw-mcp's tree (design §9). rmcp is built with `server` + `transport-io` only:
     # stdio, never HTTP, never a socket, so its HTTP transports' advisories cannot reach it.
     { id = "RUSTSEC-2026-0462", reason = "rmcp HTTP client transport not compiled (stdio only)" },
-    # Reached through the native SDK build sw-mcp uses; unmaintained only.
-    { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill unmaintained, inside the pinned SDK" },
-    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 unmaintained, a build-time macro dependency" },
 ]
 
 [licenses]
@@ -47,7 +44,7 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     # Permissive licences of sw-mcp's native tree (the Citadel SDK, rustls/ring and reqwest's URL
-    # stack): ISC (ring, rustls-webpki, untrusted, libloading), Zlib (foldhash),
+    # stack): ISC (ring, rustls-webpki, untrusted), Zlib (foldhash),
     # CDLA-Permissive-2.0 (the Mozilla root list in webpki-roots) and Unicode-3.0 (the ICU data
     # crates under `url`/`idna`, as well as the two crates the exceptions below used to name).
     "ISC",
@@ -93,7 +90,6 @@ exceptions = [
     { name = "ring", allow = ["ISC"] },
     { name = "rustls-webpki", allow = ["ISC"] },
     { name = "untrusted", allow = ["ISC"] },
-    { name = "libloading", allow = ["ISC"] },
     # Mozilla's root certificates as data.
     { name = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
     # hashbrown's default hasher.
@@ -127,15 +123,13 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# Pinned by revision in Cargo.toml: the Citadel SDK, citadel-identity, and lattice-db (the
-# storage contract sw-store-do implements). All three are Avarok's own.
+# Pinned by revision in Cargo.toml; all are Avarok's own.
 allow-git = [
-    "https://github.com/Avarok-Cybersecurity/Citadel-Protocol",
-    "https://github.com/Avarok-Cybersecurity/citadel-internal-service",
-    # Where that repository lives now: the Citadel App SDK and its files and database crate.
+    # The Citadel SDK, citadel-identity, and the Citadel App SDK and its files and database crate.
     "https://github.com/Avarok-Cybersecurity/citadel-workspace",
+    # The SDK's forks of quinn-proto and wtransport.
+    "https://github.com/Avarok-Cybersecurity/quinn",
+    "https://github.com/Avarok-Cybersecurity/wtransport",
+    # The storage contract sw-store-do implements.
     "https://github.com/Avarok-Cybersecurity/lattice-db",
-    # The SDK's tokio for WASI targets. It is in Cargo.lock because the SDK names it, and is
-    # never built here: this workspace targets wasm32-unknown-unknown, never WASI.
-    "https://github.com/second-state/wasi_tokio",
 ]

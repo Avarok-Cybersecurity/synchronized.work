@@ -1,0 +1,46 @@
+# The node of this branch, spoken to by the Citadel agent people run: the agent's own library at
+# its newest release, not this repository's SDK. A workspace of its own, so the two never share a
+# Cargo.lock: the agent keeps the SDK it was released with whatever the node moves to.
+#
+# The released binary itself cannot be pointed at a local node: it dials only what
+# https://<domain>/.well-known/citadel names, under the web roots compiled into it.
+[workspace]
+
+[package]
+name = "agent-session"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+
+[dev-dependencies]
+# The commit of the tag agent-v0.15.44. Move all of these together, to a release's commit.
+citadel-internal-service = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel-internal-service-types = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel-internal-service-connector = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel-internal-service-test-common = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel-identity = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel_sdk = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5", features = ["std", "filesystem", "multi-threaded", "localhost-testing"] }
+# What the app itself sends: this branch's wire.
+sw-client = { path = "../../crates/sw-client" }
+sw-crypto = { path = "../../crates/sw-crypto" }
+sw-protocol = { path = "../../crates/sw-protocol" }
+async-trait = "0.1"
+futures = "0.3"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+# The agent's own patches (citadel-internal-service/Cargo.toml at that commit); a [patch] reaches
+# only the workspace that declares it.
+[patch.crates-io]
+quinn-proto = { git = "https://github.com/Avarok-Cybersecurity/quinn", rev = "5413bbaa53a1df59b25b75da5f572369a0c811f7" }
+citadel-wtransport = { git = "https://github.com/Avarok-Cybersecurity/wtransport", rev = "b96d48c9b15850548d67e2d6ba023dd81e880557" }
+citadel-wtransport-proto = { git = "https://github.com/Avarok-Cybersecurity/wtransport", rev = "b96d48c9b15850548d67e2d6ba023dd81e880557" }
+stun = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+sctp-proto = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel_io = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }
+citadel_logging = { git = "https://github.com/Avarok-Cybersecurity/citadel-workspace", rev = "c63a3b167ac3a1a9a692b22f0f4662ff8994d3c5" }

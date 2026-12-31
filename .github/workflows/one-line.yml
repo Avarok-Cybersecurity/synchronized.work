@@ -1,6 +1,7 @@
 # The documented setup line, typed unchanged into a real tmux (tools/one-line-e2e.sh). Before a
 # release, `archive` types it at the archive just built and `stand-ins` goes through to the end;
-# `live` types it at the published one.
+# `live` types it at the published one. `stand-ins` needs a web server with the post-quantum key
+# exchange sw-mcp insists on, so an Ubuntu with OpenSSL 3.5.
 name: one-line
 
 on:
@@ -25,7 +26,7 @@ jobs:
         include: >-
           ${{ fromJSON(inputs.live
           && '[{"mode":"live","os":"ubuntu-24.04-arm"},{"mode":"live","os":"macos-15"}]'
-          || '[{"mode":"archive","os":"ubuntu-24.04-arm"},{"mode":"stand-ins","os":"ubuntu-24.04-arm"}]') }}
+          || '[{"mode":"archive","os":"ubuntu-24.04-arm"},{"mode":"stand-ins","os":"ubuntu-26.04-arm"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

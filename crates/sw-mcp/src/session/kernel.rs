@@ -138,7 +138,7 @@ impl NetKernel<StackedRatchet> for SessionKernel {
             self.shared.set(SessionState::Connecting);
             let reason = match self.login(&remote).await {
                 Ok(conn) => self.pump(conn).await,
-                Err(e) => format!("login failed: {e}"),
+                Err(e) => super::refused::words(&e),
             };
             self.shared.set(SessionState::Disconnected {
                 reason: reason.clone(),

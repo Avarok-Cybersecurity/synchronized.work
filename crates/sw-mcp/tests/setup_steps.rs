@@ -88,6 +88,19 @@ async fn it_is_not_ready_until_the_node_knows_this_machine() {
 }
 
 #[tokio::test]
+async fn it_says_why_the_node_was_not_reached() {
+    let mut refused = machines(false, &[("build-box", true)]);
+    refused.offline_because = Some("this sw-mcp is too old".into());
+    let mut host = Bench {
+        looks: vec![refused],
+        ..fresh()
+    };
+    let mut t = Typed::person(&["", "", ""]);
+    let _named = run(&mut t, &mut host, false).await.unwrap_err();
+    assert!(t.said.contains("this sw-mcp is too old"), "{}", t.said);
+}
+
+#[tokio::test]
 async fn a_machine_with_no_agent_and_no_linger_question_is_ready_too() {
     let mut host = Bench {
         agents: vec![],

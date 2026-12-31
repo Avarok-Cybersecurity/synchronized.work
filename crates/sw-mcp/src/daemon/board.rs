@@ -190,19 +190,21 @@ impl Daemon {
             id_fp: device.id_fp.as_str().to_owned(),
             device: name_among(&device, roster),
         };
-        let own = b.project == self.own_project();
-        let items = text
-            .agents
-            .iter()
-            .map(|i| (cleaned(i.work()), i.since))
-            // Of other people, only what concerns a repository this user shares with them.
-            .filter(|(w, _)| own || self.projects.links(&b.project, &w.repo))
-            .collect();
+        let agents = text.agents.iter();
+        let items = agents.map(|i| (cleaned(i.work()), i.since)).collect();
         self.work
             .state
             .board_in(&b.project, from, v.body.iat, v.body.exp, items);
-        self.report_collisions();
+        self.show_shared(&b.project);
         Ok(())
+    }
+
+    /// Shows of the project's boards what this user shares with it now.
+    pub(super) fn show_shared(&mut self, project: &str) {
+        let own = project == self.own_project();
+        let shares = |repo: &str| own || self.projects.links(project, repo);
+        self.work.state.show_shared(project, shares);
+        self.report_collisions();
     }
 }
 
