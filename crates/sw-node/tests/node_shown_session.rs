@@ -25,8 +25,8 @@ const PATH: &str = concat!(
 );
 const APP: u64 = 7000;
 const CODE: &str = "K7M2Q9XW";
-/// What the committed module sends, in order (`sw-app/0.5.0`, linked by `alice` on `node-7`).
-const HELLO: &str = "a2010102a36c636c69656e745f6275696c646c73772d6170702f302e352e306d656e64706f696e745f6b696e64667669657765727070726f746f636f6c5f76657273696f6e01";
+/// What the committed module sends, in order (`sw-app/0.6.0`, linked by `alice` on `node-7`).
+const HELLO: &str = "a2010102a36c636c69656e745f6275696c646c73772d6170702f302e362e306d656e64706f696e745f6b696e64667669657765727070726f746f636f6c5f76657273696f6e01";
 const REDEEM: &str = "a2011002a5626f706672656465656d64636f6465684b374d3251395857676e6f64655f6964666e6f64652d376a696e7374616c6c5f69646f696e73742d303132333435363738396f616374696e675f757365726e616d6565616c696365";
 const SUBSCRIBE: &str =
     "a2010f02a3626f70697375627363726962656a70726f6a6563745f696461706c73696e63655f637572736f7200";
@@ -145,7 +145,7 @@ fn record() -> Value {
         "about": "A project whose owner shows two checkouts: the App links, catches up, and `tail` moves one of the counts. The App's messages are the committed module's; the node's are the real node core's.",
         "generated_by": "sw-node/tests/node_shown_session.rs",
         "context": { "acting_username": "alice", "app_id": "work.synchronized.app",
-            "client_build": "sw-app/0.5.0", "install_id": "inst-0123456789",
+            "client_build": "sw-app/0.6.0", "install_id": "inst-0123456789",
             "node_id": "node-7", "server": "synchronized.work" },
         "link_code": CODE,
         "session": { "cid": APP.to_string() },
