@@ -10,6 +10,9 @@ use sw_model::work::{Overlap, Work, overlap};
 
 pub use super::mine::Mine;
 use super::mine::joined;
+pub use unshared::UNSHARED_BOARDS;
+
+mod unshared;
 
 /// The least time between two reports to one agent about one other Device.
 pub const COLLISION_SPACING_MS: u64 = 60_000;
@@ -28,6 +31,8 @@ struct Board {
     iat: u64,
     exp: u64,
     items: Vec<(Work, u64)>,
+    /// What it says of repositories this user does not share with the project: never shown.
+    unshared: Vec<(Work, u64)>,
 }
 
 /// One agent's work as an answer shows it. `summary`, `files` and `branch` were written by
@@ -139,6 +144,7 @@ impl WorkState {
             iat,
             exp,
             items,
+            unshared: Vec::new(),
         };
         self.boards.insert(key, board);
         true

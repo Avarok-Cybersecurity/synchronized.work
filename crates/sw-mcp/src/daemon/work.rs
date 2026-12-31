@@ -78,6 +78,7 @@ impl Daemon {
                 let known = || Known::new(project.clone(), Role::Member, String::new(), now_ms());
                 self.projects.link(&project, known, &repo, on);
                 self.save_projects();
+                self.show_shared(&project);
                 Ok(json!({ "project": project, "repo": repo, "shared_with_its_members": on }))
             }
             _ => Err("not a work request".into()),

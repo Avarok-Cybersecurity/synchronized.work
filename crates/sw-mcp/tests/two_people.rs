@@ -108,3 +108,33 @@ async fn two_people_share_one_repositorys_work_and_leave_each_other_notes() {
         assert!(!text.contains("hidden"), "readable in {key}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_shares_a_repository_last_sees_the_work_that_was_shared_before() {
+    let store = MemStore::default();
+    let (port, _core) = start_node(store.clone());
+    let (alice, _) = person(0xA1);
+    let (bob, _) = person(0xB2);
+    let hers = Machine::start("late", "alice-mac", &alice, port, "feat/a").await;
+    let his = Machine::start("late", "bob-pc", &bob, port, "feat/b").await;
+    let (mut a, mut b) = (hers.agent().await, his.agent().await);
+    let project = admit(&mut a, &mut b).await;
+    let both = |v: &Value| v["members"].as_array().is_some_and(|m| m.len() == 2);
+    a.tool_until("scratchpad_members", json!({"project": project}), both)
+        .await;
+    let work = json!({"summary": "s", "files": ["src/lib.rs"]});
+    a.tool("work_announce", work).await.unwrap();
+    let link = async |m: &Machine| {
+        let path = m.checkout.to_str().unwrap();
+        let (code, out) = m.cli(&["project", "link", &project, "--path", path]).await;
+        assert_eq!(code, Some(0), "{out}");
+    };
+    link(&hers).await;
+    // Longer than the time between two boards: hers is there before he shares.
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+    let before = b.tool("work_list", json!({})).await.unwrap();
+    assert!(on(&before, "alice-mac").is_none(), "control: he shares not");
+    link(&his).await;
+    b.tool_until("work_list", json!({}), |v| on(v, "alice-mac").is_some())
+        .await;
+}
