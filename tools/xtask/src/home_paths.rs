@@ -11,7 +11,11 @@
 
 use std::path::Path;
 
-/// The distinct home prefixes in `bytes` (each byte read as one latin-1 character), skipping any
+/// The longest a path is told, and how many: enough to name the crate and its file.
+const TOLD_CHARS: usize = 200;
+const TOLD: usize = 5;
+
+/// The distinct whole paths in `bytes` that start with a home directory (each byte read as one latin-1 character), skipping any
 /// whole path that starts with one of `allow_under`.
 pub fn home_paths_in(bytes: &[u8], allow_under: &[String]) -> Vec<String> {
     let text: Vec<char> = bytes.iter().map(|&b| char::from(b)).collect();
@@ -25,7 +29,7 @@ pub fn home_paths_in(bytes: &[u8], allow_under: &[String]) -> Vec<String> {
                     .unwrap_or(text.len());
                 let path: String = text[i..path_end].iter().collect();
                 if !allow_under.iter().any(|dir| path.starts_with(dir.as_str())) {
-                    found.push(text[i..end].iter().collect());
+                    found.push(path.chars().take(TOLD_CHARS).collect());
                 }
                 i = path_end;
             }
@@ -91,7 +95,12 @@ pub fn run(args: &[String]) -> Result<String, String> {
         let bytes = std::fs::read(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
         let found = home_paths_in(&bytes, &allow_under);
         if !found.is_empty() {
-            problems.push(format!("{file}: {}", found.join(", ")));
+            let (count, told) = (found.len(), found.iter().take(TOLD).cloned());
+            let told: Vec<String> = told.collect();
+            problems.push(format!(
+                "{file}: {count}, of them\n    {}",
+                told.join("\n    ")
+            ));
         }
     }
     if problems.is_empty() {
@@ -101,7 +110,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
         ))
     } else {
         Err(format!(
-            "home-paths: build-machine home directories (build with --remap-path-prefix):\n  {}",
+            "home-paths: build-machine home directories (tools/release-binary.sh maps them out):\n  {}",
             problems.join("\n  ")
         ))
     }
@@ -109,7 +118,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::home_paths_in;
+    use super::{TOLD_CHARS, home_paths_in};
 
     fn found(text: &str) -> Vec<String> {
         home_paths_in(text.as_bytes(), &[])
@@ -119,17 +128,21 @@ mod tests {
     fn every_home_form_is_found() {
         assert_eq!(
             found("x\0/Users/runner/.cargo/registry/a.rs\0"),
-            ["/Users/runner/"]
+            ["/Users/runner/.cargo/registry/a.rs"]
         );
-        assert_eq!(found("/home/runner/work/x.rs"), ["/home/runner/"]);
+        assert_eq!(found("/home/runner/work/x.rs"), ["/home/runner/work/x.rs"]);
         assert_eq!(
             found(r"panic at C:\Users\runneradmin\.cargo\registry\src\lib.rs"),
-            [r"C:\Users\runneradmin\"]
+            [r"C:\Users\runneradmin\.cargo\registry\src\lib.rs"]
         );
-        assert_eq!(found("d:/Users/ada/x"), ["d:/Users/ada/"]);
+        assert_eq!(found("d:/Users/ada/x"), ["d:/Users/ada/x"]);
         assert_eq!(
-            found("/Users/a/x /Users/a/y /Users/b/z"),
-            ["/Users/a/", "/Users/b/"]
+            found("/Users/a/x /Users/a/y /Users/a/x"),
+            ["/Users/a/x", "/Users/a/y"]
+        );
+        assert_eq!(
+            found(&format!("/home/a/{}", "x".repeat(500)))[0].len(),
+            TOLD_CHARS
         );
     }
 
@@ -155,6 +168,6 @@ mod tests {
         assert!(home_paths_in(bytes, std::slice::from_ref(&dir)).is_empty());
         let mixed =
             b"/Users/runner/work/sw/target/release/build/openssl-sys-1/x\0/Users/runner/.cargo/y";
-        assert_eq!(home_paths_in(mixed, &[dir]), ["/Users/runner/"]);
+        assert_eq!(home_paths_in(mixed, &[dir]), ["/Users/runner/.cargo/y"]);
     }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The release workflow's per-platform steps on one built sw-mcp (.github/workflows/release.yml):
 #   tools/release-binary.sh rustflags <target>           RUSTFLAGS=… mapping the checkout and
-#                                                        cargo's home out of every Rust path
+#                                                        cargo's home out of every Rust path,
+#                                                        and CFLAGS_… out of C's on Windows
 #   tools/release-binary.sh check   <target> <version>   it is this version, for this machine
 #                                                        type, linking no host OpenSSL, and it
 #                                                        names no build-machine home directory
@@ -23,6 +24,13 @@ rustflags() {
   fi
   case "$root$cargo_home" in *" "*) echo "::error::a path with a space cannot be remapped" >&2; exit 1 ;; esac
   echo "RUSTFLAGS=--remap-path-prefix=$root=/sw --remap-path-prefix=$cargo_home=/cargo$crt"
+  # C's __FILE__, which no rustc flag reaches. aws-lc-sys maps its own directory for GCC and Clang
+  # and nothing for cl, whose one such flag cuts the prefix off. GCC and Clang get none here:
+  # OpenSSL's build would record it, home directory included, in OPENSSL_CFLAGS.
+  case "$target" in *-msvc)
+    local var name; name="$(tr '.-' '__' <<<"$target")"
+    for var in CFLAGS CXXFLAGS; do echo "${var}_$name=/d1trimfile:$root /d1trimfile:$cargo_home"; done ;;
+  esac
 }
 
 # Prints a tool's whole report, then fails if it matches. The report is captured first: piping
