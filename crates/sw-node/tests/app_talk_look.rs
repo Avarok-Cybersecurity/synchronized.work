@@ -130,13 +130,9 @@ fn nothing_is_said_of_machines_the_node_has_not_listed_yet() {
     let mut w = dressed();
     w.start();
     let mut w = signed_in(w);
-    assert!(w.view().parties.is_empty());
-    assert_eq!(
-        w.view().empty.text,
-        "Not connected, so your machines are not shown yet."
-    );
+    let look = w.look.clone().unwrap();
+    assert!(look.loading, "still connecting: nothing is known");
     assert_eq!(w.view().composer, ConversationComposer::Absent);
-    assert!(!w.look.as_ref().unwrap().loading);
 
     w.deaf = true;
     w.feed(In::Online {

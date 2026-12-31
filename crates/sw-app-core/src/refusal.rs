@@ -22,6 +22,10 @@ pub enum OpenRefusal {
     Authority,
     /// Allowed, and synchronized.work could not be reached.
     Unreachable,
+    /// The server speaks a protocol version older than the agent takes part with.
+    ServerOutdated,
+    /// The agent speaks one older than the server takes part with.
+    AgentOutdated,
     /// A request the agent could not accept (a defect, shown rather than hidden).
     Invalid,
     /// A reason this App does not know; it is shown as a detail.
@@ -44,8 +48,28 @@ impl OpenRefusal {
             "session" => Self::SignedOut,
             "authority" => Self::Authority,
             "unavailable" | "remote" => Self::Unreachable,
+            "server_outdated" => Self::ServerOutdated,
+            "agent_outdated" => Self::AgentOutdated,
             "invalid" => Self::Invalid,
             _ => Self::Other,
+        }
+    }
+
+    /// Whether it may pass without the person or an admin doing something.
+    pub fn may_pass(self) -> bool {
+        match self {
+            Self::Limit
+            | Self::Authority
+            | Self::Unreachable
+            | Self::ServerOutdated
+            | Self::Other => true,
+            Self::Ungranted
+            | Self::Policy
+            | Self::IdentityLocked
+            | Self::NotConfigured
+            | Self::SignedOut
+            | Self::AgentOutdated
+            | Self::Invalid => false,
         }
     }
 
@@ -60,6 +84,8 @@ impl OpenRefusal {
             Self::SignedOut => copy::REFUSED_SIGNED_OUT,
             Self::Authority => copy::REFUSED_AUTHORITY,
             Self::Unreachable => copy::REFUSED_UNREACHABLE,
+            Self::ServerOutdated => copy::REFUSED_SERVER_OUTDATED,
+            Self::AgentOutdated => copy::REFUSED_AGENT_OUTDATED,
             Self::Invalid => copy::REFUSED_INVALID,
             Self::Other => copy::REFUSED_OTHER,
         }
@@ -74,5 +100,15 @@ mod tests {
     fn an_answer_that_never_came_is_not_a_limit_reached() {
         assert_eq!(OpenRefusal::of("limit: timeout"), OpenRefusal::Unreachable);
         assert_eq!(OpenRefusal::of("limit: session_rate"), OpenRefusal::Limit);
+    }
+
+    #[test]
+    fn a_version_apart_says_which_side_needs_the_update() {
+        let server = OpenRefusal::of("server_outdated");
+        assert!(server.lines()[0].starts_with("synchronized.work needs an update"));
+        assert!(server.may_pass(), "it is updated without this person");
+        let agent = OpenRefusal::of("agent_outdated");
+        assert!(agent.lines()[0].starts_with("Your Citadel agent needs an update"));
+        assert!(!agent.may_pass());
     }
 }

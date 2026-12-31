@@ -66,6 +66,7 @@ pub struct TalkWorld {
     pub log: Vec<String>,
     pub sent: Vec<Vec<u8>>,
     pub boards: usize,
+    pub on_board: Vec<Out>,
     /// What became of each send.
     pub answers: Vec<(u32, Option<String>)>,
     /// What the app sends goes nowhere.
@@ -102,6 +103,7 @@ impl TalkWorld {
             log: Vec::new(),
             sent: Vec::new(),
             boards: 0,
+            on_board: Vec::new(),
             answers: Vec::new(),
             deaf: false,
             refuse_code: None,
@@ -220,7 +222,7 @@ impl TalkWorld {
                     self.rows.extend(put.into_iter().map(|r| (r.id.clone(), r)));
                 }
                 Out::Answer { send, refused } => self.answers.push((send, refused)),
-                Out::Reconnect => {}
+                out @ (Out::Reconnect | Out::OnBoard { .. }) => self.on_board.push(out),
                 Out::Board => self.boards += 1,
                 Out::Log(why) => self.log.push(why),
             }

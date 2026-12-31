@@ -1,7 +1,6 @@
 //! How the conversation is dressed where the page draws looks: its sections, its title, the
 //! bots as tiles. Words and names only: every picture and colour is the page's own.
 
-use citadel_app_sdk_types::calls::DialogAction;
 use citadel_app_sdk_types::calls::conversation::{
     CONVERSATION_MAX_ENTRIES, ConversationAside, ConversationBot, ConversationCard,
     ConversationGuide, ConversationIcon as Icon, ConversationItem, ConversationLayout,
@@ -10,7 +9,7 @@ use citadel_app_sdk_types::calls::conversation::{
 
 use super::boards::Boards;
 use super::devices::{Device, Devices};
-use super::faces::{action, line, state_of};
+use super::faces::{act, action, line, state_of};
 use super::online::Listing;
 use super::ports::Now;
 
@@ -20,6 +19,8 @@ pub enum Page {
     #[default]
     Notes,
     Bots,
+    /// The project's board, while it is no tree.
+    Project,
     Setup,
 }
 
@@ -28,6 +29,7 @@ impl Page {
         match self {
             Self::Notes => action::NOTES,
             Self::Bots => action::BOTS,
+            Self::Project => action::BOARD,
             Self::Setup => action::SETUP,
         }
     }
@@ -51,9 +53,15 @@ pub fn nobody(listing: Listing) -> &'static str {
         Listing::Asking => "Asking synchronized.work for your machines.",
         Listing::Unconnected => "Not connected, so your machines are not shown yet.",
         Listing::Unknown => {
-            "synchronized.work does not know this app now, so it cannot show your machines."
+            "synchronized.work does not know this app now, so it cannot show your machines. Sign it out, then in again."
         }
     }
+}
+
+/// While something is said above the parties, what is offered is the answer to that, if there
+/// is one; the setup stays a section away.
+pub fn answer(look: &mut ConversationLook, down: bool) {
+    look.add = down.then(|| act(action::RETRY, crate::copy::ACTION_RETRY));
 }
 
 fn count(n: usize, one: &str) -> String {
@@ -119,7 +127,8 @@ pub fn outside(loading: bool) -> ConversationLook {
     }
 }
 
-pub fn inside(page: Page, devices: &Devices, loading: bool) -> ConversationLook {
+/// `known`: whether the node has said which machines there are.
+pub fn inside(page: Page, devices: &Devices, known: bool, loading: bool) -> ConversationLook {
     let (title, subtitle) = match page {
         Page::Notes => (
             "Conversation",
@@ -134,10 +143,12 @@ pub fn inside(page: Page, devices: &Devices, loading: bool) -> ConversationLook 
             let bots = live().map(|(_, d)| d.agents.len()).sum();
             let on = count(live().count(), "machine").to_lowercase();
             match bots {
+                0 if !known => ("Your bots", String::new()),
                 0 => ("Your bots", "No bots yet".to_owned()),
                 _ => ("Your bots", format!("{} on {on}", count(bots, "bot"))),
             }
         }
+        Page::Project => ("Project", "Its tasks, as a live tree".to_owned()),
         Page::Setup => ("Setup", "One line on each machine".to_owned()),
     };
     inside_with(page, title, subtitle, loading)
@@ -145,16 +156,14 @@ pub fn inside(page: Page, devices: &Devices, loading: bool) -> ConversationLook 
 
 /// The first machine's line, shown unasked on "Your bots" where no machine is signed in.
 pub fn first_machine(devices: &Devices) -> ConversationLook {
-    let mut look = inside(Page::Bots, devices, false);
+    let mut look = inside(Page::Bots, devices, true, false);
     (look.layout, look.add) = (ConversationLayout::Notes, None);
     look
 }
 
 fn inside_with(page: Page, title: &str, subtitle: String, loading: bool) -> ConversationLook {
-    let add = (page != Page::Setup).then(|| DialogAction {
-        id: action::SETUP.into(),
-        label: "Set up a machine".into(),
-    });
+    let offers = matches!(page, Page::Notes | Page::Bots);
+    let add = offers.then(|| act(action::SETUP, "Set up a machine"));
     ConversationLook {
         skin: ConversationSkin::Landscape,
         title: title.into(),
@@ -163,7 +172,7 @@ fn inside_with(page: Page, title: &str, subtitle: String, loading: bool) -> Conv
         section: Some(page.id().into()),
         layout: match page {
             Page::Bots => ConversationLayout::Tiles,
-            Page::Notes | Page::Setup => ConversationLayout::Notes,
+            Page::Notes | Page::Project | Page::Setup => ConversationLayout::Notes,
         },
         loading,
         add,

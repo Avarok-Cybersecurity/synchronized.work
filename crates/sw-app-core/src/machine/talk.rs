@@ -1,12 +1,14 @@
 //! The conversation in the canvas's place ([`crate::talk`]): it is told when the session is
 //! greeted and what the node relays for it, and it is shown or left.
 
+use citadel_app_sdk_types::calls::conversation::ConversationCard;
 use sw_client::{SessionPort, SessionState};
 
 use super::{App, Effect};
+use crate::board_card;
 use crate::link::LinkRecord;
 use crate::measure::HostText;
-use crate::screen::{AppError, Screen};
+use crate::screen::{AppError, EmptyReason, Screen};
 use crate::talk::{In, Out, System, Talk, tasks};
 
 #[derive(Debug)]
@@ -20,6 +22,9 @@ pub(super) struct Conversation {
     up: bool,
     /// The project's tasks changed since it was told.
     tasks_due: bool,
+    /// What it was told of the board, and of why there is no connection.
+    board: Option<ConversationCard>,
+    why: Option<String>,
 }
 
 impl<M: HostText> App<M> {
@@ -33,12 +38,20 @@ impl<M: HostText> App<M> {
             decided: false,
             up: false,
             tasks_due: false,
+            board: None,
+            why: None,
         });
         self
     }
 
     pub fn talks(&self) -> bool {
         self.talk.as_ref().is_some_and(|c| c.on)
+    }
+
+    /// The canvas is what is shown. Where the page draws looks it is the tree's alone.
+    pub(super) fn has_canvas(&self) -> bool {
+        let looks = self.talk.as_ref().is_some_and(|c| c.talk.is_dressed());
+        !self.talks() && (!looks || self.screen == Screen::Live)
     }
 
     /// The link screen, while the node would take no code: a signed-in app may only read and write.
@@ -86,7 +99,11 @@ impl<M: HostText> App<M> {
                 }
                 Out::Show(..) | Out::Rows { .. } if !self.talks() => {}
                 Out::Board => self.leave_talk(out),
-                Out::Reconnect => self.retry(out),
+                Out::Reconnect => {
+                    self.again.ask();
+                    self.retry(out);
+                }
+                Out::OnBoard { action, text } => self.on_board(action, text, out),
                 o => out.push(Effect::Talk(o)),
             }
         }
@@ -95,7 +112,34 @@ impl<M: HostText> App<M> {
     pub(super) fn enter_talk(&mut self, out: &mut Vec<Effect>) {
         if let Some(c) = &mut self.talk {
             c.on = true;
-            let outs = c.talk.show_again();
+            let outs = c.talk.show_talk();
+            self.talk_does(outs, out);
+        }
+    }
+
+    /// Where the page draws looks: what the board shows unless it is the tree.
+    fn tell_board(&mut self, out: &mut Vec<Effect>) {
+        let shut = Screen::Empty(EmptyReason::SignedIn);
+        let screen = match self.is_link_shut() {
+            true => &shut,
+            false => &self.screen,
+        };
+        let board = board_card::of(screen, self.again.failed.as_ref(), self.again.asked);
+        let Some(c) = self.talk.as_mut().filter(|c| c.talk.is_dressed()) else {
+            return;
+        };
+        if c.board != board {
+            c.board.clone_from(&board);
+            self.talk_input(In::Board(board.map(Box::new)), out);
+        }
+    }
+
+    /// The board is what the member came for and it is no tree: the page shows its card.
+    fn opens_board(&mut self, out: &mut Vec<Effect>) {
+        let Some(c) = &mut self.talk else { return };
+        if !c.on && c.board.is_some() && c.talk.is_signed_in().is_some() {
+            c.on = true;
+            let outs = c.talk.show_board();
             self.talk_does(outs, out);
         }
     }
@@ -126,6 +170,7 @@ impl<M: HostText> App<M> {
         let Some(was_up) = self.talk.as_ref().map(|c| c.up) else {
             return;
         };
+        self.tell_board(out);
         let state = self.session.state();
         if matches!(self.screen, Screen::Error(AppError::Storage { .. }))
             && matches!(state, SessionState::Connected { .. })
@@ -140,22 +185,27 @@ impl<M: HostText> App<M> {
             _ => None,
         };
         let why = match &self.screen {
-            // The board gives the reason on a line of its own, after a colon.
-            Screen::Error(e) if up.is_none() => {
-                let what = e.lines().into_iter().next();
-                what.map(|l| l.strip_suffix(':').map_or(l.clone(), |l| format!("{l}.")))
-            }
+            Screen::Error(e) if up.is_none() => Some(e.what_happened()),
             _ => None,
         };
         if let Some(c) = &mut self.talk {
             c.up = up.is_some();
         }
+        let news = match &mut self.talk {
+            Some(c) if up.is_some() => c.why.take().is_some(),
+            Some(c) if why.is_some() && c.why != why => {
+                c.why.clone_from(&why);
+                true
+            }
+            _ => false,
+        };
         match up {
             Some(cid) if !was_up => self.talk_input(In::Online { cid }, out),
-            None if was_up || why.is_some() => self.talk_input(In::Offline { why }, out),
+            None if was_up || news => self.talk_input(In::Offline { why }, out),
             _ => {}
         }
         self.talk_opens(out);
+        self.opens_board(out);
     }
 
     /// The app opens on the conversation, unless it is not signed in and a project's board is

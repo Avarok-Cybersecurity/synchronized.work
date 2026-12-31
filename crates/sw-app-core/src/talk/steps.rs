@@ -91,14 +91,19 @@ impl Talk {
             In::Did(ConversationEvent::Send { send, to, text }) => {
                 self.write(send, &to, &text, system);
             }
+            In::Board(board) => self.board_is(board),
             In::Tasks(tasks) => self.tasks = Some(tasks),
             In::Message(_) | In::Tick(_) => {}
         }
     }
 
     fn act(&mut self, id: &str, text: Option<String>, system: &mut dyn System) {
+        if self.on_board(id, &text) {
+            return;
+        }
         match (id, &mut self.phase) {
-            (action::BOARD, _) => self.out.push(Out::Board),
+            (action::BOARD, _) => self.ask_for_board(),
+            (action::NOTES, _) if self.page == Page::Project => self.go(id),
             (action::NOTES | action::BOTS | action::SETUP, Phase::Signed { .. })
                 if self.dressed =>
             {
@@ -130,7 +135,7 @@ impl Talk {
         self.setup = match self.page {
             Page::Setup => Some(Setup::begin(&self.devices)),
             Page::Bots if alone => Some(Setup::first()),
-            Page::Bots | Page::Notes => None,
+            Page::Bots | Page::Notes | Page::Project => None,
         };
     }
 

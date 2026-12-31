@@ -3,6 +3,7 @@
 //! (docs of `sw-mcp`: "reads along"). One state machine: [`In`]s in, [`Out`]s out. The page
 //! draws it (`ui.conversation`); this says what it shows.
 
+mod board;
 mod boards;
 mod devices;
 mod faces;
@@ -34,7 +35,7 @@ pub use tasks::aside as tasks;
 use std::collections::VecDeque;
 
 use citadel_app_sdk_types::calls::conversation::{
-    ConversationAside, ConversationFace, ConversationLook,
+    ConversationAside, ConversationCard, ConversationFace, ConversationLook,
 };
 use sw_protocol::signed::SwMessage;
 
@@ -70,6 +71,8 @@ pub struct Talk {
     boards: Boards,
     /// The linked project's open tasks, where there is one.
     tasks: Option<ConversationAside>,
+    /// What the project's board shows in the tree's place (`In::Board`).
+    board: Option<Box<ConversationCard>>,
     line: online::Line,
     sending: Vec<writing::Sending>,
     /// Messages for the next frame: a burst is worked through at once, not one by one.
@@ -100,6 +103,7 @@ impl Talk {
             notes: Notes::default(),
             boards: Boards::default(),
             tasks: None,
+            board: None,
             line: online::Line::default(),
             sending: Vec::new(),
             queue: VecDeque::new(),

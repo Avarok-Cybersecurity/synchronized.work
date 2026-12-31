@@ -15,6 +15,7 @@ use crate::screen::Screen;
 
 impl<M: HostText> App<M> {
     pub(super) fn finish(&mut self, mut out: Vec<Effect>) -> Vec<Effect> {
+        self.again_follows();
         self.talk_follows(&mut out);
         self.deferred.extend(out);
         self.deferred.extend(
@@ -26,8 +27,15 @@ impl<M: HostText> App<M> {
         let mut emitted = Vec::new();
         self.flush(&mut emitted);
         let frame = std::mem::take(&mut self.framed);
-        if self.dirty && !self.talks() {
+        if self.dirty && self.has_canvas() {
             self.draw(frame, &mut emitted);
+            if !self.has_canvas() {
+                // The tree could not be drawn: the page says so.
+                let mut out = Vec::new();
+                self.again_follows();
+                self.talk_follows(&mut out);
+                self.deferred.extend(out);
+            }
         }
         self.flush(&mut emitted);
         self.frames(&mut emitted);
@@ -55,8 +63,9 @@ impl<M: HostText> App<M> {
 
     fn frames(&mut self, out: &mut Vec<Effect>) {
         let drawn = (self.screen == Screen::Live && self.graph.is_moving()) || self.dirty;
-        let want = (drawn && !self.talks())
+        let want = (drawn && self.has_canvas())
             || self.talk_wants_frames()
+            || self.again.waits()
             || self.notes.is_open()
             || self.reading_tasks()
             || self.refused

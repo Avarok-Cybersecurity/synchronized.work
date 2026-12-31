@@ -64,7 +64,7 @@ impl SwApp {
                 let _ = log::warn(&why);
             }
             // The core does these itself.
-            Out::Send(_) | Out::Reconnect => {}
+            Out::Send(_) | Out::Reconnect | Out::OnBoard { .. } => {}
         }
     }
 }

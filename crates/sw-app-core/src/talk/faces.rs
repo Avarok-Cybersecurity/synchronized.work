@@ -33,7 +33,7 @@ pub mod action {
     pub const SETUP: &str = "setup";
 }
 
-fn act(id: &str, label: &str) -> DialogAction {
+pub(super) fn act(id: &str, label: &str) -> DialogAction {
     DialogAction {
         id: id.into(),
         label: label.into(),

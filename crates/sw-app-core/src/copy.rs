@@ -16,6 +16,14 @@ pub const LINK_BODY: &[&str] = &[
 ];
 pub const LINK_FIELD_LABEL: &str = "Link code";
 pub const LINK_PENDING: &str = "Checking the code with synchronized.work...";
+/// The same, where the page draws the card and its field.
+pub const LINK_CARD_TITLE: &str = "Link a project";
+pub const LINK_CARD_BODY: &[&str] = &[
+    "Its tasks then show here as a live tree.",
+    "On a machine of yours, run “sw-mcp link-code --project <id>” and type the code it prints here.",
+];
+pub const LINK_CARD_HINT: &str = "8 letters and digits. It works once.";
+pub const LINK_INCOMPLETE: &str = "A link code has 8 letters and digits.";
 pub const LINK_REFUSED: &str = "That code was not accepted. Get a new one and try again.";
 
 pub const EMPTY_NO_PROJECT_TITLE: &str = "Linked, with no project yet";
@@ -28,6 +36,11 @@ pub const EMPTY_SIGNED_IN_BODY: &[&str] = &[
     "synchronized.work takes a link code only while this app is signed out.",
     "Under Your machines, choose Sign this app out. Then choose Project board,",
     "type the code there, and sign in again.",
+];
+/// The same, with the button that signs the app out beside it.
+pub const EMPTY_SIGNED_IN_CARD: &[&str] = &[
+    "synchronized.work takes a link code only while this app is signed out.",
+    "Sign it out, type the code here, and sign in again.",
 ];
 pub const EMPTY_NOTHING_TITLE: &str = "Nothing to show yet";
 pub const EMPTY_NOTHING_BODY: &[&str] = &[
@@ -42,6 +55,8 @@ pub const ACTION_RETRY: &str = "Try again";
 pub const ACTION_ENTER_CODE: &str = "Enter a link code";
 pub const ACTION_SUBMIT_CODE: &str = "Link";
 pub const ACTION_OPEN_SITE: &str = "Copy the synchronized.work address";
+
+pub const ACTION_SIGN_OUT: &str = "Sign this app out";
 
 pub const ACTION_FIND_TASK: &str = "Find a task";
 pub const ACTION_OPEN_NOTES: &str = "Project notes";
@@ -80,11 +95,20 @@ pub const ERROR_WIRE: &str = "synchronized.work sent a message this app cannot r
 pub const ERROR_SEND: &str = "A message could not be sent:";
 pub const ERROR_RECEIVE: &str = "A message could not be received:";
 pub const ERROR_TREE: &str = "The tree could not be laid out:";
-pub const ERROR_HTTP: &str = "The HTTPS stream answered with status";
+pub const ERROR_HTTP: &str = "The HTTPS stream answered with an error:";
 pub const ERROR_HTTP_FAILED: &str = "The HTTPS stream failed:";
 pub const ERROR_STORAGE: &str = "This app's saved link could not be read:";
 pub const ERROR_FRAME: &str = "The tree is too large to draw accessibly on this canvas.";
 pub const ERROR_NEXT_RETRY: &str = "Try again; your place in the project is kept.";
+
+/// On a card, after what happened.
+pub const AGAIN_BY_ITSELF: &str = "This app tries again by itself.";
+pub const AGAIN_NOW: &str = "Trying again now.";
+
+/// Whether `line` only says to try again, which an app that does so itself need not.
+pub fn is_retry(line: &str) -> bool {
+    line == ERROR_NEXT_RETRY || line == WAIT_AND_RETRY
+}
 
 pub const NO_IDENTITY_TITLE: &str = "This workspace account has no Citadel identity yet";
 pub const NO_IDENTITY_BODY: &[&str] = &[
@@ -99,6 +123,7 @@ pub const NO_IDENTITY_BODY: &[&str] = &[
 // A refused open (`refusal::OpenRefusal`): what happened, then what to do.
 const USE_THE_SITE: &str = "Until then, you can use synchronized.work in a browser.";
 const WAIT_AND_RETRY: &str = "Wait a moment, then try again.";
+const IF_IT_LASTS: &str = "If this lasts, synchronized.work may be down or need an update.";
 pub const REFUSED_UNGRANTED: &[&str] = &[
     "This workspace has not allowed this app to connect to synchronized.work.",
     "A workspace admin can allow it. Until then, you can use synchronized.work in a browser.",
@@ -129,7 +154,15 @@ pub const REFUSED_AUTHORITY: &[&str] = &[
 ];
 pub const REFUSED_UNREACHABLE: &[&str] = &[
     "Your Citadel agent could not reach synchronized.work.",
-    "Check that you are online, then try again.",
+    IF_IT_LASTS,
+];
+pub const REFUSED_SERVER_OUTDATED: &[&str] = &[
+    "synchronized.work needs an update before your Citadel agent can connect to it.",
+    "There is nothing to do on your side.",
+];
+pub const REFUSED_AGENT_OUTDATED: &[&str] = &[
+    "Your Citadel agent needs an update before it can connect to synchronized.work.",
+    "Update it, then try again.",
 ];
 pub const REFUSED_INVALID: &[&str] = &[
     "Your Citadel agent did not accept this app's request to connect.",
@@ -137,6 +170,6 @@ pub const REFUSED_INVALID: &[&str] = &[
 ];
 pub const REFUSED_OTHER: &[&str] = &[
     "Your Citadel agent could not connect this app to synchronized.work.",
-    "Check that Citadel Workspaces is open and online, then try again.",
+    IF_IT_LASTS,
 ];
 pub const REFUSED_DETAIL: &str = "Reason reported:";
