@@ -100,6 +100,7 @@ pub struct Daemon {
     pub(crate) cid: Option<Cid>,
     pub(crate) connected_ms: Option<u64>, // until ENROL is known answered or was repeated
     pub(crate) online: bool,
+    pub(crate) offline_because: Option<String>,
     pub(crate) outbound: Option<Outbound>,
     pub(crate) projection: Projection,
     pub(crate) agents: BTreeMap<String, AgentRec>,
@@ -162,6 +163,7 @@ impl Daemon {
             cid: None,
             connected_ms: None,
             online: false,
+            offline_because: None,
             outbound: None,
             projection: Projection::empty(),
             agents: BTreeMap::new(),

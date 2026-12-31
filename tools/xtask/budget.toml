@@ -10,8 +10,10 @@ max_gzip_bytes = 2_621_440
 [bundle.measured]
 # 2026-11-16, worker-build 0.8.7 --release, wasm-opt on. wrangler reported 5236 KiB raw,
 # 1460 KiB gzip.
-gzip_bytes = 1_478_590
-raw_bytes = 5_361_796
+# 2026-12-30, Citadel protocol 0.12.20: wrangler reported 8412.17 KiB raw, 2289.02 KiB gzip,
+# under the unchanged ceiling.
+gzip_bytes = 2_343_956
+raw_bytes = 8_614_062
 
 # `xtask node-budget <measure.json>`, the output of tools/measure.sh: per-event CPU and the
 # node's wasm memory at `sessions` live sessions. Every CPU ceiling must sit below

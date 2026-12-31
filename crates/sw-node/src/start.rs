@@ -50,7 +50,8 @@ pub fn max_security_level() -> Result<MaxSecurityLevel, StartError> {
 /// The SDK settings provisioning names. Post-quantum sign-in is on (OPRF + client-side
 /// Argon2id, D1), transient connections are off (the production setting the hosted kernel
 /// uses), and the server-side Argon2 is the isolate's cost. Links are kept the SDK's `Legacy`
-/// way: the node holds C2S sessions only, so the managed P2P link policy has nothing to keep.
+/// way: the node holds C2S sessions only, so the managed P2P link policy has nothing to keep; for
+/// the same reason the direct-path policy, which the SDK requires of every node, decides nothing.
 pub fn configure<T: PlatformOps>(
     builder: &mut NodeBuilder<StackedRatchet, T>,
     p: &Provisioning,
@@ -67,6 +68,7 @@ pub fn configure<T: PlatformOps>(
     let _ = builder
         .with_backend(backend)
         .with_link_manager(LinkManagerMode::Legacy)
+        .with_direct_path(PRODUCTION_DIRECT_PATH_POLICY)
         .with_max_security_level(max_security_level()?)
         .with_server_limits(p.server_limits.clone())
         .with_stun_servers(p.stun_servers.clone())
@@ -76,6 +78,10 @@ pub fn configure<T: PlatformOps>(
             credential_requirements: credential_requirements(),
             pq_sign_in: Some(pq),
             admission: None,
+            // About pairs of peers: this node connects no two of its accounts.
+            ended_pairs: None,
+            held_resumes: None,
+            unanswered_exchanges: None,
         })
         .with_server_argon_settings(ArgonDefaultServerSettings {
             lanes: p.argon.lanes,

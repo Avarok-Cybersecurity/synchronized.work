@@ -111,17 +111,23 @@ pub fn start_node(store: MemStore) -> (u16, Arc<Mutex<NodeCore>>) {
 }
 
 /// The same with other variables.
-pub fn start_node_with(store: MemStore, mut v: vars::Vars) -> (u16, Arc<Mutex<NodeCore>>) {
-    v.0.insert(
-        sw_node::provision::VAR_SIGN_IN_ISSUER_PK,
-        issuer().public_key().to_base64url(),
-    );
-    v.0.insert(
-        sw_node::provision::VAR_STUN_SERVERS,
-        super::node::LOOPBACK_STUN.join(","),
-    );
+pub fn start_node_with(store: MemStore, v: vars::Vars) -> (u16, Arc<Mutex<NodeCore>>) {
+    start_node_on(store, v, BackendType::InMemory, 0)
+}
+
+/// The same with the SDK's accounts on `accounts`, listening on `port` (0: a free one).
+pub fn start_node_on(
+    store: MemStore,
+    mut v: vars::Vars,
+    accounts: BackendType,
+    port: u16,
+) -> (u16, Arc<Mutex<NodeCore>>) {
+    let issuer_pk = issuer().public_key().to_base64url();
+    v.0.insert(sw_node::provision::VAR_SIGN_IN_ISSUER_PK, issuer_pk);
+    let stun = super::node::LOOPBACK_STUN.join(",");
+    v.0.insert(sw_node::provision::VAR_STUN_SERVERS, stun);
     let provisioning = Provisioning::from_source(&v).unwrap();
-    let ws = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let ws = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
     let port = ws.local_addr().unwrap().port();
     let (core_tx, core_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -135,7 +141,7 @@ pub fn start_node_with(store: MemStore, mut v: vars::Vars) -> (u16, Arc<Mutex<No
                 .unwrap();
             core_tx.send(kernel.core()).unwrap();
             let mut builder = citadel_sdk::test_common::node_builder();
-            sw_node::start::configure(&mut builder, &provisioning, BackendType::InMemory).unwrap();
+            sw_node::start::configure(&mut builder, &provisioning, accounts).unwrap();
             let node = builder
                 .with_node_type(NodeType::Server(super::node::ANY_PORT))
                 .with_path_policy(citadel_sdk::test_common::localhost_path_policy())

@@ -180,7 +180,7 @@ impl Daemon {
             "kid": kid_prefix(&c.kid), "label": c.label, "fingerprint": fingerprint_words(&c.kid),
             "cid": c.cid, "paused": c.paused, "approval_mode_until_ms": c.trusted_at_ms + window_ms,
         })).collect();
-        json!({
+        let mut out = json!({
             "signed_in": self.signed_in.as_ref().map(|s| s.id_fp.as_str()),
             "assertion_exp_s": self.signed_in.as_ref().map(|s| s.exp_s),
             "device": self.keys.device_label(&self.config.device_slug),
@@ -189,6 +189,8 @@ impl Daemon {
             "trusted_controllers": trusted,
             "approval_mode_new_controller_hours": self.config.approval_mode_new_controller_hours,
             "harness": format!("{:?}", self.config.harness).to_ascii_lowercase(),
-        })
+        });
+        self.say_why_offline(&mut out);
+        out
     }
 }

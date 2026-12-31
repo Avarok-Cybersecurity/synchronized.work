@@ -7,13 +7,14 @@
 //! §6); it is registered once, and its CID is permanent, so later sessions are logins.
 
 mod kernel;
+mod refused;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use citadel_sdk::prelude::{
-    BackendType, CertVerification, DefaultNodeBuilder, LinkManagerMode, ServerMiscSettings,
-    WebSocketEndpoint,
+    BackendType, CertVerification, DefaultNodeBuilder, LinkManagerMode,
+    PRODUCTION_DIRECT_PATH_POLICY, ServerMiscSettings, WebSocketEndpoint,
 };
 use citadel_sdk::types::crypto::MaxSecurityLevel;
 use citadel_user::credentials::CredentialRequirements;
@@ -133,6 +134,7 @@ fn run_node(kernel: SessionKernel, backend: BackendType, stun: Vec<String>) -> R
         let max_level = MaxSecurityLevel::new(kernel::SESSION_LEVEL).map_err(|e| e.to_string())?;
         let node = DefaultNodeBuilder::default()
             .with_link_manager(LinkManagerMode::Legacy)
+            .with_direct_path(PRODUCTION_DIRECT_PATH_POLICY)
             .with_max_security_level(max_level)
             .with_backend(backend)
             .with_stun_servers(stun)

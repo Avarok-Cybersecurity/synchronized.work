@@ -511,6 +511,13 @@ may read and write notes and read boards and trees, and nothing else. **Update t
 `sw-mcp`, and every `sw-mcp` before the first sign-in of the app.** `sw-mcp` 0.4.0 to 0.6.0 work with
 each other and with either node, except that an older node takes no copy of an answer for the app.
 
+**From 0.7.0 the node and `sw-mcp` speak Citadel protocol 0.12.20, and neither talks to 0.6.0 or
+earlier.** The 0.7.0 node reads everything an earlier one stored. After it is deployed, every machine
+is offline until the install line at the top is run on it again; it keeps its sign-in, keys and
+notes. An older `sw-mcp` writes the refusal to `log/sw-mcp.log` only ("The other node speaks protocol
+0.12.4 ..."); from 0.7.0 `whoami`, `device_list`, `work_list` and `sw-mcp setup` say which end has to
+be updated. A 0.7.0 `sw-mcp` installed before the node keeps trying until the node is there.
+
 ## Releases
 
 `sw-mcp` is released by `.github/workflows/release.yml`, from `main` only: when a push to

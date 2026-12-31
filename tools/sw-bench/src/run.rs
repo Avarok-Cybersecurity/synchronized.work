@@ -70,6 +70,7 @@ async fn drive(
         .map_err(|e| e.to_string())?;
     let client = DefaultNodeBuilder::default()
         .with_link_manager(LinkManagerMode::Legacy)
+        .with_direct_path(PRODUCTION_DIRECT_PATH_POLICY)
         .with_max_security_level(max_level)
         .with_stun_servers([
             "stun.cloudflare.com:3478",

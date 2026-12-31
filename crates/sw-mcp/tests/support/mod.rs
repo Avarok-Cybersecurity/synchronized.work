@@ -17,6 +17,7 @@ pub mod pad_world;
 pub mod says;
 pub mod setup_bench;
 pub mod sign_in;
+pub mod sqlite_host;
 #[cfg(unix)]
 pub mod stand_ins;
 #[cfg(target_os = "linux")]

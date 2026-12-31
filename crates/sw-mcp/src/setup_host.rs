@@ -156,6 +156,10 @@ impl Host for ThisMachine {
         let devices = v.get("devices").and_then(Value::as_array);
         Ok(Machines {
             online: v.get("online").and_then(Value::as_bool) == Some(true),
+            offline_because: v
+                .get("offline_because")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             devices: devices.into_iter().flatten().filter_map(device).collect(),
         })
     }

@@ -49,6 +49,18 @@ impl Machine {
         }
     }
 
+    /// The machine whose home is already at `root`, against a node on `port`.
+    pub fn resume(root: PathBuf, slug: &str, port: u16, branch: &str) -> Self {
+        let home = Home::locate(Some(root)).unwrap();
+        std::fs::write(home.config(), config_text(port, slug)).unwrap();
+        let daemon = sw(home.root(), &["daemon"]).spawn().unwrap();
+        Self {
+            checkout: checkout(&format!("resumed-{slug}"), branch),
+            home,
+            daemon,
+        }
+    }
+
     pub async fn agent(&self) -> Mcp {
         Mcp::start(self.home.root(), &self.checkout, false).await.0
     }
