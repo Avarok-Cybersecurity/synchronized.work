@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::HandRequest;
+use super::{HandRequest, WakeRequest};
 use crate::shown::ShowIn;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +120,7 @@ pub enum Request {
         cwd: String,
     },
     Hand(HandRequest),
+    Wake(WakeRequest),
     PadMembers {
         project: Option<String>,
     },

@@ -33,7 +33,10 @@ mod pad_own;
 mod pad_post;
 mod pad_req;
 mod pad_seal;
+mod pad_wake;
 mod requests;
+mod ring;
+mod ring_req;
 mod show;
 mod show_report;
 mod sign_out;
@@ -120,6 +123,7 @@ pub struct Daemon {
     /// The verified Devices of each project this Person is in, as the node last listed them.
     pub(crate) roster: BTreeMap<String, Vec<sw_protocol::gate::BoundDevice>>,
     pub(crate) hand: hand::HandDesk,
+    pub(crate) bells: ring::BellDesk,
     pub(crate) work: board::WorkDesk,
     pub(crate) membership: members::Membership,
     pub(crate) entropy: OsEntropy,
@@ -150,6 +154,7 @@ impl Daemon {
         let gate = DeviceGate::new(GateLimits::from_config(&config), log);
         let pad_state = pad::load_state(&home)?;
         let hand = hand::HandDesk::load(&home)?;
+        let bells = ring::BellDesk::load(&home)?;
         let projects = onboard_in::load_projects(&home)?;
         let mut daemon = Self {
             home,
@@ -181,6 +186,7 @@ impl Daemon {
             projects,
             roster: BTreeMap::new(),
             hand,
+            bells,
             work: board::WorkDesk::new(now_ms()),
             membership: members::Membership::default(),
             entropy: OsEntropy,
@@ -219,6 +225,7 @@ impl Daemon {
             tokio::select! {
                 Some((request, reply)) = ipc_rx.recv() => self.handle(request, reply),
                 Some(bytes) = recv_from(&mut self.session) => self.on_message(&bytes),
+                Some(rung) = self.bells.rung() => self.on_rung(rung),
                 () = state_change(&self.watch) => self.on_state(),
                 _ = tick.tick() => self.on_tick(),
             }

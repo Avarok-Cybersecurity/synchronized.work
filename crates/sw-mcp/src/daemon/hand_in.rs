@@ -138,8 +138,7 @@ impl Daemon {
     /// Remembers under which names somebody waits for events now.
     pub(super) fn note_listeners(&mut self, now: u64) {
         for w in &self.pad_waiters {
-            let known = || self.here.name_of(w.agent.as_ref()?, now);
-            if let Some(name) = w.name.clone().or_else(known) {
+            if let Some(name) = self.waits_as(w, now) {
                 self.hand.listened.insert(name.to_string(), now);
             }
         }

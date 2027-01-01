@@ -53,6 +53,7 @@ async fn each_agent_that_is_here_is_one_question_and_a_file_is_named_before_it_i
         "Gemini CLI: not added. To do it later: gemini mcp add ...",
         "Notes: only Claude Code is shown one as it arrives. In Cursor, ask",
         "Grok Bot: nothing changed.",
+        "`sw-mcp wake set grok-bot --url",
     ] {
         assert!(t.said.contains(said), "{said}: {}", t.said);
     }

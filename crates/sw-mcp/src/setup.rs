@@ -206,7 +206,7 @@ async fn agents(
         ));
     }
     if host.has_grok_bot() {
-        t.say("Grok Bot: nothing changed. It starts servers like this one on a computer of its maker's, not on this machine, so it cannot be added here.");
+        t.say("Grok Bot: nothing changed. It starts servers like this one on a computer of its maker's, not on this machine, so it cannot be added here. This machine can wake it when a note comes: give the bot a routine with a webhook trigger, then run `sw-mcp wake set grok-bot --url <its address>` (README, \"Waking an agent that does not listen\").");
     }
     Ok(undone)
 }

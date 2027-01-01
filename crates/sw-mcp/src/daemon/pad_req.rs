@@ -6,6 +6,7 @@ use sw_protocol::body::Audience;
 use sw_protocol::payload::{PadPolicy, Payload};
 
 use super::{Daemon, now_ms};
+use crate::bell::waiting::Looked;
 
 /// Told with every change of whom this Device trusts.
 const TRUST_COVERS: &str = "What agents on their machines write. Never what is written in their synchronized.work app: that stays untrusted.";
@@ -18,7 +19,14 @@ impl Daemon {
     ) -> Result<Value, String> {
         use crate::ipc::Request as R;
         match request {
-            R::PadInbox { project } => Ok(self.pad_inbox(project.as_deref(), who.as_ref())),
+            R::PadInbox { project } => {
+                let shown = self.pad_inbox(project.as_deref(), who.as_ref());
+                // One project's part of it is not all that waits.
+                if project.is_none() {
+                    self.looked(who.as_ref(), Looked::Inbox);
+                }
+                Ok(shown)
+            }
             R::PadAck { note_id, reply } => self.pad_ack(&note_id, reply, who),
             R::PadPolicy {
                 project,

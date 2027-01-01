@@ -6,12 +6,14 @@
 //! Unix socket, or a named pipe on Windows) and stdio.
 
 pub mod adapters;
+pub mod bell;
 pub mod cli;
 pub mod cli_hand;
 pub mod cli_onboard;
 pub mod cli_pad;
 pub mod cli_show;
 pub mod cli_sign_in;
+pub mod cli_wake;
 pub mod cli_work;
 pub mod config;
 pub mod daemon;

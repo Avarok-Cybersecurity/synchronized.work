@@ -56,6 +56,11 @@ enum Command {
         #[command(subcommand)]
         cmd: sw_mcp::cli_hand::HandCmd,
     },
+    /// Wake an agent here that does not wait for events, by a web request that starts it.
+    Wake {
+        #[command(subcommand)]
+        cmd: sw_mcp::cli_wake::WakeCmd,
+    },
     /// A Claude Code hook (`stop` or `pre-tool-use`), reading the hook JSON on stdin.
     Hook {
         #[arg(value_parser = ["stop", "pre-tool-use"])]
@@ -168,6 +173,7 @@ fn main() -> ExitCode {
             let mut t = sw_mcp::terminal::Stdio { to_stderr: true };
             sw_mcp::cli_hand::hand(&home, &mut t, name.as_ref(), cmd)
         }
+        Command::Wake { cmd } => sw_mcp::cli_wake::run(&home, cmd),
         Command::Hook { event } => {
             let kind = if event == "stop" {
                 HookKind::Stop

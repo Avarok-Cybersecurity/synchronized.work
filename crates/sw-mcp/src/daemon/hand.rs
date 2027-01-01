@@ -10,6 +10,7 @@ use sw_protocol::agent::AgentName;
 use sw_protocol::payload::pad::pad_limits;
 
 use super::{Daemon, now_ms};
+use crate::bell::waiting::Looked;
 use crate::hand::ledger::{Event, Ledger};
 use crate::hand::news::{News, Told, Whom, whom};
 use crate::hand::text::{Content, Said};
@@ -74,7 +75,10 @@ impl Daemon {
         match request {
             HandRequest::Offer(offer) => self.hand_offer(who, offer),
             HandRequest::Say(say) => self.hand_say(who, say),
-            HandRequest::List { over } => Ok(self.hand_list(who.as_ref(), over)),
+            HandRequest::List { over } => {
+                self.looked(who.as_ref(), Looked::Hands);
+                Ok(self.hand_list(who.as_ref(), over))
+            }
         }
     }
 

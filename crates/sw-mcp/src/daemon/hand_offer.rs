@@ -10,7 +10,7 @@ use super::devices::kid;
 use super::hand::Saying;
 use super::{Daemon, now_ms};
 use crate::hand::ledger::{Event, name_for};
-use crate::hand::text::{Brief, Content, Report};
+use crate::hand::text::{Brief, Content, Listens, Report};
 use crate::hand::when::utc;
 use crate::hand::words::seen_when;
 use crate::ipc::OfferIn;
@@ -148,7 +148,11 @@ impl Daemon {
         let then = match (why, arrived) {
             (Some(why), _) => format!("It was declined at once: {why}."),
             (None, Some(Report::Arrived { listens, looked_ms })) => {
-                format!("{}.", seen_when(listens, looked_ms, agent))
+                let mut said = format!("{}.", seen_when(listens, looked_ms, agent));
+                if now.offered_to.machine == self.own_kid() && listens != Listens::AtOnce {
+                    said.extend(self.rings(agent).map(|how| format!(" {how}")));
+                }
+                said
             }
             _ => "You are told if it does not arrive, or if nobody is shown it soon.".into(),
         };

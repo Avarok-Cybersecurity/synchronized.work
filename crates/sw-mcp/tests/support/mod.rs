@@ -5,6 +5,7 @@
 pub mod device;
 pub mod dishonest;
 pub mod hands;
+pub mod hook;
 pub mod link;
 pub mod mcp;
 pub mod node;

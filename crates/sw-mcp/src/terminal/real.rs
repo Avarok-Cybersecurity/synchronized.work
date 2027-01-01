@@ -3,6 +3,8 @@
 use std::io::{BufRead as _, IsTerminal as _, Write as _};
 use std::process::{Command, Stdio as Pipe};
 
+use crate::bell::secret::Secret;
+
 use super::{Around, Multiplexer, Route, Terminal, osc52, route, tmux_passthrough};
 
 /// Standard input, and standard output or (when a command keeps that for its answer) error.
@@ -24,6 +26,13 @@ impl Stdio {
             out.write_all(text.as_bytes())?;
             out.flush()
         }
+    }
+
+    /// Asks a person for something that must not appear on the screen.
+    pub fn ask_hidden(self, prompt: &str) -> Result<Secret, String> {
+        self.write(prompt).map_err(|e| e.to_string())?;
+        let typed = rpassword::read_password().map(Secret::from);
+        typed.map_err(|e| format!("could not read it without showing it: {e}"))
     }
 }
 
